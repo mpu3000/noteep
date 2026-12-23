@@ -1,0 +1,46 @@
+{
+  "name": "noteep",
+  "version": "0.1.0",
+  "description": "Simple self-hosted notes. Every note is a Markdown file on your disk.",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "vite & DATA_DIR=./data node --watch server/main.ts",
+    "build": "vite build",
+    "start": "node server/main.ts",
+    "check": "tsc --noEmit -p tsconfig.json && svelte-check --tsconfig tsconfig.json --fail-on-warnings",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:e2e": "vite build && playwright test"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "@node-rs/argon2": "2.2.2",
+    "better-sqlite3": "13.2.0",
+    "hono": "5.0.5",
+    "ulid": "3.0.2",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "26.6.12",
+    "prettier": "3.10.3",
+    "prettier-plugin-svelte": "4.2.0",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}
