@@ -6,7 +6,9 @@ import {
   ZipReader,
   type FileEntry,
 } from '@zip.js/zip.js/lib/zip-core-native.js'
-import type { AttachmentRef } from '../../../shared/attachments.ts'
+import { attachmentPath, type AttachmentRef } from '../../../shared/attachments.ts'
+import { normalizeBody } from '../../../shared/normalize.ts'
+import type { Note } from '../../../shared/types.ts'
 import { api, ApiError, errorText } from '../api.ts'
 import { t } from '../i18n.ts'
 import { cleanLabel } from '../labels.ts'
@@ -31,6 +33,8 @@ interface Source {
   id: string
   note: KeepNote
   images: { ref: AttachmentRef; file: FileEntry; name: string }[]
+  /** Imported before without some of its images and not edited since. */
+  existing?: Note
 }
 
 export interface Problem {
@@ -40,6 +44,54 @@ export interface Problem {
 
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
 const withoutExtension = (path: string) => path.replace(/\.[^./]*$/, '')
+/** The same file can be written in different ways in a note and in the ZIP. */
+const pathKey = (path: string) => path.replaceAll('\\', '/').normalize().toLowerCase()
+
+/** Finds files by what a note says about them. */
+const fileIndex = (entries: FileEntry[]) => {
+  const files = new Map(entries.map((entry) => [pathKey(entry.filename), entry]))
+  const add = (map: Map<string, FileEntry[]>, key: string, entry: FileEntry) =>
+    map.set(key, [...(map.get(key) ?? []), entry])
+  const byStem = new Map<string, FileEntry[]>()
+  const byName = new Map<string, FileEntry[]>()
+  const byNameStem = new Map<string, FileEntry[]>()
+  for (const [path, entry] of files) {
+    if (path.endsWith('.json')) continue
+    const name = path.slice(folderOf(path).length)
+    add(byStem, withoutExtension(path), entry)
+    add(byName, name, entry)
+    add(byNameStem, withoutExtension(name), entry)
+  }
+  /** Two files of the same name could be different pictures. */
+  const only = (found: FileEntry[] | undefined) => (found?.length === 1 ? found[0] : undefined)
+  return (folder: string, name: string): FileEntry | undefined => {
+    const path = pathKey(folder + name)
+    const base = path.slice(folderOf(path).length)
+    // Notes often ask for a .jpeg that is stored as .jpg.
+    return (
+      files.get(path) ??
+      byStem.get(withoutExtension(path))?.[0] ??
+      only(byName.get(base)) ??
+      only(byNameStem.get(withoutExtension(base)))
+    )
+  }
+}
+
+/** What to call a note in the report. Many notes have no title. */
+const nameOf = (note: KeepNote): string => {
+  const text = note.text.trim() || note.list.map((item) => item.text.trim()).find(Boolean) || ''
+  const line = text.split('\n')[0]!
+  return titleOf(note) || (line.length > 60 ? `${line.slice(0, 60)}…` : line) || t('emptyNoteTitle')
+}
+
+/** Whether the note is exactly as an import without some images left it. */
+const lacksImages = (existing: Note, note: KeepNote, images: AttachmentRef[]): boolean => {
+  if (existing.broken || existing.trashedAt) return false
+  if (Date.parse(existing.updated) !== note.updated || existing.title !== titleOf(note))
+    return false
+  const present = images.filter((ref) => existing.body.includes(attachmentPath(ref)))
+  return present.length < images.length && existing.body === normalizeBody(bodyOf(note, present))
+}
 
 const readEntries = async (files: File[]): Promise<FileEntry[]> => {
   const entries: FileEntry[] = []
@@ -64,11 +116,13 @@ export class TakeoutImport {
   readonly inTrash: number
   readonly alreadyHere: number
   readonly images: number
+  readonly incomplete: number
   readonly total: number
 
   phase = $state<'ready' | 'running' | 'finished'>('ready')
   done = $state(0)
   imported = $state(0)
+  completed = $state(0)
   problems = $state.raw<Problem[]>([])
   /** Why it ended early. */
   error = $state('')
@@ -85,18 +139,13 @@ export class TakeoutImport {
     this.alreadyHere = counts.alreadyHere
     this.images = sources.reduce((sum, { images }) => sum + images.length, 0)
     this.total = sources.length
+    this.incomplete = sources.filter(({ existing }) => existing).length
   }
 
   /** `files` can be parts of one export. An image may be in a different part than its note. */
   static async open(files: File[], store: NotesStore): Promise<TakeoutImport> {
     const entries = await readEntries(files)
-    const byPath = new Map<string, FileEntry>()
-    for (const entry of entries) {
-      byPath.set(entry.filename, entry)
-      // Notes often ask for a .jpeg that is stored as .jpg.
-      const stem = withoutExtension(entry.filename)
-      if (!entry.filename.endsWith('.json') && !byPath.has(stem)) byPath.set(stem, entry)
-    }
+    const findFile = fileIndex(entries)
 
     // Without the current list, notes that are already here would not be recognized.
     await store.sync()
@@ -108,7 +157,7 @@ export class TakeoutImport {
     const here = new Set<string>()
     for (const entry of entries) {
       if (!entry.filename.endsWith('.json') || entry.uncompressedSize > MAX_JSON_BYTES) continue
-      const folder = folderOf(entry.filename)
+      const folder = folderOf(pathKey(entry.filename))
       const misses = others.get(folder) ?? 0
       if (misses >= FOLDER_SAMPLE && !foldersWithNotes.has(folder)) continue
       let source: string
@@ -129,24 +178,33 @@ export class TakeoutImport {
         continue
       }
       const id = stableId(note.created, source)
-      if (store.get(id)) {
-        here.add(id)
-        continue
-      }
-      if (sources.has(id)) continue
+      if (sources.has(id) || here.has(id)) continue
       const images: Source['images'] = []
+      const problems: Problem[] = []
       note.attachments.forEach(({ name, isImage }, index) => {
-        const path = folder + name
-        const file = byPath.get(path) ?? byPath.get(withoutExtension(path))
-        if (isImage && file) {
+        const file = isImage ? findFile(folder, name) : undefined
+        if (file) {
           const image = `${stableId(note.created, `${source}\n${index}`)}.webp`
           images.push({ ref: { noteId: id, file: image }, file, name })
         } else {
-          const text = t(isImage ? 'importMissingFile' : 'importUnsupportedFile', { name })
-          missing.push({ title: titleOf(note) || t('emptyNoteTitle'), text })
+          const text = t(isImage ? 'importMissingFile' : 'importNotImage', { name })
+          problems.push({ title: nameOf(note), text })
         }
       })
-      sources.set(id, { id, note, images })
+      const existing = store.get(id)
+      if (
+        existing &&
+        !lacksImages(
+          existing,
+          note,
+          images.map(({ ref }) => ref),
+        )
+      ) {
+        here.add(id)
+        continue
+      }
+      missing.push(...problems)
+      sources.set(id, { id, note, images, ...(existing && { existing }) })
     }
     if (foldersWithNotes.size === 0) throw new ImportError(t('importNoNotes'))
     const counts = { inTrash, alreadyHere: here.size, missing }
@@ -192,17 +250,18 @@ export class TakeoutImport {
   }
 
   #report(note: KeepNote, text: string) {
-    this.problems = [...this.problems, { title: titleOf(note) || t('emptyNoteTitle'), text }]
+    this.problems = [...this.problems, { title: nameOf(note), text }]
   }
 
-  async #importNote({ id, note, images }: Source) {
+  async #importNote({ id, note, images, existing }: Source) {
     const refs: AttachmentRef[] = []
     for (const { ref, file, name } of images) {
       let data: Blob
       try {
         data = await file.getData(new BlobWriter())
-      } catch {
-        this.#report(note, t('importMissingFile', { name }))
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error)
+        this.#report(note, t('importUnreadableFile', { name, reason }))
         continue
       }
       const refused = await this.#send(() => api.uploadImage(ref, data))
@@ -213,6 +272,15 @@ export class TakeoutImport {
     const title = titleOf(note)
     const body = bodyOf(note, refs)
     if (!title && !body) return
+    if (existing) {
+      // The images may have failed again.
+      if (normalizeBody(body) === existing.body) return
+      const { updated, hash } = existing
+      const content = { title, body, baseHash: hash }
+      // An edit made meanwhile stays, the server refuses this one as a conflict.
+      if (!(await this.#send(() => api.putNote(id, { content, updated })))) this.completed += 1
+      return
+    }
     const labels: string[] = []
     for (const label of note.labels) {
       const clean = cleanLabel(label, [...this.#store.labels, ...this.#labels])

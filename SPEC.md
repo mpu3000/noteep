@@ -25,6 +25,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Editor nesmí nic ztratit: Markdown, který nepodporuje (např. nadpis, tabulka nebo kód z ručně upraveného souboru), nechá beze změny jako obyčejný text. Samotné otevření poznámky nikdy nic neuloží.
 - Obrázky jdou vložit kamkoli do textu: vložením ze schránky, přetažením nebo tlačítkem. Na mobilu to tlačítko nabídne i fotoaparát. Když kliknu na fotku otevře se na fullscreen.
 - Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu.
+- Otevřená poznámka má formátování nahoře nad textem. Dole je historie a akce s poznámkou (připnout, barva, štítky, archiv, koš).
 - Poznámka se ukládá automaticky (debounce zhruba 1 s), tlačítko Uložit není.
 - Otevřená poznámka ukazuje, že se ukládá, a čas posledního uložení. Mimo ni je vidět jen problém s uložením.
 - Dokud server uložení nepotvrdí, zůstává rozepsaný text i v prohlížeči. Přežije zavření záložky, výpadek serveru i vypršení session.
@@ -48,6 +49,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
 - Štítky a barvy v menu nemají mezinadpisy. Úprava štítků se otevírá tužkou u nadpisu, když je štítek otevřený.
 - Barvy: kliknutí na barvu filtruje. Druhé kliknutí na barvu poznámky ji zase odbarví. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
+- Barvu jde pojmenovat tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
 - Archiv a Koš
 - Nastavení, úplně dole
 - Na mobilu se menu skrývá za hamburger.
@@ -76,7 +78,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Import a export
 
-- Import z Google Takeout: nahrání ZIPu se složkou Keep. Převeď text, checklisty, štítky, barvy, připnutí, archiv, obrázky a data vytvoření i úpravy. Poznámky z koše přeskoč. ZIP čte přímo prohlížeč, takže nezáleží na jeho velikosti ani na limitech proxy. Import jde přerušit a zopakovat, co už v appce je, to se přeskočí. Co převést nejde (např. zvuk), import na konci vypíše.
+- Import z Google Takeout: nahrání ZIPu se složkou Keep. Převeď text, checklisty, štítky, barvy, připnutí, archiv, obrázky a data vytvoření i úpravy. Poznámky z koše přeskoč. ZIP čte přímo prohlížeč, takže nezáleží na jeho velikosti ani na limitech proxy. Import jde přerušit a zopakovat, co už v appce je, to se přeskočí. Co převést nejde (např. zvuk), import na konci vypíše. Obrázky, které při prvním importu chyběly, opakovaný import doplní do poznámek, které od té doby nikdo neupravil.
 - Export: ZIP s poznámkami uživatele (Markdown + obrázky), bez koše a bez historie. Soubory se jmenují podle nadpisu.
 
 ### Vzhled
@@ -144,13 +146,13 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 ## Ukládání dat na disku
 
-Zdrojem pravdy pro poznámky jsou soubory. Server je při startu načte do paměti, žádný index na disku není. V SQLite (`app.db`) jsou jen účty, sessions a seznam trvale smazaných poznámek.
+Zdrojem pravdy pro poznámky jsou soubory. Server je při startu načte do paměti, žádný index na disku není. V SQLite (`app.db`) jsou jen účty, sessions, názvy barev a seznam trvale smazaných poznámek.
 
 ### Struktura složky `/data`
 
 ```
 /data/
-  app.db                          # účty, sessions, 2FA, trvale smazané poznámky
+  app.db                          # účty, sessions, 2FA, názvy barev, trvale smazané poznámky
   app.backup.db                   # denní konzistentní kopie app.db
   secret.key                      # klíč k TOTP tajemstvím (od fáze 4)
   deleted/<user-id>/              # data smazaných uživatelů

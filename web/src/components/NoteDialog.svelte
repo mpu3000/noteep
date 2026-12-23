@@ -72,6 +72,24 @@
   })
 </script>
 
+{#snippet close()}
+  <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
+    <Icon name="close" />
+  </button>
+{/snippet}
+
+{#snippet heading()}
+  <input
+    class="title"
+    placeholder={t('titlePlaceholder')}
+    aria-label={t('titlePlaceholder')}
+    maxlength={MAX_TITLE_LENGTH}
+    readonly={!editable}
+    bind:value={title}
+    oninput={change}
+  />
+{/snippet}
+
 <dialog
   bind:this={dialog}
   tabindex="-1"
@@ -92,32 +110,9 @@
   }}
 >
   <div class="content">
-    <div class="top">
-      <div class="status">
-        {#if note && !note.broken && !note.trashedAt}
-          <button class="history" title={t('history')} onclick={() => (historyOpen = true)}>
-            <Icon name="history" />
-            <SaveStatus status={notes.status} savedAt={note.updated} />
-          </button>
-        {:else}
-          <SaveStatus status={notes.status} savedAt={note?.updated} />
-        {/if}
-      </div>
-      {#if note && !note.broken}<NoteActions {notes} {note} onmoved={onclose} />{/if}
-      <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
-        <Icon name="close" />
-      </button>
-    </div>
-    <input
-      class="title"
-      placeholder={t('titlePlaceholder')}
-      aria-label={t('titlePlaceholder')}
-      maxlength={MAX_TITLE_LENGTH}
-      readonly={!editable}
-      bind:value={title}
-      oninput={change}
-    />
     {#if note?.broken}
+      <div class="close">{@render close()}</div>
+      {@render heading()}
       <div class="broken">
         <p>{t('brokenNote')}</p>
         <p>{t('brokenFile')}: {note.id}.md</p>
@@ -129,6 +124,8 @@
         body={note?.body ?? ''}
         noteId={id}
         {editable}
+        {close}
+        {heading}
         labels={note?.labels ?? initialMeta?.labels ?? []}
         onupload={addImage}
         oncopy={addImage}
@@ -139,6 +136,19 @@
         }}
       />
     {/if}
+    <div class="bottom">
+      <div class="status">
+        {#if note && !note.broken && !note.trashedAt}
+          <button class="history" title={t('history')} onclick={() => (historyOpen = true)}>
+            <Icon name="history" />
+            <SaveStatus status={notes.status} savedAt={note.updated} />
+          </button>
+        {:else}
+          <SaveStatus status={notes.status} savedAt={note?.updated} />
+        {/if}
+      </div>
+      {#if note && !note.broken}<NoteActions {notes} {note} onmoved={onclose} />{/if}
+    </div>
   </div>
   <Notice />
 </dialog>
@@ -171,10 +181,16 @@
     flex-direction: column;
     max-height: inherit;
   }
-  .top {
+  .close {
+    align-self: flex-end;
+    padding: 6px 8px 0;
+  }
+  .bottom {
     display: flex;
+    flex: none;
     align-items: center;
-    padding: 6px 8px 0 20px;
+    padding: 6px 8px 6px 20px;
+    border-top: 1px solid var(--border);
   }
   .status {
     flex: 1;
@@ -194,7 +210,7 @@
   }
   .title {
     flex: none;
-    padding: 4px 20px;
+    padding: 12px 20px 4px;
     border: 0;
     outline: 0;
     font-size: 20px;
@@ -224,6 +240,8 @@
       margin: 0;
       border: 0;
       border-radius: 0;
+      /* Above the bar with actions. */
+      --notice-bottom: 64px;
     }
     .content {
       height: 100%;

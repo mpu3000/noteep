@@ -96,8 +96,8 @@ test('notes from Google Keep are imported once, with everything', async ({ page,
   await dialog.getByRole('button', { name: 'Import' }).click()
   await expect(dialog.getByText('Imported notes: 3')).toBeVisible()
   await expect(dialog.getByRole('listitem')).toHaveText([
-    'Trip The file voice.3gp is not a supported image.',
-    'Trip The file lost.png is missing or damaged.',
+    'Trip The file voice.3gp is not an image.',
+    'Trip The file lost.png is not in the ZIP.',
     'Trip The file broken.png is not a supported image.',
   ])
   await dialog.getByRole('button', { name: 'Done' }).click()
@@ -128,9 +128,68 @@ test('notes from Google Keep are imported once, with everything', async ({ page,
   // The same export again adds nothing.
   await page.getByRole('link', { name: 'Settings' }).click()
   await choose(page, { 'takeout-1.zip': first, 'takeout-2.zip': second })
-  await expect(count(page, 'Already here')).toHaveText('3')
+  await expect(count(page, 'Already here, will be skipped')).toHaveText('2')
+  // One image could not be read before, so it is tried again.
+  await expect(count(page, 'some images are missing')).toHaveText('1')
+  const before = await app.files()
+  await dialog.getByRole('button', { name: 'Import' }).click()
+  await expect(dialog.getByText('Imported notes: 0')).toBeVisible()
+  await expect(dialog.getByRole('listitem')).toHaveCount(3)
+  await expect(dialog.getByText('Notes with added images')).toHaveCount(0)
+  expect(await app.files()).toEqual(before)
+})
+
+test('images are found anywhere in the ZIP and added later when they were missing', async ({
+  page,
+  app,
+}) => {
+  await openSettings(page, app)
+  const note = (name: string, data: object = {}) =>
+    keepNote({ textContent: name, attachments: [{ filePath: `${name}.jpg` }], ...data })
+  const notes = {
+    [`${FOLDER}a.json`]: note('elsewhere'),
+    [`${FOLDER}b.json`]: note('capitals'),
+    [`${FOLDER}c.json`]: note('edited'),
+    [`${FOLDER}d.json`]: note('only', { textContent: '' }),
+    [`${FOLDER}e.json`]: note('twice'),
+  }
+  const image = await picture()
+  const dialog = page.getByRole('dialog')
+  const run = async (files: Record<string, string | Buffer>) => {
+    await choose(page, { 'takeout.zip': await zipOf(files) })
+    await dialog.getByRole('button', { name: 'Import' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Import finished' })).toBeVisible()
+  }
+  await run(notes)
+  await expect(dialog.getByRole('listitem').first()).toHaveText(
+    'elsewhere The file elsewhere.jpg is not in the ZIP.',
+  )
   await dialog.getByRole('button', { name: 'Done' }).click()
-  expect((await app.files()).size).toBe(3)
+  await page.getByRole('link', { name: 'Notes', exact: true }).click()
+  await page.getByRole('article').filter({ hasText: 'edited' }).click()
+  await page.getByLabel('Title').fill('Mine')
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => [...(await app.files()).values()].join()).toContain('Mine')
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await run({
+    ...notes,
+    'Takeout/Keep media/elsewhere.jpg': image,
+    [`${FOLDER}CAPITALS.JPG`]: image,
+    [`${FOLDER}edited.jpg`]: image,
+    [`${FOLDER}only.png`]: image,
+    // Nobody knows which one is right.
+    'Takeout/x/twice.jpg': image,
+    'Takeout/y/twice.jpg': image,
+  })
+  await expect(dialog.getByText('Imported notes: 1')).toBeVisible()
+  await expect(dialog.getByText('Notes with added images: 2')).toBeVisible()
+  const files = [...(await app.files()).values()]
+  const withImage = files.filter((file) => file.includes('../attachments/'))
+  expect(withImage).toHaveLength(3)
+  // Adding an image is not an edit made by the user.
+  for (const file of withImage) expect(file).toContain('updated: 2020-09-13T12:26:40.000Z')
+  expect(files.find((file) => file.includes('Mine'))).not.toContain('attachments')
 })
 
 test('an import that was cut off can be finished', async ({ page, app }) => {

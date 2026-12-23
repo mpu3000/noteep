@@ -12,6 +12,8 @@ export const COLORS = [
   'gray',
 ] as const
 export type Color = (typeof COLORS)[number]
+/** Only the colors that the user has named. */
+export type ColorNames = Partial<Record<Color, string>>
 
 export interface NoteMeta {
   color: Color
@@ -38,8 +40,9 @@ export interface PutNoteRequest {
   /** `baseHash` is the hash of the version the edit started from, null for a new note. */
   content?: { title: string; body: string; baseHash: string | null }
   meta?: Partial<NoteMeta>
-  /** Used only when the note does not exist yet, `updated` for imported notes. */
+  /** Used only when the note does not exist yet. */
   created?: string
+  /** For imported notes, otherwise the edit happens now. */
   updated?: string
 }
 
@@ -50,6 +53,7 @@ export interface SyncResponse {
   notes: Note[]
   /** Notes deleted for good. With `reset` all of them since ever. */
   deleted: string[]
+  colorNames: ColorNames
 }
 
 /** An older version of a note. */
@@ -129,6 +133,7 @@ export const MAX_TITLE_LENGTH = 1000
 export const MAX_BODY_LENGTH = 1_000_000
 export const MAX_LABEL_LENGTH = 100
 export const MAX_LABELS = 100
+export const MAX_COLOR_NAME_LENGTH = 40
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 export const TRASH_DAYS = 30
 export const MIN_PASSWORD_LENGTH = 10

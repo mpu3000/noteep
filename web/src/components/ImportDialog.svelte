@@ -35,9 +35,13 @@
   >
     <dl>
       <dt>{t('importNotes')}</dt>
-      <dd>{job.total}</dd>
+      <dd>{job.total - job.incomplete}</dd>
       <dt>{t('importImages')}</dt>
       <dd>{job.images}</dd>
+      {#if job.incomplete > 0}
+        <dt>{t('importIncomplete')}</dt>
+        <dd>{job.incomplete}</dd>
+      {/if}
       {#if job.alreadyHere > 0}
         <dt>{t('importHere')}</dt>
         <dd>{job.alreadyHere}</dd>
@@ -70,6 +74,7 @@
   >
     {#if job.error}<p>{job.error}</p>{/if}
     <p>{t('importResult', { count: job.imported })}</p>
+    {#if job.completed > 0}<p>{t('importCompleted', { count: job.completed })}</p>{/if}
     {#if job.stopped}<p>{t('importAgain')}</p>{/if}
     {#if job.problems.length > 0}
       <p>{t('importProblems')}</p>

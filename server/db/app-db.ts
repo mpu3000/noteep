@@ -49,6 +49,12 @@ const MIGRATIONS = [
      expires_at INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX trusted_devices_user ON trusted_devices(user_id);`,
+  `CREATE TABLE color_names (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     color TEXT NOT NULL,
+     name TEXT NOT NULL,
+     PRIMARY KEY (user_id, color)
+   ) STRICT, WITHOUT ROWID;`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')

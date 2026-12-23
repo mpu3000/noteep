@@ -65,7 +65,7 @@
       <Icon name="pin" filled={note.pinned} />
     </button>
     <Popover icon="color" label={t('color')}>
-      <ColorPicker value={note.color} onchange={(color) => update({ color })} />
+      <ColorPicker {notes} value={note.color} onchange={(color) => update({ color })} />
     </Popover>
     <Popover icon="label" label={t('labels')}>
       <LabelPicker

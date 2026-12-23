@@ -4,15 +4,18 @@ import { isId } from '../../shared/ids.ts'
 import {
   COLORS,
   MAX_BODY_LENGTH,
+  MAX_COLOR_NAME_LENGTH,
   MAX_LABEL_LENGTH,
   MAX_LABELS,
   MAX_TITLE_LENGTH,
   type Color,
   type NoteMeta,
   type PutNoteRequest,
+  type SyncResponse,
 } from '../../shared/types.ts'
 import { fail, readJson, type AppEnv } from '../http/context.ts'
 import { cleanLabels } from './format.ts'
+import type { ColorNameStore } from './color-names.ts'
 import type { NoteService, PutResult } from './service.ts'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -76,10 +79,33 @@ const answer = (c: Context<AppEnv>, result: PutResult) => {
 }
 
 /** Mounted behind `requireUser`. Every call is limited to the signed-in user's folder. */
-export const noteRoutes = (notes: NoteService) => {
+export const noteRoutes = (notes: NoteService, colorNames: ColorNameStore) => {
   const app = new Hono<AppEnv>()
 
-  app.get('/sync', (c) => c.json(notes.sync(c.get('user').id, c.req.query('since'))))
+  app.get('/sync', (c) => {
+    const { id } = c.get('user')
+    return c.json<SyncResponse>({
+      ...notes.sync(id, c.req.query('since')),
+      colorNames: colorNames.get(id),
+    })
+  })
+
+  app.put(
+    '/color-names/:color',
+    bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }),
+    async (c) => {
+      const color = c.req.param('color') as Color
+      const request = await readJson(c)
+      const name = isObject(request) ? request.name : null
+      if (!COLORS.includes(color) || color === 'default' || typeof name !== 'string') {
+        return fail(c, 400, 'bad_request')
+      }
+      const clean = name.trim().replace(/\s+/g, ' ')
+      if (clean.length > MAX_COLOR_NAME_LENGTH) return fail(c, 400, 'bad_request')
+      colorNames.set(c.get('user').id, color, clean)
+      return c.body(null, 204)
+    },
+  )
 
   app.put(
     '/notes/:id',

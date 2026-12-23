@@ -75,7 +75,7 @@ export class NoteService {
     log.info(`Loaded ${count} notes`)
   }
 
-  sync(userId: string, since: string | undefined): SyncResponse {
+  sync(userId: string, since: string | undefined): Omit<SyncResponse, 'colorNames'> {
     const [epoch, seqText] = (since ?? '').split('.')
     const seq = Number(seqText)
     const reset = epoch !== this.#epoch || !Number.isInteger(seq)
@@ -250,11 +250,7 @@ export class NoteService {
       title,
       body,
       hash,
-      updated: !contentChanged
-        ? current.updated
-        : current
-          ? now.toISOString()
-          : earlier(request.updated, now),
+      updated: contentChanged ? earlier(request.updated, now) : current.updated,
       revision: (current?.revision ?? 0) + 1,
     }
     const metaChanged =

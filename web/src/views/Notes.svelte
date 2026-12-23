@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { newId } from '../../../shared/ids.ts'
   import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
+  import ColorNameDialog from '../components/ColorNameDialog.svelte'
   import Icon from '../components/Icon.svelte'
   import LabelsDialog from '../components/LabelsDialog.svelte'
   import Menu from '../components/Menu.svelte'
@@ -23,6 +24,7 @@
   /** Only for small screens, on a wide one the menu is always there. */
   let menuOpen = $state(false)
   let editingLabels = $state(false)
+  let namingColor = $state(false)
   let query = $state('')
   const words = $derived(searchWords(query))
   const isSearching = $derived(query.trim() !== '')
@@ -75,7 +77,7 @@
     if (view.name === 'archive') return t('viewArchive')
     if (view.name === 'trash') return t('viewTrash')
     if (view.name === 'label') return view.label
-    if (view.name === 'color') return t(`color_${view.color}`)
+    if (view.name === 'color') return notes.colorName(view.color)
     return ''
   })
   const emptyText = $derived.by((): TextKey => {
@@ -217,6 +219,15 @@
             >
               <Icon name="edit" />
             </button>
+          {:else if route.view.name === 'color'}
+            <button
+              class="icon"
+              aria-label={t('nameColor')}
+              title={t('nameColor')}
+              onclick={() => (namingColor = true)}
+            >
+              <Icon name="edit" />
+            </button>
           {/if}
         </div>
       {/if}
@@ -261,6 +272,10 @@
 <!-- A new note must not wait for the others, the first typed letters would get lost. -->
 {#if route.noteId && (notes.loaded || route.openedHere)}
   <NoteDialog {notes} id={route.noteId} {initialMeta} {checklist} onclose={() => route.close()} />
+{/if}
+
+{#if namingColor && route.view.name === 'color'}
+  <ColorNameDialog {notes} color={route.view.color} onclose={() => (namingColor = false)} />
 {/if}
 
 {#if editingLabels}<LabelsDialog {notes} onclose={() => (editingLabels = false)} />{/if}

@@ -792,7 +792,7 @@ describe('imported notes', () => {
     const response = await send('PUT', path, { ...content('x'), created, updated }, { Cookie })
     const note = await response.json()
     expect(note).toMatchObject({ created, updated })
-    const edit = { ...content('y', note.hash), updated }
+    const edit = content('y', note.hash)
     const edited = await (await send('PUT', path, edit, { Cookie })).json()
     expect(Date.parse(edited.updated)).toBeGreaterThan(Date.now() - 60_000)
 
@@ -801,5 +801,38 @@ describe('imported notes', () => {
     expect(Date.parse((await late.json()).updated)).toBeLessThanOrEqual(Date.now())
     const wrong = { ...content('x'), updated: 'yesterday' }
     expect((await send('PUT', `/api/notes/${newId()}`, wrong, { Cookie })).status).toBe(400)
+  })
+})
+
+describe('names of colors', () => {
+  const put = (Cookie: string, color: string, name: unknown) =>
+    send('PUT', `/api/color-names/${color}`, { name }, { Cookie })
+  const names = async (Cookie: string) =>
+    (await (await send('GET', '/api/sync', undefined, { Cookie })).json()).colorNames
+
+  it('belong to one user', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    expect(await names(Cookie)).toEqual({})
+    expect((await put(Cookie, 'red', '  Very   urgent ')).status).toBe(204)
+    await put(Cookie, 'teal', 'Work')
+    expect(await names(Cookie)).toEqual({ red: 'Very urgent', teal: 'Work' })
+    expect(await names(other)).toEqual({})
+    await put(Cookie, 'red', ' ')
+    expect(await names(Cookie)).toEqual({ teal: 'Work' })
+  })
+
+  it('are checked', async () => {
+    const Cookie = await setup()
+    for (const [color, name] of [
+      ['default', 'x'],
+      ['nope', 'x'],
+      ['__proto__', 'x'],
+      ['red', 5],
+      ['red', 'x'.repeat(41)],
+    ] as const) {
+      expect((await put(Cookie, color, name)).status).toBe(400)
+    }
+    expect((await send('PUT', '/api/color-names/red', { name: 'x' })).status).toBe(401)
   })
 })

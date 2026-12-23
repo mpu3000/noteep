@@ -219,12 +219,20 @@
   "importResult": "Imported notes: {count}",
   "importAgain": "To continue, import the same file again. Notes that are already here will be skipped.",
   "importProblems": "These could not be imported and stay only in the ZIP:",
-  "importMissingFile": "The file {name} is missing or damaged.",
+  "importMissingFile": "The file {name} is not in the ZIP.",
   "importUnsupportedFile": "The file {name} is not a supported image.",
   "importDamaged": "This file is damaged.",
   "emptyNoteTitle": "Note without a title",
   "export": "Export",
   "exportText": "A ZIP with all your notes as Markdown files and with their images. Notes in the trash are left out.",
   "exportDownload": "Download ZIP",
-  "exportUnsaved": "Some changes are not saved on the server yet, so the export would not have them. Try again later."
+  "exportUnsaved": "Some changes are not saved on the server yet, so the export would not have them. Try again later.",
+  "importIncomplete": "Already here, but some images are missing",
+  "importCompleted": "Notes with added images: {count}",
+  "importUnreadableFile": "The file {name} could not be read ({reason}).",
+  "importNotImage": "The file {name} is not an image.",
+  "save": "Save",
+  "nameColor": "Name the color",
+  "colorName": "Name",
+  "colorNameHint": "Leave it empty to use {color}."
 }

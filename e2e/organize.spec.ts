@@ -151,6 +151,48 @@ test('a color shows on the card and filters', async ({ page, app }) => {
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Red' })).toHaveCount(0)
 })
 
+test('a color can have a name', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'colored')
+  await act(page, 'colored', 'Color')
+  const picker = page.getByRole('group', { name: 'Color', exact: true })
+  await picker.getByRole('button', { name: 'Teal' }).click()
+  await page.keyboard.press('Escape')
+  await menu(page, 'Teal')
+  const rename = async (name: string) => {
+    await page.getByRole('button', { name: 'Name the color' }).click()
+    await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill(name)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await rename('  Urgent ')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Urgent' })).toBeVisible()
+  await expect(page.getByRole('navigation').getByText('Urgent')).toBeVisible()
+  await act(page, 'colored', 'Color')
+  await expect(picker.getByRole('button', { name: 'Urgent' })).toHaveText('Urgent')
+  await page.keyboard.press('Escape')
+  await rename('')
+  await expect(page.getByRole('heading', { name: 'Teal' })).toBeVisible()
+})
+
+test('an open note has formatting above the text and its actions below', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'note')
+  for (const width of [1200, 360]) {
+    await page.setViewportSize({ width, height: 700 })
+    await card(page, 'note').click()
+    const dialog = page.getByRole('dialog')
+    const top = async (name: string) =>
+      (await dialog.getByRole('button', { name, exact: true }).boundingBox())!.y
+    const text = (await editor(page).boundingBox())!.y
+    expect(await top('Bold')).toBeLessThan(text)
+    expect(await top('Close')).toBeLessThan(text)
+    expect(await top('Archive')).toBeGreaterThan(text)
+    await page.keyboard.press('Escape')
+  }
+})
+
 test('Escape in a menu of an open note closes only the menu', async ({ page, app }) => {
   await setup(page, app)
   await write(page, 'note')

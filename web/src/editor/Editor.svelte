@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Editor } from '@tiptap/core'
-  import { onMount, tick, untrack } from 'svelte'
+  import { onMount, tick, untrack, type Snippet } from 'svelte'
   import { attachmentPath, type AttachmentRef } from '../../../shared/attachments.ts'
   import { normalizeBody } from '../../../shared/normalize.ts'
   import type { IconName } from '../components/Icon.svelte'
@@ -32,8 +32,23 @@
     oncopy: (noteId: string, from: AttachmentRef) => Promise<AttachmentRef | null>
     /** An image was uploaded after the editor had been closed. */
     onlate: (noteId: string, images: AttachmentRef[]) => void
+    /** Next to the tools. */
+    close: Snippet
+    /** Between the tools and the text. */
+    heading: Snippet
   }
-  let { body, noteId, editable, labels, onchange, onupload, oncopy, onlate }: Props = $props()
+  let {
+    body,
+    noteId,
+    editable,
+    labels,
+    onchange,
+    onupload,
+    oncopy,
+    onlate,
+    close,
+    heading,
+  }: Props = $props()
 
   let element: HTMLElement
   let editor = $state.raw<Editor>()
@@ -194,13 +209,40 @@
   ]
 </script>
 
-<div class="editor" bind:this={element}></div>
+{#snippet imageButton(name: 'addImage' | 'takePhoto')}
+  <label class={['icon', name]} title={t(name)}>
+    <!-- Sent formats are listed, so that an iPhone converts HEIC by itself. -->
+    <input
+      type="file"
+      aria-label={t(name)}
+      accept="image/jpeg,image/png,image/webp,image/gif"
+      multiple={name === 'addImage'}
+      capture={name === 'takePhoto' ? 'environment' : undefined}
+      bind:files
+    />
+    <Icon {name} />
+  </label>
+{/snippet}
 
-<div class="labels"><Labels {labels} /></div>
-
-{#if opened}
-  <ImageViewer src={opened.src} removable={editable} onclose={closeImage} />
-{/if}
+<div class={['top', { line: editable }]}>
+  <div class="toolbar" hidden={!editable}>
+    {#each tools as { name, run } (name)}
+      <button
+        class="icon"
+        aria-label={t(name)}
+        title={t(name)}
+        aria-pressed={active[name]}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={run}
+      >
+        <Icon {name} />
+      </button>
+    {/each}
+    {@render imageButton('addImage')}
+    {@render imageButton('takePhoto')}
+  </div>
+  {@render close()}
+</div>
 
 {#if editable && linkOpen}
   <form onsubmit={applyLink}>
@@ -223,37 +265,15 @@
   </form>
 {/if}
 
-{#snippet imageButton(name: 'addImage' | 'takePhoto')}
-  <label class={['icon', name]} title={t(name)}>
-    <!-- Sent formats are listed, so that an iPhone converts HEIC by itself. -->
-    <input
-      type="file"
-      aria-label={t(name)}
-      accept="image/jpeg,image/png,image/webp,image/gif"
-      multiple={name === 'addImage'}
-      capture={name === 'takePhoto' ? 'environment' : undefined}
-      bind:files
-    />
-    <Icon {name} />
-  </label>
-{/snippet}
+{@render heading()}
 
-<div class="toolbar" hidden={!editable}>
-  {#each tools as { name, run } (name)}
-    <button
-      class="icon"
-      aria-label={t(name)}
-      title={t(name)}
-      aria-pressed={active[name]}
-      onmousedown={(event) => event.preventDefault()}
-      onclick={run}
-    >
-      <Icon {name} />
-    </button>
-  {/each}
-  {@render imageButton('addImage')}
-  {@render imageButton('takePhoto')}
-</div>
+<div class="editor" bind:this={element}></div>
+
+<div class="labels"><Labels {labels} /></div>
+
+{#if opened}
+  <ImageViewer src={opened.src} removable={editable} onclose={closeImage} />
+{/if}
 
 <style>
   .editor {
@@ -262,11 +282,29 @@
     overflow-y: auto;
     padding: 4px 20px 16px;
   }
+  .top {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 6px 8px 6px 12px;
+  }
+  .line {
+    border-bottom: 1px solid var(--border);
+  }
   .toolbar:not([hidden]) {
     display: flex;
+    flex: 1;
+    flex-wrap: wrap;
     gap: 2px;
-    padding: 6px 12px;
-    border-top: 1px solid var(--border);
+  }
+  @media (max-width: 400px) {
+    .top {
+      padding-left: 8px;
+    }
+    .toolbar:not([hidden]) {
+      gap: 0;
+    }
   }
   label {
     position: relative;
@@ -305,7 +343,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 20px;
-    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
   }
   form input {
     flex: 1;

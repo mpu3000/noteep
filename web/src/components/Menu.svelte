@@ -17,6 +17,7 @@
     if (view.name !== 'color' || notes.colors.includes(view.color)) return notes.colors
     return [...notes.colors, view.color]
   })
+  const unnamed = $derived(colors.filter((color) => !notes.colorNames[color]))
   const current = $derived(hrefTo(route.view))
   const isCurrent = (view: View) => (hrefTo(view) === current ? 'page' : undefined)
 </script>
@@ -39,20 +40,33 @@
     </div>
   {/if}
 
+  <!-- A color with a name is a place like a label, the others are only small squares. -->
   {#if colors.length > 0}
-    <div class="group colors" role="group" aria-label={t('colors')}>
-      {#each colors as color (color)}
+    <div class="group" role="group" aria-label={t('colors')}>
+      {#each colors.filter((color) => notes.colorNames[color]) as color (color)}
         <a
-          class="color"
           href={hrefTo({ name: 'color', color })}
-          aria-label={t(`color_${color}`)}
-          title={t(`color_${color}`)}
           aria-current={isCurrent({ name: 'color', color })}
           onclick={() => onchoose({ name: 'color', color })}
         >
-          <span data-color={color}></span>
+          <span class="square" data-color={color}></span>
+          <span>{notes.colorNames[color]}</span>
         </a>
       {/each}
+      <div class="colors">
+        {#each unnamed as color (color)}
+          <a
+            class="color"
+            href={hrefTo({ name: 'color', color })}
+            aria-label={t(`color_${color}`)}
+            title={t(`color_${color}`)}
+            aria-current={isCurrent({ name: 'color', color })}
+            onclick={() => onchoose({ name: 'color', color })}
+          >
+            <span class="square" data-color={color}></span>
+          </a>
+        {/each}
+      </div>
     </div>
   {/if}
 
@@ -101,21 +115,21 @@
     margin-top: 16px;
   }
   .colors {
-    flex-direction: row;
-    gap: 0;
+    display: flex;
     flex-wrap: wrap;
     padding: 0 7px;
   }
   .color {
     padding: 5px;
   }
-  .color span {
+  .square {
+    flex: none;
     width: 20px;
     height: 20px;
     border: 1px solid var(--border-strong);
     border-radius: 4px;
   }
-  .color[aria-current] span {
+  .color[aria-current] .square {
     border-color: var(--text);
     outline: 1px solid var(--text);
   }

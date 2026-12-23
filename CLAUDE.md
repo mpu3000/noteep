@@ -20,7 +20,7 @@ and imports with the `.ts` extension.
 
 - `shared/`: types and rules used on both sides
 - `server/notes/`: `format.ts` (file format), `store.ts` (all file access), `service.ts` (rules for
-  edits), `history.ts`, `routes.ts`
+  edits), `history.ts`, `color-names.ts`, `routes.ts`
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
   `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)

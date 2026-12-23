@@ -10,6 +10,7 @@ import {
   COLORS,
   MAX_IMAGE_BYTES,
   type Color,
+  type ColorNames,
   type Note,
   type NoteMeta,
   type User,
@@ -81,6 +82,7 @@ export class NotesStore {
   /** Images on their way to the server. */
   uploads = $state(0)
   loaded = $state(false)
+  colorNames = $state.raw<ColorNames>({})
 
   readonly status: SaveStatus = $derived.by(() => {
     if (this.#drafts.size === 0) return this.uploads > 0 ? 'saving' : 'saved'
@@ -269,6 +271,17 @@ export class NotesStore {
     }
   }
 
+  colorName(color: Color): string {
+    return this.colorNames[color] ?? t(`color_${color}`)
+  }
+
+  /** An empty name brings back the usual one. Throws when the server did not save it. */
+  async renameColor(color: Color, name: string): Promise<void> {
+    await api.renameColor(color, name)
+    const clean = name.trim().replace(/\s+/g, ' ')
+    this.colorNames = { ...this.colorNames, [color]: clean || undefined }
+  }
+
   /** Uploads an image to the folder of a note, or copies it there from another one. */
   async addImage(noteId: string, source: File | AttachmentRef): Promise<AttachmentRef> {
     if (source instanceof File && source.size > MAX_IMAGE_BYTES) throw new ApiError('too_large')
@@ -365,7 +378,8 @@ export class NotesStore {
 
   async #sync() {
     try {
-      const { cursor, reset, notes, deleted } = await api.sync(this.#cursor)
+      const { cursor, reset, notes, deleted, colorNames } = await api.sync(this.#cursor)
+      if (!isSame(colorNames, this.colorNames)) this.colorNames = colorNames
       if (reset) {
         const ids = new Set(notes.map((note) => note.id))
         for (const id of [...this.#notes.keys()]) if (!ids.has(id)) this.#notes.delete(id)

@@ -81,7 +81,8 @@ the server has to be right, codes change every 30 seconds.
 
 Text with bold and italic, checklists, labels, colors, pinned and archived notes, images and both dates
 are imported. Notes in the trash are skipped. What cannot be imported, for example voice recordings,
-is listed at the end. The same export can be imported again, notes that are already here are skipped.
+is listed at the end. The same export can be imported again: notes that are already here are skipped,
+only images that were missing the first time are added to notes you have not edited since.
 
 ## Export
 
@@ -92,7 +93,7 @@ and older versions are not in it. For a backup of the whole server copy the `dat
 
 ```
 data/
-  app.db                          accounts, sessions and 2FA
+  app.db                          accounts, sessions, 2FA and names of colors
   app.backup.db                   safe copy of app.db, refreshed daily
   secret.key                      key to the 2FA secrets in app.db
   deleted/<user id>/              files of deleted users
