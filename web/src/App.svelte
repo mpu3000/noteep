@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ConfirmDialog from './components/ConfirmDialog.svelte'
+  import { confirmation } from './confirm.svelte.ts'
   import { t } from './i18n.ts'
   import { session } from './session.svelte.ts'
   import Auth from './views/Auth.svelte'
@@ -21,6 +23,8 @@
 {:else}
   <main class="message"><p>{t('loading')}</p></main>
 {/if}
+
+{#if confirmation.question}<ConfirmDialog question={confirmation.question} />{/if}
 
 <style>
   .message {

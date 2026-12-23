@@ -24,7 +24,9 @@ and imports with the `.ts` extension.
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`, `server/http/`, `server/db/`, `server/cli/`
 - `web/src/store/notes.svelte.ts`: notes in the browser, saving, conflicts
-- `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor
+- `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor.
+  `tasks.ts`: checklists on cards
+- `web/src/search.ts`: search. `diff.ts`: comparison of versions
 - `web/src/route.svelte.ts`: current view and open note in the address
 - `locales/`: all UI texts
 - `e2e/app.ts`: starts and stops a real server for each test
@@ -43,6 +45,7 @@ and imports with the `.ts` extension.
 
 - A note is deleted for good only from the trash. The server then lists it in `deleted`, so that a client
   never takes a note that is merely missing for a deleted one.
+- Restoring an older version always puts the replaced text to history first.
 - An image is deleted only when no note, damaged file or older version mentions it.
 
 ## Rules that protect users
@@ -59,5 +62,6 @@ and imports with the `.ts` extension.
 - Colors come from `tokens.css`, each for light and dark. Text on every note color needs a contrast of
   at least 4.5.
 - One system font. No decorative dots, gradients or other ornaments.
+- Questions go through `confirmation.ask()`, never through `confirm()` or `alert()` of the browser.
 - Texts go through `t()` and `locales/en.json`.
 - The code, comments and UI are in English.

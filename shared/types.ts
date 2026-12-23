@@ -51,6 +51,18 @@ export interface SyncResponse {
   deleted: string[]
 }
 
+/** An older version of a note. */
+export interface Version {
+  /** The time when it was replaced. */
+  id: string
+  /** The time of its last edit. */
+  updated: string
+  title: string
+  body: string
+  /** The file was damaged. `body` holds its raw text and it cannot be restored. */
+  broken: boolean
+}
+
 export interface User {
   id: string
   username: string

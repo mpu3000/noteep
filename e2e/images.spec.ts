@@ -70,6 +70,52 @@ test('images between paragraphs survive a restart', async ({ page, app }) => {
     .toBe(600)
 })
 
+test('a card shows a phone screenshot with a blank middle', async ({ page, app }) => {
+  const bar = await sharp({ create: { width: 390, height: 100, channels: 3, background: 'black' } })
+    .png()
+    .toBuffer()
+  const buffer = await sharp({
+    create: { width: 390, height: 844, channels: 3, background: 'white' },
+  })
+    .composite([{ input: bar, top: 0, left: 0 }])
+    .png()
+    .toBuffer()
+  await setup(page, app)
+  await page.keyboard.press('c')
+  const file = { name: 'a.png', mimeType: 'image/png', buffer }
+  await page.getByLabel('Add image').setInputFiles(file)
+  await expect(images(page)).toHaveCount(1)
+  await saved(page)
+  await close(page)
+  const image = page.getByRole('article').locator('img')
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(390)
+  await page.mouse.move(0, 0)
+  const { data, info } = await sharp(await image.screenshot())
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  // The dark bar at the top of the screenshot is visible on the card.
+  const pixel = (20 * info.width + Math.floor(info.width / 2)) * info.channels
+  expect(data[pixel]).toBeLessThan(40)
+  // Nothing is cut off at the bottom.
+  const box = (await image.boundingBox())!
+  expect(box.height / box.width).toBeCloseTo(844 / 390, 1)
+  // On a phone it leaves room for other notes.
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect.poll(async () => (await image.boundingBox())!.height).toBe(480)
+})
+
+test('a card shows the full image when its thumbnail is missing', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.getByLabel('Add image').setInputFiles(await picture('red'))
+  await expect(images(page)).toHaveCount(1)
+  await saved(page)
+  await page.route('**/thumb_*', (route) => route.fulfill({ status: 404 }))
+  await close(page)
+  const image = page.getByRole('article').locator('img')
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600)
+})
+
 test('an image can be pasted and dropped into the middle of a text', async ({ page, app }) => {
   await setup(page, app)
   await page.keyboard.press('c')

@@ -8,6 +8,7 @@
     bulletList: 'M9 6h11M9 12h11M9 18h11M3 6h2M3 12h2M3 18h2',
     orderedList: 'M10 6h10M10 12h10M10 18h10M4 4.5L5.5 4v5M4 15h3l-3 4h3',
     taskList: 'M3 6l2 2 3-4M3 16l2 2 3-4M12 6h9M12 17h9',
+    add: 'M12 5v14M5 12h14',
     menu: 'M4 6h16M4 12h16M4 18h16',
     notes: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8 8h8M8 12h5',
     archive: 'M4 4h16v5H4zM5 9v11h14V9M9 13h6',
@@ -20,6 +21,8 @@
     restore: 'M5 5v5h5M5.5 10A7.5 7.5 0 1 1 5 14',
     addImage: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h1.5',
     takePhoto: 'M4 7h4l1.5-2.5h5L16 7h4v12H4zM12 9.5a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z',
+    search: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5',
+    history: 'M5 4.5v5h5M5.3 9.5A7.5 7.5 0 1 1 4.5 13M12 8.5V13l3 2',
     check: 'M5 12l5 5 9-10',
     warning: 'M12 4L2.5 20h19zM12 10v5M12 17v1',
   }
@@ -27,11 +30,16 @@
 </script>
 
 <script lang="ts">
-  let { name }: { name: IconName } = $props()
+  let { name, filled = false }: { name: IconName; filled?: boolean } = $props()
 </script>
 
 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-  <path d={PATHS[name]} fill="none" stroke="currentColor" stroke-width="1.8" />
+  <path
+    d={PATHS[name]}
+    fill={filled ? 'currentColor' : 'none'}
+    stroke="currentColor"
+    stroke-width="1.8"
+  />
 </svg>
 
 <style>

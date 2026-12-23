@@ -274,7 +274,7 @@ describe('images', () => {
     expect(full.orientation ?? 1).toBe(1)
     expect(full.exif!.toString('latin1')).toContain('me')
     const thumbnail = await load(path.replace(/([^/]+)$/, 'thumb_$1'), Cookie)
-    expect(thumbnail).toMatchObject({ format: 'webp', width: 300, height: 400 })
+    expect(thumbnail).toMatchObject({ format: 'webp', width: 400, height: 533 })
     // A repeated upload changes nothing.
     expect((await upload(path, await picture(10, 10).png().toBuffer(), Cookie)).status).toBe(204)
     expect((await load(path, Cookie)).width).toBe(1920)
@@ -361,5 +361,29 @@ describe('app.db', () => {
     const copy = new Database(join(dir, 'app.backup.db'), { readonly: true })
     expect(copy.prepare('SELECT username FROM users').all()).toEqual([{ username: 'admin' }])
     copy.close()
+  })
+})
+
+describe('older versions', () => {
+  it('are only for the owner of the note', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const path = `/api/notes/${newId()}`
+    const first = await (await send('PUT', path, content('one'), { Cookie })).json()
+    const second = await (await send('PUT', path, content('two', first.hash), { Cookie })).json()
+    const versions = await (await send('GET', `${path}/versions`, undefined, { Cookie })).json()
+    expect(versions).toMatchObject([{ body: 'one' }])
+    const one = `${path}/versions/${versions[0].id}`
+    const restore = (Cookie: string, baseHash: unknown = second.hash) =>
+      send('POST', `${one}/restore`, { baseHash }, { Cookie })
+
+    expect((await send('GET', `${path}/versions`)).status).toBe(401)
+    const theirs = await send('GET', `${path}/versions`, undefined, { Cookie: other })
+    expect(await theirs.json()).toEqual([])
+    expect((await restore(other)).status).toBe(404)
+
+    expect((await restore(Cookie, 5)).status).toBe(400)
+    expect((await restore(Cookie, first.hash)).status).toBe(409)
+    expect(await (await restore(Cookie)).json()).toMatchObject({ body: 'one', revision: 3 })
   })
 })

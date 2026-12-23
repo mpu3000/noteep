@@ -1,27 +1,29 @@
 <script lang="ts">
-  import { t } from '../i18n.ts'
+  import { formatTime, t } from '../i18n.ts'
   import type { SaveStatus } from '../store/notes.svelte.ts'
 
-  let { status }: { status: SaveStatus } = $props()
+  interface Props {
+    status: SaveStatus
+    /** Time of the last edit of the open note. Without it only problems are shown. */
+    savedAt?: string
+  }
+  let { status, savedAt }: Props = $props()
 
-  const text = $derived(
-    {
-      saved: t('statusSaved'),
-      saving: t('statusSaving'),
-      retrying: t('statusRetrying'),
-      rejected: t('statusRejected'),
-    }[status],
-  )
+  const isProblem = $derived(status === 'retrying' || status === 'rejected')
+  const text = $derived.by(() => {
+    if (status === 'retrying') return t('statusRetrying')
+    if (status === 'rejected') return t('statusRejected')
+    if (!savedAt) return ''
+    return status === 'saving' ? t('statusSaving') : t('statusSaved', { time: formatTime(savedAt) })
+  })
 </script>
 
-<span class={{ problem: status === 'retrying' || status === 'rejected' }} role="status">
-  {text}
-</span>
+<span class={{ problem: isProblem }} role={isProblem ? 'alert' : undefined}>{text}</span>
 
 <style>
   span {
     color: var(--text-muted);
-    font-size: 14px;
+    font-size: 13px;
   }
   .problem {
     color: var(--danger);

@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { isId } from '../../shared/ids.ts'
 import {
@@ -13,7 +13,7 @@ import {
 } from '../../shared/types.ts'
 import { fail, readJson, type AppEnv } from '../http/context.ts'
 import { cleanLabels } from './format.ts'
-import type { NoteService } from './service.ts'
+import type { NoteService, PutResult } from './service.ts'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -64,6 +64,13 @@ export const parsePutRequest = (value: unknown): PutNoteRequest | null => {
   return request.content || request.meta ? request : null
 }
 
+const answer = (c: Context<AppEnv>, result: PutResult) => {
+  if (result.status === 'ok') return c.json(result.note)
+  if (result.status === 'conflict') return fail(c, 409, 'conflict', { note: result.note })
+  if (result.status === 'broken') return fail(c, 422, 'note_broken')
+  return fail(c, 404, 'not_found')
+}
+
 /** Mounted behind `requireUser`. Every call is limited to the signed-in user's folder. */
 export const noteRoutes = (notes: NoteService) => {
   const app = new Hono<AppEnv>()
@@ -79,13 +86,26 @@ export const noteRoutes = (notes: NoteService) => {
       if (!isId(id)) return fail(c, 404, 'not_found')
       const request = parsePutRequest(await readJson(c))
       if (!request) return fail(c, 400, 'bad_request')
-      const result = await notes.put(c.get('user').id, id, request)
-      if (result.status === 'ok') return c.json(result.note)
-      if (result.status === 'conflict') return fail(c, 409, 'conflict', { note: result.note })
-      if (result.status === 'broken') return fail(c, 422, 'note_broken')
-      return fail(c, 404, 'not_found')
+      return answer(c, await notes.put(c.get('user').id, id, request))
     },
   )
+
+  app.get('/notes/:id/versions', async (c) => {
+    const id = c.req.param('id')
+    if (!isId(id)) return fail(c, 404, 'not_found')
+    return c.json(await notes.versions(c.get('user').id, id))
+  })
+
+  app.post('/notes/:id/versions/:version/restore', async (c) => {
+    const { id, version } = c.req.param()
+    if (!isId(id)) return fail(c, 404, 'not_found')
+    const request = await readJson(c)
+    if (!isObject(request) || typeof request.baseHash !== 'string') {
+      return fail(c, 400, 'bad_request')
+    }
+    const userId = c.get('user').id
+    return answer(c, await notes.restoreVersion(userId, id, version, request.baseHash))
+  })
 
   app.delete('/notes/:id', async (c) => {
     const id = c.req.param('id')

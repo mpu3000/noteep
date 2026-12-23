@@ -26,3 +26,27 @@ export const t = (key: TextKey, values: Record<string, string | number> = {}): s
   (texts[language]?.[key] ?? texts.en![key]!).replace(/\{(\w+)\}/g, (match, name: string) =>
     String(values[name] ?? match),
   )
+
+/** 12 or 24 hours as the user is used to, regardless of the language of the app. */
+const { hourCycle } = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions()
+const time = { hour: 'numeric', minute: '2-digit', hourCycle } as const
+const date = { day: 'numeric', month: 'short' } as const
+
+/** Only the time for today, with a date for older days. */
+export const formatTime = (iso: string): string => {
+  const value = new Date(iso)
+  const now = new Date()
+  const isToday = value.toDateString() === now.toDateString()
+  const isThisYear = value.getFullYear() === now.getFullYear()
+  return new Intl.DateTimeFormat(language, {
+    ...time,
+    ...(!isToday && date),
+    ...(!isThisYear && { year: 'numeric' }),
+  }).format(value)
+}
+
+/** Among other days a time alone would not be clear. */
+export const formatDayTime = (iso: string): string =>
+  new Date(iso).toDateString() === new Date().toDateString()
+    ? t('todayAt', { time: formatTime(iso) })
+    : formatTime(iso)

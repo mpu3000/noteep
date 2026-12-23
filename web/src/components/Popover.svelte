@@ -84,5 +84,7 @@
     background: var(--surface);
     color: var(--text);
     overflow: auto;
+    /* The place it opens from may ignore the mouse. */
+    pointer-events: auto;
   }
 </style>

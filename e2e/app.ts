@@ -130,12 +130,14 @@ export const signIn = async (page: Page) => {
 export const editor = (page: Page) => page.getByRole('dialog').locator('.ProseMirror')
 export const close = (page: Page) =>
   page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click()
+/** The server has confirmed every change. Until then a draft is kept in the browser. */
 export const saved = (page: Page) =>
-  expect(
-    page
-      .getByRole('status')
-      .filter({ hasText: /^Saved$/ })
-      .last(),
-  ).toBeVisible()
+  expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.keys(localStorage).filter((key) => key.startsWith('noteep:draft')),
+      ),
+    )
+    .toEqual([])
 
 export { expect }

@@ -13,6 +13,8 @@ const act = async (page: Page, text: string, name: string) => {
   await card(page, text).hover()
   await card(page, text).getByRole('button', { name, exact: true }).click()
 }
+const answer = (page: Page, name: string) =>
+  page.getByRole('alertdialog').getByRole('button', { name }).click()
 const menu = (page: Page, name: string) =>
   page.getByRole('navigation').getByRole('link', { name, exact: true }).click()
 const file = async (app: { files(): Promise<Map<string, string>> }, text: string) =>
@@ -56,18 +58,75 @@ test('labels can be created, filtered, renamed and deleted', async ({ page, app 
 
   await page.getByRole('button', { name: 'Edit labels' }).click()
   await page.getByRole('textbox').fill('Groceries')
-  await page.getByRole('button', { name: 'Rename' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Groceries')
   await expect(page.getByRole('article')).toHaveCount(2)
   await expect.poll(() => file(app, 'bread')).toContain('Groceries')
 
-  page.on('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Edit labels' }).click()
   await page.getByRole('button', { name: 'Delete the label Groceries' }).click()
+  await answer(page, 'Remove label')
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('article')).toHaveCount(3)
   await expect.poll(() => file(app, 'bread')).not.toContain('Groceries')
+})
+
+test('joining two labels needs a confirmation', async ({ page, app }) => {
+  await setup(page, app)
+  for (const label of ['Home', 'Work']) {
+    await write(page, `note ${label}`)
+    await act(page, `note ${label}`, 'Labels')
+    await page.getByRole('textbox', { name: 'New label' }).fill(label)
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
+  }
+  await expect(page.getByRole('button', { name: 'Edit labels' })).toHaveCount(0)
+  await menu(page, 'Work')
+  await page.getByRole('button', { name: 'Edit labels' }).click()
+  const field = page.getByRole('textbox', { name: 'Rename the label Work' })
+  await field.fill('home')
+  await page.keyboard.press('Enter')
+  await answer(page, 'Cancel')
+  await expect(field).toHaveValue('Work')
+  await field.fill('home')
+  await page.keyboard.press('Escape')
+  await answer(page, 'Join labels')
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Work' })).toHaveCount(0)
+  await expect.poll(() => file(app, 'note Work')).toContain('Home')
+})
+
+test('an open note shows when it was saved, the list only a problem', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('text')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Saving…')).toBeVisible()
+  await expect(dialog.getByText(/^Saved \d+:\d\d/)).toBeVisible()
+  await expect(page.locator('header')).toHaveText('noteep')
+  await app.stop()
+  await page.keyboard.type(' more')
+  await expect(page.getByRole('dialog').getByText('Not saved yet, trying again')).toBeVisible()
+  await app.start()
+  await saved(page)
+})
+
+test('the new note button is in the middle of a wide screen', async ({ page, app }) => {
+  await page.setViewportSize({ width: 2560, height: 900 })
+  await setup(page, app)
+  const middle = await page.getByRole('button', { name: 'Take a note…' }).evaluate((button) => {
+    // The whole field, with the button for a checklist.
+    const { left, right } = button.parentElement!.getBoundingClientRect()
+    const page = document.querySelector('main')!.getBoundingClientRect()
+    return (left + right - page.left - page.right) / 2
+  })
+  expect(Math.abs(middle)).toBeLessThan(1)
+  // The search is right above it and equally wide.
+  const box = (selector: string) =>
+    page.locator(selector).evaluate((element) => {
+      const { left, width } = element.getBoundingClientRect()
+      return [Math.round(left), Math.round(width)]
+    })
+  expect(await box('[role=search]')).toEqual(await box('main .new'))
 })
 
 test('a color shows on the card and filters', async ({ page, app }) => {
@@ -81,6 +140,15 @@ test('a color shows on the card and filters', async ({ page, app }) => {
   await menu(page, 'Teal')
   await expect(page.getByRole('article')).toHaveCount(1)
   await expect.poll(() => file(app, 'colored')).toContain('color: teal')
+  // The same color again removes it.
+  await act(page, 'colored', 'Color')
+  await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Teal' }).click()
+  await expect.poll(() => file(app, 'colored')).toContain('color: default')
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'noteep' }).click()
+  await expect(page.getByRole('article')).toHaveCount(2)
+  // The menu offers only colors in use.
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Red' })).toHaveCount(0)
 })
 
 test('Escape in a menu of an open note closes only the menu', async ({ page, app }) => {
@@ -117,12 +185,14 @@ test('the trash restores notes and deletes them forever', async ({ page, app }) 
   await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
   await expect(page.getByRole('article')).toHaveCount(1)
 
-  page.once('dialog', (dialog) => dialog.dismiss())
   await act(page, 'two', 'Delete forever')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(page.getByRole('article')).toHaveCount(1)
-  page.once('dialog', (dialog) => dialog.accept())
   await act(page, 'two', 'Delete forever')
+  await answer(page, 'Delete forever')
   await expect(page.getByText('The trash is empty')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
   expect((await app.files()).size).toBe(1)
   await menu(page, 'Notes')
   await expect(card(page, 'one')).toBeVisible()
@@ -155,8 +225,8 @@ test('appearance can be switched and stays', async ({ page, app }) => {
   await background('rgb(255, 255, 255)')
   await page.reload()
   await background('rgb(255, 255, 255)')
-  await page.getByLabel('Language').selectOption('English')
-  await expect(page.getByLabel('Language')).toHaveValue('en')
+  // There is nothing to choose from yet.
+  await expect(page.getByLabel('Language')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Source code' })).toBeVisible()
 })
 
@@ -165,9 +235,19 @@ test('on a phone the menu hides behind a button', async ({ page, app }) => {
   await setup(page, app)
   await write(page, 'a long note that has to fit on a small screen')
   await expect(page.getByRole('navigation')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await menu(page, 'Archive')
+  const button = page.getByRole('button', { name: 'Menu' })
+  await button.click()
+  await expect(page.getByRole('navigation')).toBeVisible()
+  // The bar with the button is not covered, so the same button closes the menu.
+  await button.click()
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await button.click()
+  await page.mouse.click(340, 400)
+  await expect(page.getByRole('navigation')).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button.click()
+  await menu(page, 'Archive')
+  await expect(page.getByRole('navigation')).toHaveCount(0)
   await expect(page.getByText('No archived notes')).toBeVisible()
   await page.goBack()
   await card(page, 'a long').click()
@@ -178,4 +258,136 @@ test('on a phone the menu hides behind a button', async ({ page, app }) => {
       ),
     )
   expect(await overflow()).toBe(false)
+})
+
+test('archiving and deleting can be undone', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'note')
+  await act(page, 'note', 'Pin')
+  await act(page, 'note', 'Archive')
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await expect(page.getByText('Note archived')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('heading', { name: 'Pinned' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+
+  await card(page, 'note').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(card(page, 'note')).toBeVisible()
+  await saved(page)
+  expect(await file(app, 'note')).toContain('pinned: true')
+  expect(await file(app, 'note')).not.toMatch(/trashed_at: \d/)
+})
+
+test('a checklist can be checked on the card, which stays in place', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.getByRole('button', { name: 'Checklist', exact: true }).click()
+  await page.keyboard.type('milk')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('bread')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('eggs')
+  await saved(page)
+  await close(page)
+  await write(page, 'newer')
+  const list = card(page, 'milk')
+  await list.getByRole('checkbox', { name: 'milk' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await list.getByRole('checkbox', { name: 'bread' }).click()
+  await list.getByRole('checkbox', { name: 'bread' }).click()
+  await expect.poll(() => file(app, 'milk')).toContain('- [x] milk\n- [ ] bread\n- [ ] eggs')
+  await expect(list.locator('li')).toHaveText(['bread', 'eggs', 'milk'])
+  await expect.poll(() => file(app, 'milk')).toContain('- [ ] bread\n- [ ] eggs\n- [x] milk')
+  await expect(page.getByRole('article').first()).toContainText('newer')
+
+  // The order catches up once the user looks elsewhere.
+  await list.locator('.open').click({ position: { x: 5, y: 5 } })
+  await close(page)
+  await expect(page.getByRole('article').first()).toContainText('milk')
+})
+
+test('a label on a card filters', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'one')
+  await write(page, 'two')
+  await act(page, 'one', 'Labels')
+  await page.getByRole('textbox', { name: 'New label' }).fill('Home')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await card(page, 'one').getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home')
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('the window of a note stays in place while the note grows', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  const top = async () => (await page.getByRole('dialog').boundingBox())!.y
+  const before = await top()
+  for (let i = 0; i < 8; i++) await page.keyboard.type('line\n')
+  expect(await top()).toBe(before)
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
+
+  test('cards have no buttons and can stand two in a row', async ({ page, app }) => {
+    await setup(page, app)
+    for (const text of ['one', 'two']) {
+      await page.getByRole('button', { name: 'Take a note…' }).tap()
+      await page.keyboard.type(text)
+      await saved(page)
+      await close(page)
+    }
+    await expect(page.getByRole('article')).toHaveCount(2)
+    await expect(page.getByRole('article').getByRole('button', { name: 'Pin' })).toHaveCount(0)
+    const lefts = () =>
+      page
+        .getByRole('article')
+        .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).offsetLeft))
+    expect(new Set(await lefts()).size).toBe(1)
+    await page.goto(`${app.url}/#/settings`)
+    await page.getByLabel('Two cards in a row on a phone').check()
+    await page.goto(`${app.url}/#/`)
+    await expect.poll(async () => new Set(await lefts()).size).toBe(2)
+    await page.reload()
+    await expect.poll(async () => new Set(await lefts()).size).toBe(2)
+
+    await card(page, 'one').tap()
+    await page.getByRole('dialog').getByRole('button', { name: 'Archive' }).tap()
+    await expect(page.getByRole('article')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Undo' }).tap()
+    await expect(page.getByRole('article')).toHaveCount(2)
+  })
+})
+
+test('a phone has a button for a new checklist', async ({ page, app }) => {
+  await page.setViewportSize({ width: 360, height: 700 })
+  await setup(page, app)
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await page.keyboard.type('milk')
+  await expect.poll(() => app.onlyBody()).toBe('- [ ] milk\n')
+})
+
+test('a new note can start as a checklist', async ({ page, app }) => {
+  await setup(page, app)
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await expect(editor(page).getByRole('checkbox')).toHaveCount(1)
+  await close(page)
+  // Nothing was written, so nothing is saved.
+  await expect(page.getByText('No notes yet')).toBeVisible()
+  expect((await app.files()).size).toBe(0)
+
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await page.keyboard.type('milk\nbread')
+  await expect.poll(() => app.onlyBody()).toBe('- [ ] milk\n- [ ] bread\n')
+  await close(page)
+
+  // Other new notes are not affected.
+  await page.keyboard.press('c')
+  await expect(editor(page).getByRole('checkbox')).toHaveCount(0)
 })

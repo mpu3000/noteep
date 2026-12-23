@@ -9,16 +9,23 @@
   import NoteDialog from '../components/NoteDialog.svelte'
   import Notice from '../components/Notice.svelte'
   import SaveStatus from '../components/SaveStatus.svelte'
+  import SearchField from '../components/SearchField.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
-  import { hrefTo, route } from '../route.svelte.ts'
+  import { hrefTo, route, type View } from '../route.svelte.ts'
+  import { search, searchWords } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
+  import { settings } from '../settings.svelte.ts'
   import Settings from './Settings.svelte'
 
   let { notes }: { notes: NotesStore } = $props()
 
-  let menu = $state<HTMLDialogElement>()
+  /** Only for small screens, on a wide one the menu is always there. */
+  let menuOpen = $state(false)
   let editingLabels = $state(false)
+  let query = $state('')
+  const words = $derived(searchWords(query))
+  const isSearching = $derived(query.trim() !== '')
 
   interface Section {
     title: TextKey
@@ -32,19 +39,20 @@
 
   const sections = $derived.by((): Section[] => {
     const { view } = route
+    const found = search(notes.all, query)
     if (view.name === 'trash') {
-      const trashed = notes.all.filter((note) => note.trashedAt)
+      const trashed = found.filter((note) => note.trashedAt)
       trashed.sort((a, b) => b.trashedAt!.localeCompare(a.trashedAt!))
       return [{ title: 'viewTrash', notes: trashed }]
     }
-    const existing = notes.all.filter((note) => !note.trashedAt)
+    const existing = found.filter((note) => !note.trashedAt)
     const archived = existing.filter((note) => note.archived)
     if (view.name === 'archive') return [{ title: 'viewArchive', notes: archived }]
-    if (view.name === 'notes') return split(existing)
+    if (view.name === 'notes' && !isSearching) return split(existing)
     const matches = (note: Note) =>
-      view.name === 'label'
-        ? note.labels.includes(view.label)
-        : view.name === 'color' && note.color === view.color
+      view.name === 'notes' ||
+      (view.name === 'label' && note.labels.includes(view.label)) ||
+      (view.name === 'color' && note.color === view.color)
     return [
       ...split(existing.filter(matches)),
       { title: 'viewArchive', notes: archived.filter(matches) },
@@ -54,7 +62,7 @@
   let last: { href: string; sections: Section[] } | null = null
   /** Stands still while a note is open, so nothing moves in the background during editing. */
   const shown = $derived.by(() => {
-    const href = hrefTo(route.view)
+    const href = `${hrefTo(route.view)} ${query}`
     if (route.noteId && last?.href === href) return last.sections
     const visible = sections.filter((section) => section.notes.length > 0)
     if (notes.loaded) last = { href, sections: visible }
@@ -72,6 +80,7 @@
   })
   const emptyText = $derived.by((): TextKey => {
     if (!notes.loaded) return 'loading'
+    if (isSearching) return 'emptySearch'
     const { name } = route.view
     if (name === 'archive') return 'emptyArchive'
     if (name === 'trash') return 'emptyTrash'
@@ -86,12 +95,44 @@
     return view.name === 'color' ? { color: view.color } : undefined
   })
 
-  const create = () => route.open(newId())
+  const open = (id: string) => {
+    // The list must not change under the cursor later.
+    notes.sinkCheckedTasks(id)
+    route.open(id)
+  }
+
+  $effect(() => {
+    void hrefTo(route.view)
+    void route.noteId
+    void query
+    notes.releasePlaces()
+  })
+
+  /** The new note starts as a checklist. */
+  let checklist = $state(false)
+  const create = (asChecklist = false) => {
+    checklist = asChecklist
+    // A new note would not be among the results.
+    query = ''
+    route.open(newId())
+  }
+
+  const choose = (view: View) => {
+    menuOpen = false
+    // Other places can be combined with the search.
+    if (view.name === 'notes' || view.name === 'settings') query = ''
+  }
+
+  const startSearch = () => {
+    if (route.view.name === 'settings') route.go({ name: 'notes' })
+    scrollTo(0, 0)
+  }
 
   const onkeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') menuOpen = false
     if (event.key !== 'c' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
     const target = event.target as HTMLElement
-    if (route.noteId || !canCreate) return
+    if (route.noteId || menuOpen || !canCreate) return
     if (target.closest('input, select, textarea, dialog, [contenteditable], [popover]')) return
     event.preventDefault()
     create()
@@ -104,7 +145,9 @@
 
   onMount(() => {
     const wide = matchMedia('(min-width: 900px)')
-    const close = () => wide.matches && menu?.close()
+    const close = () => {
+      if (wide.matches) menuOpen = false
+    }
     wide.addEventListener('change', close)
     return () => wide.removeEventListener('change', close)
   })
@@ -117,75 +160,118 @@
     class="icon hamburger"
     aria-label={t('menu')}
     title={t('menu')}
-    onclick={() => menu!.showModal()}
+    aria-expanded={menuOpen}
+    aria-controls="menu"
+    onclick={() => (menuOpen = !menuOpen)}
   >
     <Icon name="menu" />
   </button>
-  <span class="name">noteep</span>
-  <SaveStatus status={notes.status} />
+  <div class="name">
+    <a href={hrefTo({ name: 'notes' })} onclick={() => choose({ name: 'notes' })}>noteep</a>
+  </div>
+  <SearchField
+    bind:query
+    place={route.view.name === 'settings' ? '' : heading}
+    onfocus={() => (menuOpen = false)}
+    oninput={startSearch}
+  />
+  <div class="status"><SaveStatus status={notes.status} /></div>
 </header>
 
-<aside>
-  <Menu {notes} onchoose={() => {}} oneditlabels={() => (editingLabels = true)} />
+<!-- On a small screen it slides over the notes, the bar with its button stays visible. -->
+<aside id="menu" class={{ open: menuOpen }}>
+  <Menu {notes} onchoose={choose} />
 </aside>
+{#if menuOpen}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="shade" onclick={() => (menuOpen = false)}></div>
+{/if}
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog
-  class="drawer"
-  aria-label={t('menu')}
-  bind:this={menu}
-  onclick={(event) => {
-    if (event.target === menu) menu.close()
-  }}
->
-  <Menu
-    {notes}
-    onchoose={() => menu!.close()}
-    oneditlabels={() => {
-      menu!.close()
-      editingLabels = true
-    }}
-  />
-</dialog>
-
-<main>
-  {#if route.view.name === 'settings'}
-    <Settings />
-  {:else}
-    {#if canCreate}<button class="new" onclick={create}>{t('takeNote')}</button>{/if}
-    {#if heading}<h1>{heading}</h1>{/if}
-    {#if route.view.name === 'trash'}
-      <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
-    {/if}
-    {#each shown as section (section.title)}
-      <section>
-        {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
-        <div class="grid" {@attach masonry}>
-          {#each section.notes as note (note.id)}
-            <NoteCard {notes} {note} onopen={() => route.open(note.id)} />
-          {/each}
-        </div>
-      </section>
+<main inert={menuOpen}>
+  <div class="page">
+    {#if route.view.name === 'settings'}
+      <Settings />
     {:else}
-      <p class="empty">{t(emptyText)}</p>
-    {/each}
-  {/if}
+      {#if canCreate && !isSearching}
+        <div class="new">
+          <button class="text" onclick={() => create()}>{t('takeNote')}</button>
+          <button
+            class="icon"
+            aria-label={t('newChecklist')}
+            title={t('newChecklist')}
+            onclick={() => create(true)}
+          >
+            <Icon name="taskList" />
+          </button>
+        </div>
+      {/if}
+      {#if heading}
+        <div class="heading">
+          <h1>{heading}</h1>
+          {#if route.view.name === 'label' && notes.labels.includes(route.view.label)}
+            <button
+              class="icon"
+              aria-label={t('editLabels')}
+              title={t('editLabels')}
+              onclick={() => (editingLabels = true)}
+            >
+              <Icon name="edit" />
+            </button>
+          {/if}
+        </div>
+      {/if}
+      {#if route.view.name === 'trash'}
+        <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
+      {/if}
+      {#each shown as section (section.title)}
+        <section>
+          {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
+          <div class="grid" {@attach masonry(settings.twoOnPhone)}>
+            {#each section.notes as note (note.id)}
+              <NoteCard {notes} {note} {words} onopen={() => open(note.id)} />
+            {/each}
+          </div>
+        </section>
+      {:else}
+        <p class="empty">{t(emptyText)}</p>
+      {/each}
+    {/if}
+  </div>
 </main>
+
+{#if canCreate && !menuOpen}
+  <button
+    class="primary add"
+    aria-label={t('takeNote')}
+    title={t('takeNote')}
+    onclick={() => create()}
+  >
+    <Icon name="add" />
+  </button>
+  <button
+    class="add checklist"
+    aria-label={t('newChecklist')}
+    title={t('newChecklist')}
+    onclick={() => create(true)}
+  >
+    <Icon name="taskList" />
+  </button>
+{/if}
 
 <!-- A new note must not wait for the others, the first typed letters would get lost. -->
 {#if route.noteId && (notes.loaded || route.openedHere)}
-  <NoteDialog {notes} id={route.noteId} {initialMeta} onclose={() => route.close()} />
+  <NoteDialog {notes} id={route.noteId} {initialMeta} {checklist} onclose={() => route.close()} />
 {/if}
 
 {#if editingLabels}<LabelsDialog {notes} onclose={() => (editingLabels = false)} />{/if}
 
-{#if !route.noteId}<Notice />{/if}
+{#if !route.noteId}<div class={{ raised: canCreate }}><Notice /></div>{/if}
 
 <style>
   header {
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: 5;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -195,12 +281,45 @@
     background: var(--surface);
   }
   .name {
-    margin-right: auto;
+    /* With the padding and the gap as wide as the menu, so the search is above the middle of notes. */
+    width: 224px;
     font-size: 18px;
     font-weight: 700;
   }
+  .name a {
+    color: inherit;
+    text-decoration: none;
+  }
   .hamburger {
     margin-left: -8px;
+  }
+  .status {
+    position: absolute;
+    right: 16px;
+  }
+  /* There is no room beside the search, a problem gets its own line. */
+  @media (max-width: 1299px) {
+    .status {
+      top: 100%;
+      right: 0;
+      left: 0;
+      padding: 0 16px;
+      background: var(--surface);
+    }
+  }
+  @media (max-width: 899px) {
+    .name {
+      display: none;
+    }
+  }
+  @media (min-width: 900px) {
+    header {
+      padding-right: 0;
+    }
+    .status {
+      margin-left: 248px;
+      padding-left: 24px;
+    }
   }
   aside {
     position: fixed;
@@ -212,25 +331,26 @@
     border-right: 1px solid var(--border);
     overflow-y: auto;
   }
-  .drawer {
+  aside.open {
+    z-index: 4;
+    display: block;
     width: min(300px, 85vw);
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-right: 1px solid var(--border);
     background: var(--surface);
-    color: var(--text);
+    overscroll-behavior: contain;
   }
-  .drawer::backdrop {
+  .shade {
+    position: fixed;
+    inset: 56px 0 0;
+    z-index: 3;
     background: rgb(0 0 0 / 45%);
+    touch-action: none;
   }
   main {
+    padding: 24px 16px 96px;
+  }
+  .page {
     max-width: 1600px;
     margin: 0 auto;
-    padding: 24px 16px 64px;
   }
   @media (min-width: 900px) {
     .hamburger {
@@ -245,19 +365,70 @@
     }
   }
   .new {
-    display: block;
-    width: 100%;
+    display: flex;
+    align-items: center;
     max-width: 560px;
     margin: 0 auto 32px;
-    padding: 12px 16px;
+    padding-right: 6px;
     border: 1px solid var(--border-strong);
-    background: var(--surface);
+    border-radius: var(--radius);
     color: var(--text-muted);
+  }
+  .new .text {
+    flex: 1;
+    padding: 12px 16px;
     text-align: left;
     cursor: text;
   }
-  h1 {
+  .new .text:hover {
+    background: none;
+  }
+  .add {
+    display: none;
+  }
+  /* A small screen has a button that stays at hand while scrolling. */
+  @media (max-width: 899px) {
+    .new {
+      display: none;
+    }
+    .add {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 56px;
+      height: 56px;
+      padding: 0;
+    }
+    .primary.add:hover {
+      background: var(--text);
+    }
+    .checklist,
+    .checklist:hover {
+      right: 80px;
+      bottom: 20px;
+      width: 48px;
+      height: 48px;
+      border-color: var(--border-strong);
+      background: var(--surface);
+    }
+    .raised {
+      --notice-bottom: 84px;
+    }
+  }
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
     margin-bottom: 16px;
+    color: var(--text-muted);
+  }
+  h1 {
+    min-width: 0;
+    color: var(--text);
     font-size: 24px;
     overflow-wrap: anywhere;
   }

@@ -26,21 +26,30 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Obrázky jdou vložit kamkoli do textu: vložením ze schránky, přetažením nebo tlačítkem. Na mobilu to tlačítko nabídne i fotoaparát. Když kliknu na fotku otevře se na fullscreen.
 - Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu.
 - Poznámka se ukládá automaticky (debounce zhruba 1 s), tlačítko Uložit není.
+- Otevřená poznámka ukazuje, že se ukládá, a čas posledního uložení. Mimo ni je vidět jen problém s uložením.
 - Dokud server uložení nepotvrdí, zůstává rozepsaný text i v prohlížeči. Přežije zavření záložky, výpadek serveru i vypršení session.
 
 ### Přehled poznámek
 
 - Mřížka kartiček (masonry) jako v Keepu. Připnuté poznámky jsou nahoře ve vlastní sekci.
 - Kartička ukazuje nadpis, začátek textu, první obrázek jako náhled, štítky a barvu pozadí.
-- Na kartě jsou akce: připnout, barva, štítky, archivovat a smazat.
+- Na kartě jsou po najetí myší akce: připnout, barva, štítky, archivovat a smazat. Na dotykových zařízeních jsou jen v otevřené poznámce.
+- Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo.
+- Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
+- Kliknutí na štítek na kartě filtruje.
+- Na telefonu je jedna karta na řádek, v nastavení jde zapnout dvě. Novou poznámku tam zakládá plovoucí tlačítko.
 - Řazení podle poslední úpravy, nejnovější nahoře.
 
 ### Levé menu
 
-- Poznámky, Archiv a Koš
+- Poznámky
 - Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat.
-- Barvy: kliknutí na barvu filtruje. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
-- Nastavení
+- Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
+- Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
+- Štítky a barvy v menu nemají mezinadpisy. Úprava štítků se otevírá tužkou u nadpisu, když je štítek otevřený.
+- Barvy: kliknutí na barvu filtruje. Druhé kliknutí na barvu poznámky ji zase odbarví. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
+- Archiv a Koš
+- Nastavení, úplně dole
 - Na mobilu se menu skrývá za hamburger.
 
 ### Archiv a koš
@@ -53,12 +62,15 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 - Jedno pole nahoře, fulltext v nadpisu i těle a výsledky během psaní.
 - Hledání nerozlišuje diakritiku ani velikost písmen („zitra“ najde „zítra“).
-- Jde kombinovat s filtrem štítku nebo barvy.
+- Jde kombinovat s filtrem štítku nebo barvy, s archivem i košem. Hledání ve všech poznámkách ukáže i archivované, ve vlastní sekci. Koš se prohledává jen, když je otevřený.
+- Víc slov znamená, že poznámka musí obsahovat všechna, na pořadí nezáleží.
+- Nalezená slova jsou na kartičkách zvýrazněná. Dlouhá poznámka ukáže část, kde se slovo našlo. V otevřené poznámce se nezvýrazňuje nic.
 - Hledá se jen v prohlížeči, nad poznámkami, které má klient stejně načtené. Server žádné hledání nemá, takže je jen jedna implementace, funguje i offline a hledané výrazy nikam neodcházejí.
 
 ### Historie úprav
 
-- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit.
+- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit. Otevírá se kliknutím na čas uložení v otevřené poznámce. Verze se stejným textem, jako má poznámka teď (typicky ta obnovená), je v seznamu tučně. U ostatních je počet řádků, které by obnovení přidalo a odebralo. Volba mezi porovnáním a prostým zobrazením se pamatuje v zařízení.
+- Obnovení vrátí nadpis, text a obrázky. Barva, štítky a připnutí zůstanou. Nahrazený text se vždy uloží jako další verze, takže jde vrátit i samotné obnovení.
 - Nová verze vznikne nejvýš jednou za minutu úprav, ne při každém auto-save. Ukládá se vždy stav před úpravou.
 - Uchovává se posledních 20 verzí a k tomu poslední verze z každého z 5 předchozích dnů úpravy (obojí lze nastavit proměnnou prostředí).
 
@@ -183,7 +195,7 @@ Recept, který chci zkusit:
 
 ### Obrázky
 
-- Při nahrání převést do WebP, zmenšit na max. 2560 px delší strany a vytvořit náhled 400 px.
+- Při nahrání převést do WebP, zmenšit na max. 2560 px delší strany a vytvořit náhled široký 400 px.
 - Respektovat EXIF orientaci, ostatní EXIF zachovat.
 - Limit 20 MB na soubor. Povolené formáty JPEG, PNG, WebP a GIF. HEIC sharp kvůli patentům neumí, appka ho odmítne se srozumitelnou hláškou. iPhone při výběru tlačítkem převede fotku na JPEG sám.
 - Zmenšená verze je jediná, originál se neukládá. Noteep není archiv fotek.
@@ -279,7 +291,7 @@ Appka vzniká v šesti fázích. Po každé musí jít spustit přes `docker com
 
 1. **Kostra:** Dockerfile, compose, první admin, přihlášení, vytvoření, úprava a smazání poznámky, zápis do `.md` souborů, mřížka kartiček, editor s formátováním a checklisty. Kvůli bezpečí dat a účtů už i ukládání verzí do historie (bez zobrazení), omezení pokusů o přihlášení, příkaz `reset-password` a denní kopie `app.db`.
 2. **Organizace a obrázky:** obrázky v textu, štítky, barvy, připnutí, archiv, koš, levé menu, tmavý režim, mobilní rozvržení, nastavení s volbou vzhledu a jazyka.
-3. **Hledání a historie:** hledání v prohlížeči bez diakritiky, historie verzí s diffem a obnovou.
+3. **Hledání a historie:** hledání v prohlížeči bez diakritiky s polem v hlavičce, historie verzí s diffem a obnovou. K tomu drobnosti v UI: plná ikona připnuté poznámky a výběr jazyka schovaný, dokud je jen jeden.
 4. **Účty:** správa uživatelů adminem, změna hesla, TOTP 2FA se záložními kódy.
 5. **Import a export:** Google Takeout ZIP, export do ZIPu.
 6. **PWA a offline:** manifest, service worker, IndexedDB, outbox, synchronizace, slučování a označování konfliktů.
