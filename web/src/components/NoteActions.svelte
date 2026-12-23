@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Note, NoteMeta } from '../../../shared/types.ts'
   import { errorText } from '../api.ts'
+  import { confirmation } from '../confirm.svelte.ts'
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
@@ -36,9 +37,11 @@
   }
 
   const deleteForever = async () => {
-    if (!confirm(t('deleteForeverConfirm'))) return
+    if (!(await confirmation.ask(t('deleteForeverConfirm'), t('deleteForever')))) return
     try {
       await notes.deleteForever(note.id)
+      // An older offer to undo would not work any more.
+      session.notify('')
       onmoved?.()
     } catch (error) {
       session.notify(`${t('deleteForeverFailed')} ${errorText(error)}`)

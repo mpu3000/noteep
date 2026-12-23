@@ -6,7 +6,14 @@ import {
   newAttachmentFile,
   type AttachmentRef,
 } from '../../../shared/attachments.ts'
-import { MAX_IMAGE_BYTES, type Note, type NoteMeta, type User } from '../../../shared/types.ts'
+import {
+  COLORS,
+  MAX_IMAGE_BYTES,
+  type Color,
+  type Note,
+  type NoteMeta,
+  type User,
+} from '../../../shared/types.ts'
 import { api, ApiError } from '../api.ts'
 import { sinkTasks, toggleTask } from '../editor/tasks.ts'
 import { t } from '../i18n.ts'
@@ -95,6 +102,12 @@ export class NotesStore {
       (a, b) => a.localeCompare(b),
     ),
   )
+
+  /** Colors that some note has, in the order of the palette. */
+  readonly colors: Color[] = $derived.by(() => {
+    const used = new Set(this.all.filter((note) => !note.trashedAt).map((note) => note.color))
+    return COLORS.filter((color) => color !== 'default' && used.has(color))
+  })
 
   constructor(user: User, events: Events) {
     this.user = user

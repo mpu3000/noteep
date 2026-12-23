@@ -81,9 +81,12 @@
   img {
     display: block;
     width: 100%;
-    max-height: 280px;
+    /* A screenshot of a phone fits nearly whole. Longer images show their top, the middle can be blank. */
+    max-height: 480px;
+    border-bottom: 1px solid var(--border);
     border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
     object-fit: cover;
+    object-position: top;
   }
   .content {
     display: grid;

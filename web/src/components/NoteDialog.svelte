@@ -88,7 +88,7 @@
 >
   <div class="content">
     <div class="top">
-      <div class="status"><SaveStatus status={notes.status} /></div>
+      <div class="status"><SaveStatus status={notes.status} savedAt={note?.updated} /></div>
       {#if note && !note.broken}<NoteActions {notes} {note} onmoved={onclose} />{/if}
       <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
         <Icon name="close" />

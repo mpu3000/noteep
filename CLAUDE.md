@@ -60,5 +60,6 @@ and imports with the `.ts` extension.
 - Colors come from `tokens.css`, each for light and dark. Text on every note color needs a contrast of
   at least 4.5.
 - One system font. No decorative dots, gradients or other ornaments.
+- Questions go through `confirmation.ask()`, never through `confirm()` or `alert()` of the browser.
 - Texts go through `t()` and `locales/en.json`.
 - The code, comments and UI are in English.

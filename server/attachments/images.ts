@@ -1,7 +1,9 @@
 import sharp from 'sharp'
 
 const MAX_SIDE = 2560
-const THUMBNAIL_SIDE = 400
+/** Cards are narrow, so the width decides how sharp a thumbnail is. */
+const THUMBNAIL_WIDTH = 400
+const THUMBNAIL_MAX_HEIGHT = 1000
 /** A small file can unpack to gigabytes. Photos from 108 Mpx phones still fit. */
 const MAX_PIXELS = 120_000_000
 
@@ -36,8 +38,8 @@ const convert = async (data: Uint8Array): Promise<ProcessedImage | null> => {
       .toBuffer()
     const thumbnail = await sharp(full)
       .resize({
-        width: THUMBNAIL_SIDE,
-        height: THUMBNAIL_SIDE,
+        width: THUMBNAIL_WIDTH,
+        height: THUMBNAIL_MAX_HEIGHT,
         fit: 'inside',
         withoutEnlargement: true,
       })

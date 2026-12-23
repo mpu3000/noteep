@@ -274,7 +274,7 @@ describe('images', () => {
     expect(full.orientation ?? 1).toBe(1)
     expect(full.exif!.toString('latin1')).toContain('me')
     const thumbnail = await load(path.replace(/([^/]+)$/, 'thumb_$1'), Cookie)
-    expect(thumbnail).toMatchObject({ format: 'webp', width: 300, height: 400 })
+    expect(thumbnail).toMatchObject({ format: 'webp', width: 400, height: 533 })
     // A repeated upload changes nothing.
     expect((await upload(path, await picture(10, 10).png().toBuffer(), Cookie)).status).toBe(204)
     expect((await load(path, Cookie)).width).toBe(1920)

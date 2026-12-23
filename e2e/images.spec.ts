@@ -70,6 +70,34 @@ test('images between paragraphs survive a restart', async ({ page, app }) => {
     .toBe(600)
 })
 
+test('a card shows a phone screenshot with a blank middle', async ({ page, app }) => {
+  const bar = await sharp({ create: { width: 390, height: 100, channels: 3, background: 'black' } })
+    .png()
+    .toBuffer()
+  const buffer = await sharp({
+    create: { width: 390, height: 844, channels: 3, background: 'white' },
+  })
+    .composite([{ input: bar, top: 0, left: 0 }])
+    .png()
+    .toBuffer()
+  await setup(page, app)
+  await page.keyboard.press('c')
+  const file = { name: 'a.png', mimeType: 'image/png', buffer }
+  await page.getByLabel('Add image').setInputFiles(file)
+  await expect(images(page)).toHaveCount(1)
+  await saved(page)
+  await close(page)
+  const image = page.getByRole('article').locator('img')
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(390)
+  await page.mouse.move(0, 0)
+  const { data, info } = await sharp(await image.screenshot())
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  // The dark bar at the top of the screenshot is visible on the card.
+  const pixel = (20 * info.width + Math.floor(info.width / 2)) * info.channels
+  expect(data[pixel]).toBeLessThan(40)
+})
+
 test('a card shows the full image when its thumbnail is missing', async ({ page, app }) => {
   await setup(page, app)
   await page.keyboard.press('c')

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { MAX_LABEL_LENGTH } from '../../../shared/types.ts'
+  import { confirmation } from '../confirm.svelte.ts'
   import { t } from '../i18n.ts'
   import { cleanLabel } from '../labels.ts'
   import { route } from '../route.svelte.ts'
@@ -18,13 +19,15 @@
     route.go(to ? { name: 'label', label: to } : { name: 'notes' })
   }
 
-  const rename = (input: HTMLInputElement, from: string) => {
+  const rename = async (input: HTMLInputElement, from: string) => {
     const others = notes.labels.filter((label) => label !== from)
     const to = cleanLabel(input.value, others)
+    const revert = () => (input.value = from)
+    if (!to || to === from) return revert()
     // Joined labels cannot be told apart again.
-    const isAllowed = !others.includes(to) || confirm(t('mergeLabelConfirm', { from, to }))
-    if (to && to !== from && isAllowed) change(from, to)
-    else input.value = from
+    const question = t('mergeLabelConfirm', { from, to })
+    if (others.includes(to) && !(await confirmation.ask(question, t('mergeLabel')))) return revert()
+    change(from, to)
   }
 
   /** Leaving a field saves it, so closing the window must leave it too. */
@@ -33,8 +36,9 @@
     dialog.close()
   }
 
-  const remove = (label: string) => {
-    if (confirm(t('deleteLabelConfirm', { label }))) change(label, null)
+  const remove = async (label: string) => {
+    const question = t('deleteLabelConfirm', { label })
+    if (await confirmation.ask(question, t('removeLabel'))) change(label, null)
   }
 </script>
 
@@ -66,7 +70,10 @@
           maxlength={MAX_LABEL_LENGTH}
           onchange={(event) => rename(event.currentTarget, label)}
           onkeydown={(event) => {
-            if (event.key === 'Enter' && !event.isComposing) event.currentTarget.blur()
+            if (event.key !== 'Enter' || event.isComposing) return
+            // The same key press would also answer the question that may follow.
+            event.preventDefault()
+            event.currentTarget.blur()
           }}
         />
         <button

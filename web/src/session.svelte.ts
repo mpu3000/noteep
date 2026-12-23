@@ -1,5 +1,6 @@
 import type { User } from '../../shared/types.ts'
 import { api } from './api.ts'
+import { confirmation } from './confirm.svelte.ts'
 import { t } from './i18n.ts'
 import { route } from './route.svelte.ts'
 import { NotesStore } from './store/notes.svelte.ts'
@@ -54,7 +55,7 @@ class Session {
   async signOut() {
     const saved = await this.notes?.saveEverything()
     if (this.view !== 'notes') return
-    if (saved === false && !confirm(t('logoutUnsaved'))) return
+    if (saved === false && !(await confirmation.ask(t('logoutUnsaved'), t('logout')))) return
     try {
       await api.logout()
     } catch {
@@ -79,6 +80,7 @@ class Session {
 
   #expire() {
     this.#stop?.()
+    confirmation.answer(false)
     this.expired = true
     this.view = 'login'
   }

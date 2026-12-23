@@ -18,7 +18,8 @@
 
   let { notes }: { notes: NotesStore } = $props()
 
-  let menu = $state<HTMLDialogElement>()
+  /** Only for small screens, on a wide one the menu is always there. */
+  let menuOpen = $state(false)
   let editingLabels = $state(false)
 
   interface Section {
@@ -102,9 +103,10 @@
   const create = () => route.open(newId())
 
   const onkeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') menuOpen = false
     if (event.key !== 'c' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
     const target = event.target as HTMLElement
-    if (route.noteId || !canCreate) return
+    if (route.noteId || menuOpen || !canCreate) return
     if (target.closest('input, select, textarea, dialog, [contenteditable], [popover]')) return
     event.preventDefault()
     create()
@@ -117,7 +119,9 @@
 
   onMount(() => {
     const wide = matchMedia('(min-width: 900px)')
-    const close = () => wide.matches && menu?.close()
+    const close = () => {
+      if (wide.matches) menuOpen = false
+    }
     wide.addEventListener('change', close)
     return () => wide.removeEventListener('change', close)
   })
@@ -130,38 +134,33 @@
     class="icon hamburger"
     aria-label={t('menu')}
     title={t('menu')}
-    onclick={() => menu!.showModal()}
+    aria-expanded={menuOpen}
+    aria-controls="menu"
+    onclick={() => (menuOpen = !menuOpen)}
   >
     <Icon name="menu" />
   </button>
   <span class="name">noteep</span>
-  <SaveStatus status={notes.status} onlyProblems />
+  <SaveStatus status={notes.status} />
 </header>
 
-<aside>
-  <Menu {notes} onchoose={() => {}} oneditlabels={() => (editingLabels = true)} />
-</aside>
-
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog
-  class="drawer"
-  aria-label={t('menu')}
-  bind:this={menu}
-  onclick={(event) => {
-    if (event.target === menu) menu.close()
-  }}
->
+<!-- On a small screen it slides over the notes, the bar with its button stays visible. -->
+<aside id="menu" class={{ open: menuOpen }}>
   <Menu
     {notes}
-    onchoose={() => menu!.close()}
+    onchoose={() => (menuOpen = false)}
     oneditlabels={() => {
-      menu!.close()
+      menuOpen = false
       editingLabels = true
     }}
   />
-</dialog>
+</aside>
+{#if menuOpen}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="shade" onclick={() => (menuOpen = false)}></div>
+{/if}
 
-<main>
+<main inert={menuOpen}>
   <div class="page">
     {#if route.view.name === 'settings'}
       <Settings />
@@ -187,7 +186,7 @@
   </div>
 </main>
 
-{#if canCreate}
+{#if canCreate && !menuOpen}
   <button class="primary add" aria-label={t('takeNote')} title={t('takeNote')} onclick={create}>
     <Icon name="add" />
   </button>
@@ -206,7 +205,7 @@
   header {
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: 5;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -233,20 +232,19 @@
     border-right: 1px solid var(--border);
     overflow-y: auto;
   }
-  .drawer {
+  aside.open {
+    z-index: 4;
+    display: block;
     width: min(300px, 85vw);
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-right: 1px solid var(--border);
     background: var(--surface);
-    color: var(--text);
+    overscroll-behavior: contain;
   }
-  .drawer::backdrop {
+  .shade {
+    position: fixed;
+    inset: 56px 0 0;
+    z-index: 3;
     background: rgb(0 0 0 / 45%);
+    touch-action: none;
   }
   main {
     padding: 24px 16px 96px;

@@ -26,6 +26,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Obrázky jdou vložit kamkoli do textu: vložením ze schránky, přetažením nebo tlačítkem. Na mobilu to tlačítko nabídne i fotoaparát. Když kliknu na fotku otevře se na fullscreen.
 - Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu.
 - Poznámka se ukládá automaticky (debounce zhruba 1 s), tlačítko Uložit není.
+- Otevřená poznámka ukazuje, že se ukládá, a čas posledního uložení. Mimo ni je vidět jen problém s uložením.
 - Dokud server uložení nepotvrdí, zůstává rozepsaný text i v prohlížeči. Přežije zavření záložky, výpadek serveru i vypršení session.
 
 ### Přehled poznámek
@@ -43,7 +44,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 - Poznámky
 - Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat.
-- Barvy: kliknutí na barvu filtruje. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
+- Barvy: kliknutí na barvu filtruje. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
 - Archiv a Koš
 - Nastavení, úplně dole
 - Na mobilu se menu skrývá za hamburger.
@@ -188,7 +189,7 @@ Recept, který chci zkusit:
 
 ### Obrázky
 
-- Při nahrání převést do WebP, zmenšit na max. 2560 px delší strany a vytvořit náhled 400 px.
+- Při nahrání převést do WebP, zmenšit na max. 2560 px delší strany a vytvořit náhled široký 400 px.
 - Respektovat EXIF orientaci, ostatní EXIF zachovat.
 - Limit 20 MB na soubor. Povolené formáty JPEG, PNG, WebP a GIF. HEIC sharp kvůli patentům neumí, appka ho odmítne se srozumitelnou hláškou. iPhone při výběru tlačítkem převede fotku na JPEG sám.
 - Zmenšená verze je jediná, originál se neukládá. Noteep není archiv fotek.
@@ -284,7 +285,7 @@ Appka vzniká v šesti fázích. Po každé musí jít spustit přes `docker com
 
 1. **Kostra:** Dockerfile, compose, první admin, přihlášení, vytvoření, úprava a smazání poznámky, zápis do `.md` souborů, mřížka kartiček, editor s formátováním a checklisty. Kvůli bezpečí dat a účtů už i ukládání verzí do historie (bez zobrazení), omezení pokusů o přihlášení, příkaz `reset-password` a denní kopie `app.db`.
 2. **Organizace a obrázky:** obrázky v textu, štítky, barvy, připnutí, archiv, koš, levé menu, tmavý režim, mobilní rozvržení, nastavení s volbou vzhledu a jazyka.
-3. **Hledání a historie:** hledání v prohlížeči bez diakritiky s polem v hlavičce, historie verzí s diffem a obnovou. K tomu drobnosti v UI: datum úpravy v otevřené poznámce, v menu jen použité barvy, plná ikona připnuté poznámky a výběr jazyka schovaný, dokud je jen jeden.
+3. **Hledání a historie:** hledání v prohlížeči bez diakritiky s polem v hlavičce, historie verzí s diffem a obnovou. K tomu drobnosti v UI: plná ikona připnuté poznámky a výběr jazyka schovaný, dokud je jen jeden.
 4. **Účty:** správa uživatelů adminem, změna hesla, TOTP 2FA se záložními kódy.
 5. **Import a export:** Google Takeout ZIP, export do ZIPu.
 6. **PWA a offline:** manifest, service worker, IndexedDB, outbox, synchronizace, slučování a označování konfliktů.

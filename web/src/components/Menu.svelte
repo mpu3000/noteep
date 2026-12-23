@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { COLORS } from '../../../shared/types.ts'
   import { t } from '../i18n.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
@@ -13,6 +12,12 @@
   }
   let { notes, onchoose, oneditlabels }: Props = $props()
 
+  /** Only those that have something to show, and the one being shown right now. */
+  const colors = $derived.by(() => {
+    const { view } = route
+    if (view.name !== 'color' || notes.colors.includes(view.color)) return notes.colors
+    return [...notes.colors, view.color]
+  })
   const current = $derived(hrefTo(route.view))
   const isCurrent = (view: View) => (hrefTo(view) === current ? 'page' : undefined)
 </script>
@@ -36,19 +41,20 @@
     <span>{t('editLabels')}</span>
   </button>
 
-  <h2>{t('colors')}</h2>
+  {#if colors.length > 0}
+    <h2>{t('colors')}</h2>
+  {/if}
   <div class="colors">
-    {#each COLORS.filter((color) => color !== 'default') as color (color)}
+    {#each colors as color (color)}
       <a
         class="color"
         href={hrefTo({ name: 'color', color })}
-        data-color={color}
         aria-label={t(`color_${color}`)}
         title={t(`color_${color}`)}
         aria-current={isCurrent({ name: 'color', color })}
         onclick={onchoose}
       >
-        {#if isCurrent({ name: 'color', color })}<Icon name="check" />{/if}
+        <span data-color={color}></span>
       </a>
     {/each}
   </div>
@@ -99,17 +105,31 @@
     font-weight: 600;
   }
   .colors {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
-    padding: 0 12px;
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0 7px;
   }
   .color {
-    justify-content: center;
-    height: 34px;
-    padding: 0;
+    padding: 5px;
+  }
+  .color span {
+    width: 20px;
+    height: 20px;
     border: 1px solid var(--border-strong);
-    background: var(--surface) !important;
+    border-radius: 4px;
+  }
+  .color[aria-current] span {
+    border-color: var(--text);
+    outline: 1px solid var(--text);
+  }
+  /* A finger needs more space than a mouse. */
+  @media (pointer: coarse) {
+    .color {
+      padding: 9px;
+    }
+    .colors {
+      padding: 0 3px;
+    }
   }
   .places {
     margin-top: 16px;

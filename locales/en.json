@@ -35,7 +35,7 @@
   "linkApply": "Apply",
   "linkRemove": "Remove link",
   "linkInvalid": "This is not a valid address.",
-  "statusSaved": "Saved",
+  "statusSaved": "Saved {time}",
   "statusSaving": "Saving…",
   "statusRetrying": "Not saved yet, trying again",
   "statusRejected": "The server cannot save this note",
@@ -114,5 +114,8 @@
   "noticeUnarchived": "Note moved out of the archive",
   "noticeTrashed": "Note moved to the trash",
   "noticeRestored": "Note restored",
-  "twoOnPhone": "Two cards in a row on a phone"
+  "twoOnPhone": "Two cards in a row on a phone",
+  "cancel": "Cancel",
+  "mergeLabel": "Join labels",
+  "removeLabel": "Remove label"
 }
