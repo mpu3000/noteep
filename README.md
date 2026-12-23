@@ -3,9 +3,9 @@
 Simple self-hosted notes in the style of Google Keep. One container, several users, and every note
 is a readable Markdown file on your disk.
 
-> **Status:** early development, phase 1 of 6. Working now: one admin account, notes with bold,
-> italic, links, lists and checklists. Images, labels, colors, trash, search, history view, more
-> users, 2FA, import and offline mode come in the next phases. See [SPEC.md](SPEC.md) (in Czech).
+> **Status:** early development, phase 2 of 6. Working now: one admin account, notes with bold,
+> italic, links, lists, checklists and images, labels, colors, pinning, archive, trash and dark mode.
+> Search, history view, more users, 2FA, import and offline mode come in the next phases. See [SPEC.md](SPEC.md) (in Czech).
 
 ## Install
 
@@ -66,6 +66,7 @@ data/
   users/<user id>/
     notes/<note id>.md            notes
     history/<note id>/<time>.md   older versions
+    attachments/<note id>/        images of the note and their thumbnails
 ```
 
 You can edit the `.md` files by hand. Restart noteep afterwards, notes are read at startup:
@@ -73,6 +74,13 @@ You can edit the `.md` files by hand. Restart noteep afterwards, notes are read 
 ```bash
 docker compose restart
 ```
+
+Images are stored as WebP, at most 2560 px on the longer side, with their EXIF data, which can include
+the place where a photo was taken. The original file is not kept, so noteep does not replace a photo
+archive. JPEG, PNG, WebP and GIF up to 20 MB are accepted. HEIC is not, but an iPhone converts its
+photos by itself when you use the image button.
+
+Notes in the trash are deleted for good after 30 days, with their images and history.
 
 Notes are **not encrypted** on the disk. Anyone with access to the server or to a backup can read
 them.

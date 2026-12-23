@@ -1,21 +1,27 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { MAX_TITLE_LENGTH } from '../../../shared/types.ts'
+  import type { AttachmentRef } from '../../../shared/attachments.ts'
+  import { MAX_TITLE_LENGTH, type NoteMeta } from '../../../shared/types.ts'
   import { normalizeTitle } from '../../../shared/normalize.ts'
   import Editor from '../editor/Editor.svelte'
+  import { errorText } from '../api.ts'
   import { t } from '../i18n.ts'
+  import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Icon from './Icon.svelte'
+  import Labels from './Labels.svelte'
+  import NoteActions from './NoteActions.svelte'
   import Notice from './Notice.svelte'
   import SaveStatus from './SaveStatus.svelte'
 
   interface Props {
     notes: NotesStore
     id: string
+    /** For a new note only. */
+    initialMeta: Partial<NoteMeta> | undefined
     onclose: () => void
-    ondelete: (id: string) => void
   }
-  let { notes, id, onclose, ondelete }: Props = $props()
+  let { notes, id, initialMeta, onclose }: Props = $props()
 
   const note = $derived(notes.get(id))
   const isNew = untrack(() => !note)
@@ -35,7 +41,22 @@
     if (note) body = note.body
   })
 
-  const change = () => notes.edit(id, { title, body })
+  $effect(() => {
+    // Deleted for good on another device.
+    if (!isNew && !note) onclose()
+  })
+
+  const editable = $derived(!note?.broken && !note?.trashedAt)
+  const change = () => notes.edit(id, { title, body }, initialMeta)
+
+  const addImage = async (noteId: string, source: File | AttachmentRef) => {
+    try {
+      return await notes.addImage(noteId, source)
+    } catch (error) {
+      if (source instanceof File) session.notify(`${t('uploadFailed')} ${errorText(error)}`)
+      return null
+    }
+  }
 
   onMount(() => {
     dialog.showModal()
@@ -50,6 +71,7 @@
 <dialog
   bind:this={dialog}
   tabindex="-1"
+  data-color={note?.color ?? initialMeta?.color ?? 'default'}
   aria-label={t('noteDialog')}
   oncancel={(event) => {
     event.preventDefault()
@@ -72,7 +94,7 @@
         placeholder={t('titlePlaceholder')}
         aria-label={t('titlePlaceholder')}
         maxlength={MAX_TITLE_LENGTH}
-        readonly={note?.broken}
+        readonly={!editable}
         bind:value={title}
         oninput={change}
       />
@@ -90,16 +112,20 @@
       <Editor
         bind:this={editor}
         body={note?.body ?? ''}
+        noteId={id}
+        {editable}
+        onupload={addImage}
+        oncopy={addImage}
+        onlate={(noteId, images) => notes.appendImages(noteId, images)}
         onchange={(value) => {
           body = value
           change()
         }}
       />
+      <div class="labels"><Labels labels={note?.labels ?? initialMeta?.labels ?? []} /></div>
       <div class="bottom">
         <SaveStatus status={notes.status} />
-        {#if note}
-          <button onclick={() => ondelete(id)}>{t('deleteNote')}</button>
-        {/if}
+        {#if note}<NoteActions {notes} {note} onmoved={onclose} />{/if}
       </div>
     {/if}
   </div>
@@ -144,11 +170,15 @@
     font-size: 20px;
     font-weight: 700;
   }
+  .labels:has(:global(li)) {
+    padding: 6px 20px;
+  }
   .bottom {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 12px 12px 20px;
+    gap: 12px;
+    padding: 0 12px 8px 20px;
   }
   .broken {
     display: grid;

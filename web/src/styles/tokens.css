@@ -1,13 +1,68 @@
 :root {
-  --text: #1d2125;
-  --text-muted: #5c636a;
-  --surface: #ffffff;
-  --border: #dcdfe2;
-  --border-strong: #a9afb5;
-  --hover: #eef0f1;
-  --pressed: #dfe3e6;
-  --link: #0b57a4;
-  --danger: #b3261e;
-  --focus: #0b57a4;
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #1b1d1f);
+  --surface: var(--page);
+  --text: light-dark(#1d2125, #e8eaec);
+  --text-muted: light-dark(#52585f, #b4babf);
+  /* See-through, so that they work on every note color. */
+  --border: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%));
+  --border-strong: light-dark(rgb(0 0 0 / 36%), rgb(255 255 255 / 36%));
+  --hover: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
+  --pressed: light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 18%));
+  --link: light-dark(#0b4f96, #9cc8f7);
+  --danger: light-dark(#a3211a, #ffb4ab);
+  --focus: light-dark(#0b57a4, #9cc8f7);
   --radius: 6px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+[data-color='default'] {
+  --surface: var(--page);
+}
+
+[data-color='red'] {
+  --surface: light-dark(#fbdcd8, #5c2622);
+}
+
+[data-color='orange'] {
+  --surface: light-dark(#fde3c8, #5a3412);
+}
+
+[data-color='yellow'] {
+  --surface: light-dark(#fbf1b9, #4d4110);
+}
+
+[data-color='green'] {
+  --surface: light-dark(#dcf0d2, #27472a);
+}
+
+[data-color='teal'] {
+  --surface: light-dark(#d0efe9, #124a45);
+}
+
+[data-color='blue'] {
+  --surface: light-dark(#d6e8f8, #1d4160);
+}
+
+[data-color='purple'] {
+  --surface: light-dark(#e6def6, #41306b);
+}
+
+[data-color='pink'] {
+  --surface: light-dark(#fadde9, #5b2743);
+}
+
+[data-color='brown'] {
+  --surface: light-dark(#ebdfd3, #48372a);
+}
+
+[data-color='gray'] {
+  --surface: light-dark(#e6e8ea, #3b4045);
 }

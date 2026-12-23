@@ -7,7 +7,7 @@
     type ListItem,
   } from '../editor/markdown.ts'
 
-  /** Read-only note text. Built from parsed nodes, so no HTML from a note ever gets to the page. */
+  /** Read-only note text without images, a card shows the first one by itself. Built from parsed nodes, so no HTML from a note ever gets to the page. */
   let { body }: { body: string } = $props()
 
   const doc = $derived(parseMarkdown(body))
@@ -46,7 +46,7 @@
       <p>{@render inline(block.content)}</p>
     {:else if block.type === 'orderedList'}
       <ol start={block.attrs?.start}>{@render items(block.content)}</ol>
-    {:else}
+    {:else if block.type !== 'image'}
       <ul class={{ tasks: block.type === 'taskList' }}>{@render items(block.content)}</ul>
     {/if}
   {/each}

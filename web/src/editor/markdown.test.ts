@@ -6,6 +6,7 @@ import {
   type Doc,
   type InlineNode,
   type Mark,
+  type Paragraph,
 } from './markdown.ts'
 
 const roundtrip = (markdown: string) => serializeMarkdown(parseMarkdown(markdown))
@@ -78,6 +79,53 @@ describe('supported formatting', () => {
   })
 })
 
+describe('images', () => {
+  const NOTE = '01JF8Z3K9Q4R5S6T7V8W9X0Y1Z'
+  const src = (file: string) => `../attachments/${NOTE}/${file}.webp`
+  const image = (file: string, alt = ''): Block => ({
+    type: 'image',
+    attrs: { src: src(file), alt },
+  })
+  const [A, B] = ['01JF8Z3K9Q4R5S6T7V8W9X0Y1A', '01JF8Z3K9Q4R5S6T7V8W9X0Y1B'] as const
+
+  it('stand between paragraphs and in list items', () => {
+    const original = doc(
+      image(A, 'photo'),
+      p('text'),
+      image(B),
+      image(A),
+      {
+        type: 'bulletList',
+        content: [{ type: 'listItem', content: [p('item') as Paragraph, image(A), p('more')] }],
+      },
+      image(B),
+    )
+    const markdown = `![photo](${src(A)})\n\ntext\n\n![](${src(B)})\n\n![](${src(A)})\n\n- item\n\n  ![](${src(A)})\n\n  more\n\n![](${src(B)})`
+    expect(serializeMarkdown(original)).toBe(markdown)
+    expect(parseMarkdown(markdown)).toEqual(original)
+  })
+
+  it('need no blank lines around them in a file edited by hand', () => {
+    expect(parseMarkdown(`above\n![](${src(A)})\nbelow`).content).toEqual([
+      p('above'),
+      image(A),
+      p('below'),
+    ])
+  })
+
+  it('typed text that looks like an image stays text', () => {
+    const original = doc(p(`![](${src(A)})`))
+    expect(parseMarkdown(serializeMarkdown(original))).toEqual(original)
+  })
+
+  it('inside a line, or stored elsewhere, stay in the text as they are', () => {
+    for (const markdown of [`a ![](${src(A)}) b`, `![](../attachments/${NOTE}/../../x.webp)`]) {
+      expect(parseMarkdown(markdown).content[0]!.type).toBe('paragraph')
+      expect(roundtrip(markdown)).toBe(markdown)
+    }
+  })
+})
+
 describe('unsupported Markdown stays as it is', () => {
   it.each([
     '# Heading\n\ntext',
@@ -137,7 +185,9 @@ describe('random input', { timeout: 60_000 }, () => {
     seed = (seed * 1664525 + 1013904223) >>> 0
     return seed / 2 ** 32
   }
+  const IMAGE = '../attachments/01JF8Z3K9Q4R5S6T7V8W9X0Y1Z/01JF8Z3K9Q4R5S6T7V8W9X0Y1A.webp'
   const PIECES = [
+    `![](${IMAGE})`,
     'a',
     'b',
     'word',
@@ -202,6 +252,7 @@ describe('random input', { timeout: 60_000 }, () => {
           return next() < 0.1 ? br : { type: 'text' as const, text, marks }
         })
       const block = (depth: number): Block => {
+        if (next() < 0.1) return { type: 'image', attrs: { src: IMAGE, alt: '' } }
         if (depth > 2 || next() < 0.5) return { type: 'paragraph', content: inline() }
         const type = pick(['bulletList', 'orderedList', 'taskList'] as const)
         return {
@@ -227,6 +278,8 @@ describe('random input', { timeout: 60_000 }, () => {
           .join('')
           .replace(/\s/g, '') ?? ''
       expect(text(back), `seed ${seed}: ${JSON.stringify(markdown)}`).toBe(text(original))
+      const images = (value: Doc) => JSON.stringify(value).split('"image"').length
+      expect(images(back), `seed ${seed}: ${JSON.stringify(markdown)}`).toBe(images(original))
       expectStable(markdown, `seed ${seed}`)
       const marks = (value: Doc) =>
         (JSON.stringify(value).match(/"type":"(bold|italic)"/g) ?? []).length

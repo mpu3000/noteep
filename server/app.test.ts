@@ -3,12 +3,16 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import sharp from 'sharp'
+import { newAttachmentFile } from '../shared/attachments.ts'
 import { newId } from '../shared/ids.ts'
 import { createApp } from './app.ts'
+import { AttachmentStore } from './attachments/store.ts'
 import { hashPassword } from './auth/passwords.ts'
 import { Users } from './auth/users.ts'
 import { loadConfig, type Config } from './config.ts'
 import { backupAppDb, openAppDb, type AppDb } from './db/app-db.ts'
+import { DeletedNotes } from './db/deleted-notes.ts'
 import { NoteService } from './notes/service.ts'
 import { NoteStore } from './notes/store.ts'
 
@@ -19,9 +23,13 @@ let app: ReturnType<typeof createApp>
 
 const create = async (env: Record<string, string> = {}) => {
   const config: Config = loadConfig({ DATA_DIR: dir, ...env })
-  const notes = new NoteService(new NoteStore(dir), config)
+  const attachments = new AttachmentStore(dir)
+  const notes = new NoteService(
+    { store: new NoteStore(dir), attachments, deleted: new DeletedNotes(db) },
+    config,
+  )
   await notes.load()
-  return createApp({ config, db, notes })
+  return createApp({ config, db, notes, attachments })
 }
 
 beforeEach(async () => {
@@ -234,6 +242,106 @@ describe('notes', () => {
     const response = await send('PUT', path, content('two', 'old'), { Cookie })
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ error: 'conflict', note: { body: 'one' } })
+  })
+})
+
+describe('images', () => {
+  const upload = (path: string, body: Uint8Array | string, Cookie: string) =>
+    app.request(`http://localhost:8091${path}`, {
+      method: 'PUT',
+      headers: { Host: 'localhost:8091', Origin: 'http://localhost:8091', Cookie },
+      body: body as BodyInit,
+    })
+  const picture = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: 'red' } })
+  const pathOf = (file = newAttachmentFile()) => `/api/notes/${newId()}/attachments/${file}`
+  const load = async (path: string, Cookie: string) => {
+    const response = await send('GET', path, undefined, { Cookie })
+    return sharp(Buffer.from(await response.arrayBuffer())).metadata()
+  }
+
+  it('converts, shrinks and rotates a photo and keeps its details', async () => {
+    const Cookie = await setup()
+    const path = pathOf()
+    const photo = await picture(4000, 3000)
+      .withExif({ IFD0: { Copyright: 'me' } })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer()
+    expect((await upload(path, photo, Cookie)).status).toBe(204)
+    const full = await load(path, Cookie)
+    expect(full).toMatchObject({ format: 'webp', width: 1920, height: 2560 })
+    expect(full.orientation ?? 1).toBe(1)
+    expect(full.exif!.toString('latin1')).toContain('me')
+    const thumbnail = await load(path.replace(/([^/]+)$/, 'thumb_$1'), Cookie)
+    expect(thumbnail).toMatchObject({ format: 'webp', width: 300, height: 400 })
+    // A repeated upload changes nothing.
+    expect((await upload(path, await picture(10, 10).png().toBuffer(), Cookie)).status).toBe(204)
+    expect((await load(path, Cookie)).width).toBe(1920)
+  })
+
+  it('keeps small pictures and animations', async () => {
+    const Cookie = await setup()
+    const frames = await Promise.all(
+      ['red', 'blue'].map((background) =>
+        sharp({ create: { width: 20, height: 10, channels: 3, background } })
+          .png()
+          .toBuffer(),
+      ),
+    )
+    const gif = await sharp(frames, { join: { animated: true } })
+      .gif()
+      .toBuffer()
+    const path = pathOf()
+    expect((await upload(path, gif, Cookie)).status).toBe(204)
+    expect(await load(path, Cookie)).toMatchObject({ width: 20, pages: 2 })
+  })
+
+  it('refuses everything that is not a supported image', async () => {
+    const Cookie = await setup()
+    const jpeg = await picture(10, 10).jpeg().toBuffer()
+    for (const body of [
+      '',
+      'text',
+      '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      jpeg.subarray(0, 40),
+    ]) {
+      expect((await upload(pathOf(), body, Cookie)).status).toBe(415)
+    }
+    expect((await upload(pathOf(), new Uint8Array(20 * 1024 * 1024 + 1), Cookie)).status).toBe(413)
+    for (const file of ['x.webp', '..%2Fx.webp', 'a.svg', `${newId()}.png`]) {
+      expect((await upload(pathOf(file), jpeg, Cookie)).status).toBe(404)
+    }
+  })
+
+  it('shows an image only to its owner', async () => {
+    const admin = await setup()
+    const other = await addUser('other')
+    const path = pathOf()
+    await upload(path, await picture(10, 10).png().toBuffer(), admin)
+    const mine = await send('GET', path, undefined, { Cookie: admin })
+    expect(mine.headers.get('Cache-Control')).toBe('private, no-cache')
+    const again = { Cookie: admin, 'If-None-Match': mine.headers.get('ETag')! }
+    expect((await send('GET', path, undefined, again)).status).toBe(304)
+    const denied = { Cookie: other, 'If-None-Match': mine.headers.get('ETag')! }
+    expect((await send('GET', path, undefined, denied)).status).toBe(404)
+    expect((await send('GET', path)).status).toBe(401)
+  })
+})
+
+describe('deleting', () => {
+  it('deletes only own notes from the trash', async () => {
+    const admin = await setup()
+    const other = await addUser('other')
+    const path = `/api/notes/${newId()}`
+    await send('PUT', path, content('x'), { Cookie: admin })
+    expect((await send('DELETE', path, undefined, { Cookie: admin })).status).toBe(409)
+    await send('PUT', path, { meta: { trashedAt: new Date().toISOString() } }, { Cookie: admin })
+    await send('DELETE', path, undefined, { Cookie: other })
+    const sync = async () => (await send('GET', '/api/sync', undefined, { Cookie: admin })).json()
+    expect((await sync()).notes).toHaveLength(1)
+    expect((await send('DELETE', path, undefined, { Cookie: admin })).status).toBe(204)
+    expect((await sync()).notes).toHaveLength(0)
   })
 })
 

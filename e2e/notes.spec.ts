@@ -111,13 +111,13 @@ test('Markdown the editor does not know is never lost', async ({ page, app }) =>
   await page.reload()
 
   const before = await app.files()
-  await page.getByRole('button', { name: /^Open note/ }).click()
+  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 5, y: 5 } })
   await expect(editor(page)).toContainText('# Heading')
   await page.waitForTimeout(1500)
   await close(page)
   expect(await app.files()).toEqual(before)
 
-  await page.getByRole('button', { name: /^Open note/ }).click()
+  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 5, y: 5 } })
   await editor(page).press('Control+End')
   await page.keyboard.press('Enter')
   await page.keyboard.type('added')
@@ -145,7 +145,7 @@ test('dangerous content stays harmless', async ({ page, app }) => {
     if (!request.url().startsWith(app.url)) outside.push(request.url())
   })
   await expect(page.getByRole('article')).toContainText('onerror')
-  await page.getByRole('button', { name: /^Open note/ }).click()
+  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 5, y: 5 } })
   await expect(editor(page)).toContainText('onerror')
   await expect(page.locator('img, a[href^="javascript"]')).toHaveCount(0)
   expect(await page.evaluate(() => 'hacked' in window)).toBe(false)
@@ -167,7 +167,7 @@ test('a file with damaged frontmatter is shown with a warning, read-only', async
   await app.start()
   await page.reload()
   await expect(page.getByRole('article')).toContainText('damaged frontmatter')
-  await page.getByRole('button', { name: /^Open note/ }).click()
+  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 5, y: 5 } })
   await expect(page.getByRole('dialog')).toContainText('important text')
   await expect(editor(page)).toHaveCount(0)
   expect(await app.files()).toEqual(before)
@@ -188,7 +188,7 @@ test('deleting, the back button and empty notes', async ({ page, app }) => {
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByRole('article')).toHaveCount(0)
   // The file stays, marked as deleted.
-  expect([...(await app.files()).values()][0]).toMatch(/trashed_at: \d{4}-/)
+  await expect.poll(async () => [...(await app.files()).values()][0]).toMatch(/trashed_at: \d{4}-/)
 })
 
 test('a new line starts without bold and italic', async ({ page, app }) => {

@@ -47,6 +47,8 @@ export interface SyncResponse {
   /** The cursor was unknown and `notes` is the full list. */
   reset: boolean
   notes: Note[]
+  /** Notes deleted for good. With `reset` all of them since ever. */
+  deleted: string[]
 }
 
 export interface User {
@@ -72,6 +74,8 @@ export type ErrorCode =
   | 'not_found'
   | 'too_large'
   | 'note_broken'
+  | 'not_in_trash'
+  | 'unsupported_image'
   | 'conflict'
   | 'server_error'
 
@@ -83,4 +87,8 @@ export interface ErrorResponse {
 
 export const MAX_TITLE_LENGTH = 1000
 export const MAX_BODY_LENGTH = 1_000_000
+export const MAX_LABEL_LENGTH = 100
+export const MAX_LABELS = 100
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024
+export const TRASH_DAYS = 30
 export const MIN_PASSWORD_LENGTH = 10

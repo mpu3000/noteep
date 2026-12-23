@@ -1,4 +1,12 @@
+import type { Page } from '@playwright/test'
 import { close, editor, expect, saved, setup, signIn, test } from './app.ts'
+
+const signOut = async (page: Page) => {
+  if (!page.url().includes('#/settings')) {
+    await page.getByRole('link', { name: 'Settings' }).click()
+  }
+  await page.getByRole('button', { name: 'Sign out' }).click()
+}
 
 test('text written while the server is down is saved later, even from a closed tab', async ({
   page,
@@ -122,7 +130,7 @@ test('signing out removes unsaved text from the browser only after a warning', a
   await page.keyboard.press('c')
   await page.keyboard.type('note')
   await close(page)
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await signOut(page)
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
   expect(await app.onlyBody()).toBe('note\n')
@@ -144,4 +152,29 @@ test('typing works before the notes are loaded', async ({ page, app }) => {
   await page.keyboard.type('very first letters')
   await expect.poll(() => app.onlyBody()).toBe('very first letters\n')
   await expect(editor(page)).toHaveText('very first letters')
+})
+
+test('unsaved text stored by the first version is still sent', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('x')
+  await saved(page)
+  await close(page)
+  const id = await page.evaluate(async () => {
+    const { user } = await (await fetch('/api/auth/session')).json()
+    const { notes } = await (await fetch('/api/sync')).json()
+    const now = new Date().toISOString()
+    const draft = {
+      title: '',
+      body: 'old draft',
+      baseHash: notes[0].hash,
+      created: now,
+      updated: now,
+    }
+    localStorage.setItem(`noteep:draft:${user.id}:${notes[0].id}`, JSON.stringify(draft))
+    return notes[0].id
+  })
+  expect(id).toBeTruthy()
+  await page.reload()
+  await expect.poll(() => app.onlyBody()).toBe('old draft\n')
 })

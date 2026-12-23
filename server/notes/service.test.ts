@@ -4,21 +4,28 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { newId } from '../../shared/ids.ts'
 import type { Note } from '../../shared/types.ts'
+import { attachmentPath, newAttachmentFile } from '../../shared/attachments.ts'
+import { AttachmentStore } from '../attachments/store.ts'
+import { cleanUp } from '../cleanup.ts'
+import { openAppDb, type AppDb } from '../db/app-db.ts'
+import { DeletedNotes } from '../db/deleted-notes.ts'
+import { UnusedAttachments } from '../db/unused-attachments.ts'
 import { NoteService } from './service.ts'
 import { NoteStore } from './store.ts'
 
 let dir: string
 let now: Date
 let service: NoteService
+let db: AppDb
+let attachments: AttachmentStore
 const user = newId()
 const id = newId()
 
 const start = async () => {
-  const created = new NoteService(new NoteStore(dir), {
-    historyVersions: 20,
-    historyDays: 5,
-    now: () => now,
-  })
+  const created = new NoteService(
+    { store: new NoteStore(dir), attachments, deleted: new DeletedNotes(db) },
+    { historyVersions: 20, historyDays: 5, now: () => now },
+  )
   await created.load()
   return created
 }
@@ -33,9 +40,15 @@ const save = async (body: string, baseHash: string | null, title = 'T'): Promise
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'noteep-'))
   now = new Date('2026-12-18T12:00:00Z')
+  db = openAppDb(dir)
+  db.prepare('INSERT INTO users VALUES (?, ?, ?, 0, 0)').run(user, 'user', 'x')
+  attachments = new AttachmentStore(dir)
   service = await start()
 })
-afterEach(() => rm(dir, { recursive: true, force: true }))
+afterEach(async () => {
+  db.close()
+  await rm(dir, { recursive: true, force: true })
+})
 
 describe('put', () => {
   it('creates, edits and reloads a note', async () => {
@@ -154,7 +167,7 @@ describe('sync', () => {
     await save('one', null)
     const { cursor, reset } = service.sync(user, undefined)
     expect(reset).toBe(true)
-    expect(service.sync(user, cursor)).toEqual({ cursor, reset: false, notes: [] })
+    expect(service.sync(user, cursor)).toEqual({ cursor, reset: false, notes: [], deleted: [] })
     await service.put(user, newId(), { content: { title: '', body: 'new', baseHash: null } })
     expect(service.sync(user, cursor).notes.map((note) => note.body)).toEqual(['new'])
   })
@@ -181,4 +194,120 @@ it('ignores foreign files and cleans up after a crash', async () => {
   await writeFile(join(notesDir, 'readme.md'), 'x')
   expect((await start()).sync(user, undefined).notes).toHaveLength(1)
   expect((await readdir(notesDir)).sort()).toEqual([`${id}.md`, 'readme.md'].sort())
+})
+
+describe('deleting for good', () => {
+  const image = { full: Buffer.from('full'), thumbnail: Buffer.from('thumb') }
+  const upload = async (noteId = id) => {
+    const ref = { noteId, file: newAttachmentFile() }
+    await attachments.write(user, ref, image)
+    return ref
+  }
+  const text = (...refs: { noteId: string; file: string }[]) =>
+    refs.map((ref) => `![](${attachmentPath(ref)})`).join('\n\n')
+  const trash = () => service.put(user, id, { meta: { trashedAt: now.toISOString() } })
+  const clean = () =>
+    cleanUp({
+      userIds: [user],
+      notes: service,
+      attachments,
+      unused: new UnusedAttachments(db),
+      now,
+    })
+  const daysLater = (days: number) => {
+    now = new Date(now.getTime() + days * 86_400_000)
+  }
+
+  it('works only from the trash and removes history and images', async () => {
+    const ref = await upload()
+    const note = await save(text(ref), null)
+    await save('without the image', note.hash)
+    expect(await service.deleteForever(user, id)).toBe('not_in_trash')
+    await trash()
+    const { cursor } = service.sync(user, undefined)
+    expect(await service.deleteForever(user, id)).toBe('ok')
+    expect(await readdir(join(dir, 'users', user, 'notes'))).toEqual([])
+    expect(await history()).toEqual([])
+    expect(await attachments.exists(user, ref)).toBe(false)
+    expect(service.sync(user, cursor)).toMatchObject({ notes: [], deleted: [id] })
+    expect((await start()).sync(user, cursor)).toMatchObject({ reset: true, deleted: [id] })
+  })
+
+  it('keeps an image that another note or its history uses', async () => {
+    const [inNote, inHistory, unused] = [await upload(), await upload(), await upload()]
+    await save(text(inNote, inHistory, unused), null)
+    const other = newId()
+    const put = (body: string, baseHash: string | null) =>
+      service.put(user, other, { content: { title: '', body, baseHash } })
+    const first = await put(text(inNote, inHistory), null)
+    await put(text(inNote), first.status === 'ok' ? first.note.hash : null)
+    await trash()
+    await service.deleteForever(user, id)
+    expect(await attachments.exists(user, inNote)).toBe(true)
+    expect(await attachments.exists(user, inHistory)).toBe(true)
+    expect(await attachments.exists(user, unused)).toBe(false)
+  })
+
+  it('an edit from elsewhere creates the note again', async () => {
+    const note = await save('one', null)
+    await trash()
+    await service.deleteForever(user, id)
+    expect((await service.put(user, id, { meta: { pinned: true } })).status).toBe('not_found')
+    await save('two', note.hash)
+    expect(service.sync(user, undefined)).toMatchObject({ deleted: [], notes: [{ body: 'two' }] })
+  })
+
+  it('a file restored from a backup is not deleted again', async () => {
+    await save('one', null)
+    const backup = await readFile(file(), 'utf8')
+    await trash()
+    await service.deleteForever(user, id)
+    await writeFile(file(), backup)
+    expect((await start()).sync(user, undefined)).toMatchObject({
+      deleted: [],
+      notes: [{ body: 'one' }],
+    })
+  })
+
+  it('happens by itself after 30 days in the trash', async () => {
+    await save('one', null)
+    await trash()
+    daysLater(29)
+    await clean()
+    expect(service.sync(user, undefined).notes).toHaveLength(1)
+    daysLater(2)
+    await clean()
+    expect(service.sync(user, undefined)).toMatchObject({ notes: [], deleted: [id] })
+  })
+
+  it('unused images go after 30 days without use', async () => {
+    const [used, dropped, returned] = [await upload(), await upload(), await upload()]
+    let note = await save(text(used), null)
+    await clean()
+    daysLater(20)
+    note = await save(text(used, returned), note.hash)
+    await clean()
+    note = await save(text(used), note.hash)
+    // The version with the image stays in history, drop it as if it had expired.
+    await rm(join(dir, 'users', user, 'history'), { recursive: true })
+    daysLater(11)
+    await clean()
+    expect(await attachments.exists(user, dropped)).toBe(false)
+    expect(await attachments.exists(user, returned)).toBe(true)
+    daysLater(31)
+    await clean()
+    expect(await attachments.exists(user, returned)).toBe(false)
+    expect(await attachments.exists(user, used)).toBe(true)
+  })
+
+  it('a damaged file still protects its images', async () => {
+    const ref = await upload()
+    await save(text(ref), null)
+    await writeFile(file(), (await readFile(file(), 'utf8')).replace('title:', 'title: ['))
+    service = await start()
+    await clean()
+    daysLater(60)
+    await clean()
+    expect(await attachments.exists(user, ref)).toBe(true)
+  })
 })

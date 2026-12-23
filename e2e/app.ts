@@ -61,7 +61,8 @@ export class App {
   /** Contents of all note files by path. */
   async files(): Promise<Map<string, string>> {
     const dir = await this.#notesDir().catch(() => null)
-    const names = dir ? (await readdir(dir)).filter((name) => name.endsWith('.md')) : []
+    const all = dir ? await readdir(dir).catch(() => []) : []
+    const names = all.filter((name) => name.endsWith('.md'))
     return new Map(
       await Promise.all(
         names.map(async (name) => {

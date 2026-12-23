@@ -25,6 +25,13 @@ export class Users {
     return this.#db.prepare('SELECT 1 FROM users LIMIT 1').get() === undefined
   }
 
+  ids(): string[] {
+    return this.#db
+      .prepare<[], { id: string }>('SELECT id FROM users')
+      .all()
+      .map((row) => row.id)
+  }
+
   find(username: string): { user: User; passwordHash: string } | null {
     const row = this.#db
       .prepare<[string], UserRow>('SELECT * FROM users WHERE username = ?')

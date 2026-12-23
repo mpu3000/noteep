@@ -185,7 +185,7 @@ Recept, který chci zkusit:
 
 - Při nahrání převést do WebP, zmenšit na max. 2560 px delší strany a vytvořit náhled 400 px.
 - Respektovat EXIF orientaci, ostatní EXIF zachovat.
-- Limit 20 MB na soubor. Povolené formáty JPEG, PNG, WebP, GIF a HEIC (pokud ho sharp zvládne).
+- Limit 20 MB na soubor. Povolené formáty JPEG, PNG, WebP a GIF. HEIC sharp kvůli patentům neumí, appka ho odmítne se srozumitelnou hláškou. iPhone při výběru tlačítkem převede fotku na JPEG sám.
 - Zmenšená verze je jediná, originál se neukládá. Noteep není archiv fotek.
 - Obrázky, na které 30 dní neodkazuje žádná poznámka, verze historie ani konflikt, maže denní úklid. Poznámky s poškozeným frontmatterem úklid prohledá jako text.
 - Obrázek vložený do jiné poznámky (kopírováním textu) se zkopíruje do její složky, aby nezmizel se smazáním původní poznámky.
@@ -290,7 +290,7 @@ Appka je hotová, když projdou všechny tyto scénáře. Každý má mít Playw
 
 - [x] `git clone && docker compose up -d` a na `http://localhost:8091` se založí admin. Další kroky nejsou potřeba.
 - [x] Stejný kontejner za Caddy na HTTPS doméně funguje bez změny kódu.
-- [ ] Poznámka s nadpisem, tučným textem, odkazem, checklistem a dvěma obrázky mezi odstavci se uloží. Její `.md` soubor je čitelný v textovém editoru a po restartu kontejneru vypadá stejně.
+- [x] Poznámka s nadpisem, tučným textem, odkazem, checklistem a dvěma obrázky mezi odstavci se uloží. Její `.md` soubor je čitelný v textovém editoru a po restartu kontejneru vypadá stejně.
 - [x] Ruční úprava `.md` souboru na disku se po restartu projeví v appce.
 - [x] Markdown, který editor nepodporuje (nadpis, tabulka, kód), zůstane po otevření a úpravě poznámky v souboru zachovaný.
 - [x] Text napsaný při výpadku serveru se po jeho návratu uloží, i když se mezitím záložka zavřela.

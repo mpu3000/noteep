@@ -7,9 +7,11 @@ import {
   type SessionResponse,
   type SyncResponse,
 } from '../../shared/types.ts'
+import { attachmentUrl, type AttachmentRef } from '../../shared/attachments.ts'
 import { t } from './i18n.ts'
 
 const TIMEOUT_MS = 30_000
+const UPLOAD_TIMEOUT_MS = 300_000
 
 /** `network` means the server did not answer, so it is not known whether it got the request. */
 export class ApiError extends Error {
@@ -35,11 +37,13 @@ const request = async <T>(
     response = await fetch(`/api${path}`, {
       method,
       keepalive,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...(body !== undefined && {
-        body: JSON.stringify(body),
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      signal: AbortSignal.timeout(body instanceof Blob ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
+      ...(body instanceof Blob
+        ? { body, headers: { 'Content-Type': 'application/octet-stream' } }
+        : body !== undefined && {
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+          }),
     })
     data = response.status === 204 ? undefined : await response.json()
   } catch {
@@ -62,6 +66,11 @@ export const api = {
     request<SyncResponse>('GET', `/sync?since=${encodeURIComponent(cursor)}`),
   putNote: (id: string, body: PutNoteRequest, keepalive = false) =>
     request<Note>('PUT', `/notes/${id}`, body, keepalive),
+  deleteNote: (id: string) => request<void>('DELETE', `/notes/${id}`),
+  copyImage: ({ noteId, file }: AttachmentRef, to: AttachmentRef) =>
+    request<void>('POST', attachmentUrl(to).replace('/api', ''), { noteId, file }),
+  uploadImage: (ref: AttachmentRef, image: Blob) =>
+    request<void>('PUT', attachmentUrl(ref).replace('/api', ''), image),
 }
 
 export const errorText = (error: unknown): string => {
@@ -76,6 +85,10 @@ export const errorText = (error: unknown): string => {
       return t('error_invalid_username')
     case 'invalid_password':
       return t('error_invalid_password', { min: MIN_PASSWORD_LENGTH })
+    case 'unsupported_image':
+      return t('error_unsupported_image')
+    case 'too_large':
+      return t('error_too_large')
     case 'setup_done':
       return t('error_setup_done')
     case 'network':

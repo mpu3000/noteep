@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto'
+import { findAttachments, type AttachmentRef } from '../../shared/attachments.ts'
 import { normalizeBody, normalizeTitle } from '../../shared/normalize.ts'
 import type { Note, PutNoteRequest, SyncResponse } from '../../shared/types.ts'
+import type { AttachmentStore } from '../attachments/store.ts'
+import type { DeletedNotes } from '../db/deleted-notes.ts'
 import { log } from '../log.ts'
 import { contentHash, toNote, type StoredNote } from './format.ts'
 import { expiredSnapshots } from './history.ts'
@@ -16,6 +19,12 @@ interface Entry {
 export type PutResult =
   { status: 'ok' | 'conflict'; note: Note } | { status: 'not_found' | 'broken' }
 
+export interface NoteServiceDeps {
+  store: NoteStore
+  attachments: AttachmentStore
+  deleted: DeletedNotes
+}
+
 export interface NoteServiceOptions {
   historyVersions: number
   historyDays: number
@@ -28,15 +37,21 @@ export interface NoteServiceOptions {
  */
 export class NoteService {
   readonly #store: NoteStore
+  readonly #attachments: AttachmentStore
+  readonly #deleted: DeletedNotes
   readonly #options: NoteServiceOptions
   readonly #now: () => Date
   readonly #epoch = randomBytes(8).toString('hex')
   readonly #users = new Map<string, Map<string, Entry>>()
+  /** Notes deleted for good since the start, by user and id, with their place in the order of changes. */
+  readonly #recentlyDeleted = new Map<string, Map<string, number>>()
   readonly #locks = new Map<string, Promise<unknown>>()
   #seq = 0
 
-  constructor(store: NoteStore, options: NoteServiceOptions) {
+  constructor({ store, attachments, deleted }: NoteServiceDeps, options: NoteServiceOptions) {
     this.#store = store
+    this.#attachments = attachments
+    this.#deleted = deleted
     this.#options = options
     this.#now = options.now ?? (() => new Date())
   }
@@ -44,8 +59,11 @@ export class NoteService {
   async load(): Promise<void> {
     let count = 0
     for (const userId of await this.#store.userIds()) {
+      const deleted = new Set(this.#deleted.list(userId))
       for (const note of await this.#store.readAll(userId)) {
         this.#remember(userId, note)
+        // The file came back, for example from a backup. Files are the truth.
+        if (deleted.has(note.id)) this.#deleted.remove(userId, note.id)
         count += 1
       }
     }
@@ -57,15 +75,71 @@ export class NoteService {
     const seq = Number(seqText)
     const reset = epoch !== this.#epoch || !Number.isInteger(seq)
     const entries = [...(this.#users.get(userId)?.values() ?? [])]
+    const recentlyDeleted = [...(this.#recentlyDeleted.get(userId) ?? [])]
     return {
       cursor: `${this.#epoch}.${this.#seq}`,
       reset,
       notes: entries.filter((entry) => reset || entry.seq > seq).map((entry) => toNote(entry.note)),
+      deleted: reset
+        ? this.#deleted.list(userId)
+        : recentlyDeleted.filter(([, at]) => at > seq).map(([id]) => id),
     }
   }
 
   put(userId: string, noteId: string, request: PutNoteRequest): Promise<PutResult> {
     return this.#locked(`${userId}/${noteId}`, () => this.#put(userId, noteId, request))
+  }
+
+  /** Deletes a note from the trash with its history and images. Nothing can bring it back. */
+  deleteForever(
+    userId: string,
+    noteId: string,
+    { trashedBefore }: { trashedBefore?: Date } = {},
+  ): Promise<'ok' | 'not_in_trash'> {
+    return this.#locked(`${userId}/${noteId}`, async () => {
+      const current = await this.#store.read(userId, noteId)
+      const notes = this.#users.get(userId)
+      if (!current && !notes?.has(noteId)) return 'ok'
+      if (current && (current.broken || !current.trashedAt)) return 'not_in_trash'
+      if (current && trashedBefore && new Date(current.trashedAt!) >= trashedBefore) {
+        return 'not_in_trash'
+      }
+      this.#deleted.add(userId, noteId)
+      await this.#store.delete(userId, noteId)
+      notes?.delete(noteId)
+      this.#seq += 1
+      let deleted = this.#recentlyDeleted.get(userId)
+      if (!deleted) this.#recentlyDeleted.set(userId, (deleted = new Map()))
+      deleted.set(noteId, this.#seq)
+      // Another note may show the same image after its text was copied.
+      const images = await this.#attachments.list(userId, noteId)
+      for (const ref of await this.unreferenced(userId, images)) {
+        await this.#attachments.delete(userId, ref)
+      }
+      return 'ok'
+    })
+  }
+
+  /** Notes that have been in the trash since before the given time. */
+  trashedBefore(userId: string, limit: Date): string[] {
+    return [...(this.#users.get(userId)?.values() ?? [])]
+      .filter(({ note }) => note.trashedAt && new Date(note.trashedAt) < limit)
+      .map(({ note }) => note.id)
+  }
+
+  /** Images that no note and no older version mentions. */
+  async unreferenced(userId: string, refs: AttachmentRef[]): Promise<AttachmentRef[]> {
+    const left = new Map(refs.map((ref) => [`${ref.noteId}/${ref.file}`, ref]))
+    const look = (text: string) => {
+      for (const { noteId, file } of findAttachments(text)) left.delete(`${noteId}/${file}`)
+    }
+    for (const { note } of this.#users.get(userId)?.values() ?? []) look(note.body)
+    if (left.size > 0) {
+      for await (const text of this.#store.historyTexts(userId)) look(text)
+      // A note may have changed while the history was being read.
+      for (const { note } of this.#users.get(userId)?.values() ?? []) look(note.body)
+    }
+    return [...left.values()]
   }
 
   /** Waits for writes in progress, so that shutdown never cuts one off. */
@@ -131,6 +205,10 @@ export class NoteService {
     if (current && contentChanged) await this.#snapshot(userId, noteId, now, editedByHand)
     await this.#store.write(userId, next)
     this.#remember(userId, next)
+    if (!current) {
+      this.#deleted.remove(userId, noteId)
+      this.#recentlyDeleted.get(userId)?.delete(noteId)
+    }
     return { status: 'ok', note: toNote(next) }
   }
 

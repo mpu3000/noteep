@@ -4,6 +4,8 @@ import { isId } from '../../shared/ids.ts'
 import {
   COLORS,
   MAX_BODY_LENGTH,
+  MAX_LABEL_LENGTH,
+  MAX_LABELS,
   MAX_TITLE_LENGTH,
   type Color,
   type NoteMeta,
@@ -29,8 +31,8 @@ const parseMeta = (value: unknown): Partial<NoteMeta> | null => {
     else if (
       key === 'labels' &&
       Array.isArray(item) &&
-      item.length <= 100 &&
-      item.every((label) => typeof label === 'string' && label.length <= 100)
+      item.length <= MAX_LABELS &&
+      item.every((label) => typeof label === 'string' && label.length <= MAX_LABEL_LENGTH)
     ) {
       meta.labels = cleanLabels(item)
     } else return null
@@ -84,6 +86,14 @@ export const noteRoutes = (notes: NoteService) => {
       return fail(c, 404, 'not_found')
     },
   )
+
+  app.delete('/notes/:id', async (c) => {
+    const id = c.req.param('id')
+    if (!isId(id)) return fail(c, 404, 'not_found')
+    const status = await notes.deleteForever(c.get('user').id, id)
+    if (status === 'not_in_trash') return fail(c, 409, 'not_in_trash')
+    return c.body(null, 204)
+  })
 
   return app
 }

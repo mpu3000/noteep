@@ -1,3 +1,5 @@
+import { parseAttachmentPath } from '../../../shared/attachments.ts'
+
 /**
  * Markdown <-> editor document.
  *
@@ -29,7 +31,12 @@ export interface List {
   attrs?: { start: number }
   content: ListItem[]
 }
-export type Block = Paragraph | List
+/** Only images stored in the app. A picture from elsewhere stays in the text as it is. */
+export interface ImageBlock {
+  type: 'image'
+  attrs: { src: string; alt: string }
+}
+export type Block = Paragraph | List | ImageBlock
 export interface Doc {
   type: 'doc'
   content: Block[]
@@ -370,6 +377,13 @@ const parseMarker = (line: string): Marker | null => {
 
 const isBlank = (line: string | undefined) => line === undefined || line.trim() === ''
 
+const parseImage = (line: string): ImageBlock | null => {
+  const match = /^[ \t]*!\[([^\]\\]*)\]\(([^\s()]+)\)[ \t]*$/.exec(line)
+  return match && parseAttachmentPath(match[2]!)
+    ? { type: 'image', attrs: { src: match[2]!, alt: match[1]! } }
+    : null
+}
+
 const matchFence = (line: string) => /^[ \t]*(`{3,}|~{3,})[^`]*$/.exec(line)?.[1]
 
 const paragraph = (chars: Char[]): Paragraph =>
@@ -404,6 +418,13 @@ const parseBlocks = (lines: string[]): Block[] => {
       }
     }
 
+    const image = parseImage(lines[i]!)
+    if (image) {
+      blocks.push(image)
+      i++
+      continue
+    }
+
     const first = parseMarker(lines[i]!)
     if (first) {
       const list: List = { type: first.type, content: [] }
@@ -427,7 +448,14 @@ const parseBlocks = (lines: string[]): Block[] => {
         const [text = '', ...rest] = own
         // The text next to the marker is always a paragraph, even when it looks like a list.
         let split = 0
-        while (split < rest.length && !isBlank(rest[split]) && !parseMarker(rest[split]!)) split++
+        while (
+          split < rest.length &&
+          !isBlank(rest[split]) &&
+          !parseMarker(rest[split]!) &&
+          !parseImage(rest[split]!)
+        ) {
+          split++
+        }
         const head = parseInline([text, ...rest.slice(0, split)].join('\n'))
         const content: Block[] = [paragraph(head), ...parseBlocks(rest.slice(split))]
         list.content.push(
@@ -450,7 +478,7 @@ const parseBlocks = (lines: string[]): Block[] => {
       const marker = parseMarker(lines[i]!)
       // "1985. something" in the middle of a paragraph is a sentence, not a list.
       if (marker && (marker.type !== 'orderedList' || marker.number === 1)) break
-      if (matchFence(lines[i]!)) break
+      if (matchFence(lines[i]!) || parseImage(lines[i]!)) break
     }
     blocks.push(paragraph(parseInline(lines.slice(start, i).join('\n'))))
   }
@@ -518,23 +546,25 @@ const indentLines = (text: string, size: number) =>
 const writeBlocks = (blocks: Block[], inItem = false): string => {
   let out = ''
   blocks.forEach((block, index) => {
-    const isList = block.type !== 'paragraph'
+    const isList = block.type !== 'paragraph' && block.type !== 'image'
     const text =
       block.type === 'paragraph'
         ? writeParagraph(
             block,
             inItem && index === 0,
-            index > 0 && blocks[index - 1]!.type !== 'paragraph',
+            index > 0 && blocks[index - 1]!.type.endsWith('List'),
           )
-        : block.content
-            .map((item, at) => {
-              const marker =
-                block.type === 'orderedList' ? `${(block.attrs?.start ?? 1) + at}.` : '-'
-              const box = item.attrs ? (item.attrs.checked ? ' [x]' : ' [ ]') : ''
-              const body = indentLines(writeBlocks(item.content, true), marker.length + 1)
-              return `${marker}${box}${body && !body.startsWith('\n') ? ' ' : ''}${body}`
-            })
-            .join('\n')
+        : block.type === 'image'
+          ? `![${block.attrs.alt.replace(/[[\]\\\n]/g, '')}](${block.attrs.src})`
+          : block.content
+              .map((item, at) => {
+                const marker =
+                  block.type === 'orderedList' ? `${(block.attrs?.start ?? 1) + at}.` : '-'
+                const box = item.attrs ? (item.attrs.checked ? ' [x]' : ' [ ]') : ''
+                const body = indentLines(writeBlocks(item.content, true), marker.length + 1)
+                return `${marker}${box}${body && !body.startsWith('\n') ? ' ' : ''}${body}`
+              })
+              .join('\n')
     if (index > 0) {
       // Two lists of the same kind in a row would be read as one anyway.
       const sameList = isList && blocks[index - 1]!.type === block.type

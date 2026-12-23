@@ -6,10 +6,11 @@ import { Placeholder } from '@tiptap/extensions'
 import StarterKit from '@tiptap/starter-kit'
 import { t } from '../i18n.ts'
 import { ChecklistSink } from './checklist-sink.ts'
+import { StoredImage, type ImageOptions } from './images.ts'
 import { isSafeUrl } from './markdown.ts'
 
 /** Exactly what the Markdown converter supports. Add new nodes there first. */
-export const extensions = (): Extensions => [
+export const extensions = (images: ImageOptions): Extensions => [
   StarterKit.configure({
     blockquote: false,
     bold: false,
@@ -42,4 +43,5 @@ export const extensions = (): Extensions => [
   }),
   Placeholder.configure({ placeholder: t('bodyPlaceholder') }),
   ChecklistSink,
+  StoredImage.configure(images),
 ]

@@ -2,6 +2,7 @@
   import { MIN_PASSWORD_LENGTH } from '../../../shared/types.ts'
   import { api, errorText } from '../api.ts'
   import { t } from '../i18n.ts'
+  import { SOURCE_URL } from '../source.ts'
   import { session } from '../session.svelte.ts'
 
   let { mode }: { mode: 'setup' | 'login' } = $props()
@@ -84,7 +85,7 @@
     <button class="primary" disabled={busy}>{t(isSetup ? 'setupSubmit' : 'loginSubmit')}</button>
   </form>
   <footer>
-    <a href="https://github.com/mpu3000/noteep" target="_blank" rel="noopener noreferrer">
+    <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
       {t('sourceCode')}
     </a>
   </footer>

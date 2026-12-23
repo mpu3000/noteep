@@ -1,6 +1,8 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { attachmentRoutes } from './attachments/routes.ts'
+import type { AttachmentStore } from './attachments/store.ts'
 import { authRoutes, requireUser } from './auth/routes.ts'
 import { Sessions } from './auth/sessions.ts'
 import { Users } from './auth/users.ts'
@@ -17,13 +19,21 @@ export interface AppDeps {
   config: Config
   db: AppDb
   notes: NoteService
+  attachments: AttachmentStore
   /** Called after an account is created or changed. */
   onAccountsChanged?: () => void
   /** Folder with the built web app. */
   webDir?: string
 }
 
-export const createApp = ({ config, db, notes, onAccountsChanged, webDir }: AppDeps) => {
+export const createApp = ({
+  config,
+  db,
+  notes,
+  attachments,
+  onAccountsChanged,
+  webDir,
+}: AppDeps) => {
   const users = new Users(db)
   const sessions = new Sessions(db)
   const app = new Hono()
@@ -41,13 +51,14 @@ export const createApp = ({ config, db, notes, onAccountsChanged, webDir }: AppD
 
   app.use('/api/*', async (c, next) => {
     await next()
-    c.header('Cache-Control', 'no-store')
+    if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store')
   })
   app.use('/api/*', originCheck(config))
   app.use('/api/auth/*', bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }))
   app.route('/api/auth', authRoutes(config, users, sessions, onAccountsChanged))
   app.use('/api/*', requireUser(sessions))
   app.route('/api', noteRoutes(notes))
+  app.route('/api', attachmentRoutes(attachments))
   app.all('/api/*', (c) => fail(c, 404, 'not_found'))
 
   if (webDir) {

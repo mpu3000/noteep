@@ -1,17 +1,47 @@
-export interface Draft {
+import type { NoteMeta } from '../../../shared/types.ts'
+
+export interface Text {
   title: string
   body: string
+}
+
+export interface DraftContent extends Text {
   /** Hash of the server version the edit started from, null for a new note. */
   baseHash: string | null
+  /** Texts sent to the server without an answer so far. Any of them may have been saved. */
+  sent?: Text[]
+}
+
+/** Everything the server has not confirmed yet about one note. */
+export interface Draft {
+  content?: DraftContent
+  /** Only the changed fields. */
+  meta?: Partial<NoteMeta>
   created: string
   updated: string
-  /** Texts sent to the server without an answer so far. Any of them may have been saved. */
-  sent?: { title: string; body: string }[]
 }
 
 const PREFIX = 'noteep:draft'
 
-/** Unsaved text in localStorage, separate for each user. Survives a closed tab or an expired session. */
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const parse = (source: string): Draft | null => {
+  const value: unknown = JSON.parse(source)
+  if (!isObject(value)) return null
+  // Written by the first version, which knew only text.
+  if (typeof value.body === 'string') {
+    const { created, updated, ...content } = value
+    return { content, created, updated } as unknown as Draft
+  }
+  return isObject(value.content) || isObject(value.meta) ? (value as unknown as Draft) : null
+}
+
+/** What the user did, without notes about sending. */
+const essence = ({ content, meta }: Draft) =>
+  JSON.stringify([content?.title, content?.body, meta ?? {}])
+
+/** Unsaved changes in localStorage, separate for each user. They survive a closed tab. */
 export class DraftStorage {
   readonly #prefix: string
   /** False when the browser refuses to store data, for example in some private modes. */
@@ -29,10 +59,8 @@ export class DraftStorage {
     const drafts = new Map<string, Draft>()
     try {
       for (const key of this.#keys()) {
-        const draft = JSON.parse(localStorage.getItem(key)!) as Draft
-        if (typeof draft.title === 'string' && typeof draft.body === 'string') {
-          drafts.set(key.slice(this.#prefix.length), draft)
-        }
+        const draft = parse(localStorage.getItem(key)!)
+        if (draft) drafts.set(key.slice(this.#prefix.length), draft)
       }
     } catch {
       this.reliable = false
@@ -53,9 +81,8 @@ export class DraftStorage {
   delete(id: string, saved: Draft) {
     try {
       const stored = localStorage.getItem(this.#prefix + id)
-      if (stored === null) return
-      const { title, body } = JSON.parse(stored) as Draft
-      if (title === saved.title && body === saved.body) localStorage.removeItem(this.#prefix + id)
+      const draft = stored === null ? null : parse(stored)
+      if (draft && essence(draft) === essence(saved)) localStorage.removeItem(this.#prefix + id)
     } catch {
       this.reliable = false
     }

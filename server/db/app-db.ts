@@ -22,6 +22,19 @@ const MIGRATIONS = [
      expires_at INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX sessions_user ON sessions(user_id);`,
+  `CREATE TABLE deleted_notes (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     note_id TEXT NOT NULL,
+     deleted_at INTEGER NOT NULL,
+     PRIMARY KEY (user_id, note_id)
+   ) STRICT, WITHOUT ROWID;
+   CREATE TABLE unused_attachments (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     note_id TEXT NOT NULL,
+     file TEXT NOT NULL,
+     since INTEGER NOT NULL,
+     PRIMARY KEY (user_id, note_id, file)
+   ) STRICT, WITHOUT ROWID;`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')

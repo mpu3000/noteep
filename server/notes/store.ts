@@ -1,35 +1,13 @@
-import { randomBytes } from 'node:crypto'
-import { copyFile, mkdir, open, readFile, readdir, rename, rm, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { isId } from '../../shared/ids.ts'
+import { isMissing, list, syncPath, TEMP_PREFIX, writeFileSafely } from '../fs.ts'
 import { log } from '../log.ts'
 import { parseNote, serializeNote, type StoredNote } from './format.ts'
-
-const TEMP_PREFIX = '.tmp-'
-
-const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
 const safeId = (id: string) => {
   if (!isId(id)) throw new Error('Invalid id in a file path')
   return id
-}
-
-const syncPath = async (path: string) => {
-  const handle = await open(path, 'r')
-  try {
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
-}
-
-const list = async (dir: string) => {
-  try {
-    return await readdir(dir, { withFileTypes: true })
-  } catch (error) {
-    if (isMissing(error)) return []
-    throw error
-  }
 }
 
 /** Snapshot names sort by time and are valid on every file system. */
@@ -95,26 +73,15 @@ export class NoteStore {
     return notes
   }
 
-  /** Atomic and durable: after a crash the file holds either the old or the new version. */
-  async write(userId: string, note: StoredNote): Promise<void> {
-    const path = this.#notePath(userId, note.id)
-    const dir = dirname(path)
-    await mkdir(dir, { recursive: true })
-    const temp = join(dir, `${TEMP_PREFIX}${note.id}-${randomBytes(6).toString('hex')}`)
-    try {
-      const handle = await open(temp, 'wx', 0o600)
-      try {
-        await handle.writeFile(serializeNote(note))
-        await handle.sync()
-      } finally {
-        await handle.close()
-      }
-      await rename(temp, path)
-    } catch (error) {
-      await rm(temp, { force: true }).catch(() => {})
-      throw error
-    }
-    await syncPath(dir)
+  write(userId: string, note: StoredNote): Promise<void> {
+    return writeFileSafely(this.#notePath(userId, note.id), serializeNote(note))
+  }
+
+  /** Deletes a note with its history. Images are up to the caller. */
+  async delete(userId: string, noteId: string): Promise<void> {
+    await rm(this.#notePath(userId, noteId), { force: true })
+    await syncPath(this.#notesDir(userId))
+    await rm(this.#historyDir(userId, noteId), { recursive: true, force: true })
   }
 
   /** Copies the current file to history, exactly as it is on disk. */
@@ -138,5 +105,17 @@ export class NoteStore {
   async deleteSnapshots(userId: string, noteId: string, times: Date[]): Promise<void> {
     const dir = this.#historyDir(userId, noteId)
     for (const time of times) await rm(join(dir, toSnapshotName(time)), { force: true })
+  }
+
+  /** Raw text of every stored version, one by one. */
+  async *historyTexts(userId: string): AsyncGenerator<string> {
+    const root = join(this.#usersDir, safeId(userId), 'history')
+    for (const { name: noteId } of await list(root)) {
+      for (const { name } of await list(join(root, noteId))) {
+        if (name.endsWith('.md')) {
+          yield await readFile(join(root, noteId, name), 'utf8')
+        }
+      }
+    }
   }
 }
