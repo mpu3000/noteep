@@ -61,7 +61,7 @@ export const isSafeUrl = (url: string): boolean => /^(https?:\/\/|mailto:|tel:)[
 const ESCAPABLE = /[\\`*_[\]()!:.+~-]/
 const BARE_URL = /^https?:\/\/[^\s<>]+/i
 
-const matchBareUrl = (text: string, at: number): string | null => {
+export const matchBareUrl = (text: string, at: number): string | null => {
   if (isWord(text[at - 1])) return null
   let url = BARE_URL.exec(text.slice(at, at + 4096))?.[0]
   if (!url) return null

@@ -2,6 +2,7 @@ import type { User } from '../../shared/types.ts'
 import { api, ApiError, errorText } from './api.ts'
 import { confirmation } from './confirm.svelte.ts'
 import { t } from './i18n.ts'
+import type { TakeoutImport } from './import/takeout.svelte.ts'
 import { route } from './route.svelte.ts'
 import { NotesStore } from './store/notes.svelte.ts'
 
@@ -22,6 +23,8 @@ class Session {
   user = $state.raw<User | null>(null)
   /** Signed out by the server. Notes stay in memory until the same user comes back. */
   expired = $state(false)
+  /** Kept here, so that leaving the settings does not hide a running import. */
+  importJob = $state.raw<TakeoutImport | null>(null)
   notice = $state('')
   noticeAction = $state.raw<NoticeAction | null>(null)
   #noticeTimer: ReturnType<typeof setTimeout> | undefined
@@ -95,6 +98,7 @@ class Session {
   #expire() {
     this.#stop?.()
     confirmation.answer(false)
+    this.importJob = null
     this.expired = true
     this.view = 'login'
   }

@@ -13,6 +13,7 @@ import { userRoutes } from './auth/user-routes.ts'
 import { Users } from './auth/users.ts'
 import type { Config } from './config.ts'
 import type { AppDb } from './db/app-db.ts'
+import { exportRoutes } from './export.ts'
 import { fail } from './http/context.ts'
 import { originCheck } from './http/origin-check.ts'
 import { securityHeaders } from './http/security-headers.ts'
@@ -73,6 +74,7 @@ export const createApp = ({
   app.route('/api/users', userRoutes(accounts))
   app.route('/api', noteRoutes(notes))
   app.route('/api', attachmentRoutes(attachments))
+  app.route('/api', exportRoutes(notes, attachments))
   app.all('/api/*', (c) => fail(c, 404, 'not_found'))
 
   if (webDir) {

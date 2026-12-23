@@ -38,8 +38,9 @@ export interface PutNoteRequest {
   /** `baseHash` is the hash of the version the edit started from, null for a new note. */
   content?: { title: string; body: string; baseHash: string | null }
   meta?: Partial<NoteMeta>
-  /** Used only when the note does not exist yet. */
+  /** Used only when the note does not exist yet, `updated` for imported notes. */
   created?: string
+  updated?: string
 }
 
 export interface SyncResponse {

@@ -4,7 +4,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   root: 'web',
   plugins: [svelte()],
-  build: { outDir: '../dist', emptyOutDir: true },
+  // Licenses of the bundled libraries have to come with the app.
+  build: { outDir: '../dist', emptyOutDir: true, license: { fileName: 'licenses.md' } },
   server: {
     fs: { allow: ['..'] },
     // The original Host has to stay, the server compares it with Origin.

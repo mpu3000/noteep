@@ -76,8 +76,8 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Import a export
 
-- Import z Google Takeout: nahrání ZIPu se složkou Keep. Převeď text, checklisty, štítky, barvy, připnutí, archiv, obrázky a data vytvoření i úpravy. Poznámky z koše přeskoč.
-- Export: ZIP s poznámkami uživatele (Markdown + obrázky).
+- Import z Google Takeout: nahrání ZIPu se složkou Keep. Převeď text, checklisty, štítky, barvy, připnutí, archiv, obrázky a data vytvoření i úpravy. Poznámky z koše přeskoč. ZIP čte přímo prohlížeč, takže nezáleží na jeho velikosti ani na limitech proxy. Import jde přerušit a zopakovat, co už v appce je, to se přeskočí. Co převést nejde (např. zvuk), import na konci vypíše.
+- Export: ZIP s poznámkami uživatele (Markdown + obrázky), bez koše a bez historie. Soubory se jmenují podle nadpisu.
 
 ### Vzhled
 

@@ -61,6 +61,10 @@ export const parsePutRequest = (value: unknown): PutNoteRequest | null => {
     if (!isDate(value.created)) return null
     request.created = value.created
   }
+  if (value.updated !== undefined) {
+    if (!isDate(value.updated)) return null
+    request.updated = value.updated
+  }
   return request.content || request.meta ? request : null
 }
 
