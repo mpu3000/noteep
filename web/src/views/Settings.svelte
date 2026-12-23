@@ -20,6 +20,11 @@
   </select>
 </label>
 
+<label class="check">
+  <input type="checkbox" bind:checked={settings.twoOnPhone} />
+  {t('twoOnPhone')}
+</label>
+
 <label>
   {t('languageLabel')}
   <select
@@ -49,6 +54,19 @@
     max-width: 320px;
     margin-bottom: 20px;
     font-weight: 600;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 400;
+  }
+  input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--text);
   }
   select {
     padding: 9px 10px;

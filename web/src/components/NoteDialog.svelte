@@ -9,7 +9,6 @@
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Icon from './Icon.svelte'
-  import Labels from './Labels.svelte'
   import NoteActions from './NoteActions.svelte'
   import Notice from './Notice.svelte'
   import SaveStatus from './SaveStatus.svelte'
@@ -89,19 +88,21 @@
 >
   <div class="content">
     <div class="top">
-      <input
-        class="title"
-        placeholder={t('titlePlaceholder')}
-        aria-label={t('titlePlaceholder')}
-        maxlength={MAX_TITLE_LENGTH}
-        readonly={!editable}
-        bind:value={title}
-        oninput={change}
-      />
+      <div class="status"><SaveStatus status={notes.status} /></div>
+      {#if note && !note.broken}<NoteActions {notes} {note} onmoved={onclose} />{/if}
       <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
         <Icon name="close" />
       </button>
     </div>
+    <input
+      class="title"
+      placeholder={t('titlePlaceholder')}
+      aria-label={t('titlePlaceholder')}
+      maxlength={MAX_TITLE_LENGTH}
+      readonly={!editable}
+      bind:value={title}
+      oninput={change}
+    />
     {#if note?.broken}
       <div class="broken">
         <p>{t('brokenNote')}</p>
@@ -114,6 +115,7 @@
         body={note?.body ?? ''}
         noteId={id}
         {editable}
+        labels={note?.labels ?? initialMeta?.labels ?? []}
         onupload={addImage}
         oncopy={addImage}
         onlate={(noteId, images) => notes.appendImages(noteId, images)}
@@ -122,11 +124,6 @@
           change()
         }}
       />
-      <div class="labels"><Labels labels={note?.labels ?? initialMeta?.labels ?? []} /></div>
-      <div class="bottom">
-        <SaveStatus status={notes.status} />
-        {#if note}<NoteActions {notes} {note} onmoved={onclose} />{/if}
-      </div>
     {/if}
   </div>
   <Notice />
@@ -136,8 +133,9 @@
   dialog {
     width: min(640px, calc(100vw - 32px));
     max-width: none;
-    max-height: min(800px, calc(100dvh - 64px));
-    margin: auto;
+    max-height: 84dvh;
+    /* Fixed at the top, so a growing note does not move the text that is being written. */
+    margin: 8dvh auto auto;
     padding: 0;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
@@ -158,27 +156,19 @@
   .top {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 12px 12px 4px 20px;
+    padding: 6px 8px 0 20px;
+  }
+  .status {
+    flex: 1;
+    line-height: 1.2;
   }
   .title {
-    flex: 1;
-    min-width: 0;
-    padding: 4px 0;
+    flex: none;
+    padding: 4px 20px;
     border: 0;
     outline: 0;
     font-size: 20px;
     font-weight: 700;
-  }
-  .labels:has(:global(li)) {
-    padding: 6px 20px;
-  }
-  .bottom {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 0 12px 8px 20px;
   }
   .broken {
     display: grid;
@@ -201,6 +191,7 @@
       width: 100vw;
       height: 100dvh;
       max-height: none;
+      margin: 0;
       border: 0;
       border-radius: 0;
     }

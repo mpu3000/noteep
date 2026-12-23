@@ -8,6 +8,7 @@
     bulletList: 'M9 6h11M9 12h11M9 18h11M3 6h2M3 12h2M3 18h2',
     orderedList: 'M10 6h10M10 12h10M10 18h10M4 4.5L5.5 4v5M4 15h3l-3 4h3',
     taskList: 'M3 6l2 2 3-4M3 16l2 2 3-4M12 6h9M12 17h9',
+    add: 'M12 5v14M5 12h14',
     menu: 'M4 6h16M4 12h16M4 18h16',
     notes: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8 8h8M8 12h5',
     archive: 'M4 4h16v5H4zM5 9v11h14V9M9 13h6',

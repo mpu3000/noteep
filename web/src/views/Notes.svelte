@@ -13,6 +13,7 @@
   import { masonry } from '../masonry.ts'
   import { hrefTo, route } from '../route.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
+  import { settings } from '../settings.svelte.ts'
   import Settings from './Settings.svelte'
 
   let { notes }: { notes: NotesStore } = $props()
@@ -84,6 +85,18 @@
     const { view } = route
     if (view.name === 'label') return { labels: [view.label] }
     return view.name === 'color' ? { color: view.color } : undefined
+  })
+
+  const open = (id: string) => {
+    // The list must not change under the cursor later.
+    notes.sinkCheckedTasks(id)
+    route.open(id)
+  }
+
+  $effect(() => {
+    void hrefTo(route.view)
+    void route.noteId
+    notes.releasePlaces()
   })
 
   const create = () => route.open(newId())
@@ -161,9 +174,9 @@
       {#each shown as section (section.title)}
         <section>
           {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
-          <div class="grid" {@attach masonry}>
+          <div class="grid" {@attach masonry(settings.twoOnPhone)}>
             {#each section.notes as note (note.id)}
-              <NoteCard {notes} {note} onopen={() => route.open(note.id)} />
+              <NoteCard {notes} {note} onopen={() => open(note.id)} />
             {/each}
           </div>
         </section>
@@ -174,6 +187,12 @@
   </div>
 </main>
 
+{#if canCreate}
+  <button class="primary add" aria-label={t('takeNote')} title={t('takeNote')} onclick={create}>
+    <Icon name="add" />
+  </button>
+{/if}
+
 <!-- A new note must not wait for the others, the first typed letters would get lost. -->
 {#if route.noteId && (notes.loaded || route.openedHere)}
   <NoteDialog {notes} id={route.noteId} {initialMeta} onclose={() => route.close()} />
@@ -181,7 +200,7 @@
 
 {#if editingLabels}<LabelsDialog {notes} onclose={() => (editingLabels = false)} />{/if}
 
-{#if !route.noteId}<Notice />{/if}
+{#if !route.noteId}<div class={{ raised: canCreate }}><Notice /></div>{/if}
 
 <style>
   header {
@@ -230,7 +249,7 @@
     background: rgb(0 0 0 / 45%);
   }
   main {
-    padding: 24px 16px 80px;
+    padding: 24px 16px 96px;
   }
   .page {
     max-width: 1600px;
@@ -259,6 +278,32 @@
     color: var(--text-muted);
     text-align: left;
     cursor: text;
+  }
+  .add {
+    display: none;
+  }
+  /* A small screen has a button that stays at hand while scrolling. */
+  @media (max-width: 899px) {
+    .new {
+      display: none;
+    }
+    .add {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 56px;
+      height: 56px;
+      padding: 0;
+    }
+    .add:hover {
+      background: var(--text);
+    }
+    .raised {
+      --notice-bottom: 84px;
+    }
   }
   h1 {
     margin-bottom: 16px;

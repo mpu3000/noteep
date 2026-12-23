@@ -8,6 +8,7 @@ import {
 } from '../../../shared/attachments.ts'
 import { MAX_IMAGE_BYTES, type Note, type NoteMeta, type User } from '../../../shared/types.ts'
 import { api, ApiError } from '../api.ts'
+import { sinkTasks, toggleTask } from '../editor/tasks.ts'
 import { t } from '../i18n.ts'
 import { DraftStorage, type Draft, type DraftContent, type Text } from './draft-storage.ts'
 import { limit } from './limit.ts'
@@ -27,6 +28,15 @@ export type SaveStatus = 'saved' | 'saving' | 'retrying' | 'rejected'
 const sameText = (a: Text, b: Text) =>
   normalizeTitle(a.title) === normalizeTitle(b.title) &&
   normalizeBody(a.body) === normalizeBody(b.body)
+
+const SINK_DELAY_MS = 3000
+
+interface CheckedTasks {
+  /** The text they belong to. Anything else means that the note was edited meanwhile. */
+  body: string
+  indexes: number[]
+  timer: ReturnType<typeof setTimeout>
+}
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -52,6 +62,9 @@ export class NotesStore {
   readonly #rejected = new SvelteSet<string>()
   readonly #saving = new Map<string, Promise<void>>()
   readonly #timers = new Map<string, ReturnType<typeof setTimeout>>()
+  readonly #checkedTasks = new Map<string, CheckedTasks>()
+  /** Notes that keep their place although they were changed, by the time they are sorted by. */
+  readonly #heldPlaces = new SvelteMap<string, string>()
   #cursor = ''
   #syncing: Promise<void> | null = null
   #retryDelay = RETRY_MIN_MS
@@ -73,7 +86,7 @@ export class NotesStore {
     [...new Set([...this.#notes.keys(), ...this.#drafts.keys()])]
       .map((id) => this.get(id))
       .filter((note) => note !== undefined)
-      .sort((a, b) => b.updated.localeCompare(a.updated) || b.id.localeCompare(a.id)),
+      .sort((a, b) => this.#order(b).localeCompare(this.#order(a)) || b.id.localeCompare(a.id)),
   )
 
   /** Labels exist only on notes, there is no separate list. */
@@ -173,6 +186,47 @@ export class NotesStore {
       },
       SAVE_DELAY_MS,
     )
+  }
+
+  /**
+   * Checks or unchecks an item on a card. As in the editor, checked items go to the end of the list
+   * after a while. The card itself stays in place, so that several items can be checked in a row.
+   */
+  toggleTask(id: string, index: number, text: string): boolean {
+    const note = this.get(id)
+    const result = note && toggleTask(note.body, index, text)
+    if (!result) return false
+    const waiting = this.#checkedTasks.get(id)
+    clearTimeout(waiting?.timer)
+    const isCurrent = waiting && normalizeBody(waiting.body) === normalizeBody(note.body)
+    const indexes = (isCurrent ? waiting.indexes : []).filter((item) => item !== index)
+    if (result.checked) indexes.push(index)
+    if (!this.#heldPlaces.has(id)) this.#heldPlaces.set(id, note.updated)
+    this.edit(id, { title: note.title, body: result.body })
+    const timer = setTimeout(() => this.sinkCheckedTasks(id), SINK_DELAY_MS)
+    this.#checkedTasks.set(id, { body: result.body, indexes, timer })
+    return true
+  }
+
+  /** Moves the items checked on a card right away. */
+  sinkCheckedTasks(id: string) {
+    const waiting = this.#checkedTasks.get(id)
+    if (!waiting) return
+    clearTimeout(waiting.timer)
+    this.#checkedTasks.delete(id)
+    const note = this.get(id)
+    if (!note || note.trashedAt || waiting.indexes.length === 0) return
+    if (normalizeBody(note.body) !== normalizeBody(waiting.body)) return
+    this.edit(id, { title: note.title, body: sinkTasks(note.body, waiting.indexes) })
+  }
+
+  /** Lets changed notes move to where they belong. */
+  releasePlaces() {
+    this.#heldPlaces.clear()
+  }
+
+  #order(note: Note): string {
+    return this.#heldPlaces.get(note.id) ?? note.updated
   }
 
   /** Changes color, labels and other properties. Shown at once and saved like any other edit. */
@@ -275,6 +329,8 @@ export class NotesStore {
   /** Removes everything this user has in the browser. */
   forget() {
     for (const timer of this.#timers.values()) clearTimeout(timer)
+    for (const { timer } of this.#checkedTasks.values()) clearTimeout(timer)
+    this.#checkedTasks.clear()
     this.#drafts.clear()
     this.#storage.clear()
   }

@@ -5,6 +5,7 @@
   import { normalizeBody } from '../../../shared/normalize.ts'
   import type { IconName } from '../components/Icon.svelte'
   import Icon from '../components/Icon.svelte'
+  import Labels from '../components/Labels.svelte'
   import ImageViewer from '../components/ImageViewer.svelte'
   import { t } from '../i18n.ts'
   import { sinkCheckedItems } from './checklist-sink.ts'
@@ -23,6 +24,7 @@
     body: string
     noteId: string
     editable: boolean
+    labels: string[]
     onchange: (body: string) => void
     /** Returns null when it failed, the user already knows. */
     onupload: (noteId: string, file: File) => Promise<AttachmentRef | null>
@@ -31,7 +33,7 @@
     /** An image was uploaded after the editor had been closed. */
     onlate: (noteId: string, images: AttachmentRef[]) => void
   }
-  let { body, noteId, editable, onchange, onupload, oncopy, onlate }: Props = $props()
+  let { body, noteId, editable, labels, onchange, onupload, oncopy, onlate }: Props = $props()
 
   let element: HTMLElement
   let editor = $state.raw<Editor>()
@@ -187,6 +189,8 @@
 
 <div class="editor" bind:this={element}></div>
 
+<div class="labels"><Labels {labels} /></div>
+
 {#if opened}
   <ImageViewer src={opened.src} removable={editable} onclose={closeImage} />
 {/if}
@@ -284,6 +288,9 @@
     .takePhoto {
       display: none;
     }
+  }
+  .labels:has(:global(li)) {
+    padding: 0 20px 12px;
   }
   form {
     display: flex;

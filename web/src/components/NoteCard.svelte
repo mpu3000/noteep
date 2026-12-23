@@ -43,13 +43,18 @@
       <p class="file">{note.id}.md</p>
     {:else if text}
       <div class="body">
-        <NoteBody body={preview} />
+        <NoteBody
+          body={preview}
+          ontoggle={note.trashedAt
+            ? undefined
+            : (index, text) => notes.toggleTask(note.id, index, text)}
+        />
         {#if preview.length < text.length}<p>…</p>{/if}
       </div>
     {:else if !note.title && !image}
       <p class="empty">{t('emptyNote')}</p>
     {/if}
-    <Labels labels={note.labels} />
+    <Labels labels={note.labels} links={!note.trashedAt} />
   </div>
   {#if !note.broken}<div class="actions"><NoteActions {notes} {note} /></div>{/if}
 </article>
@@ -96,6 +101,16 @@
   .body :global(a) {
     position: relative;
   }
+  .body :global(input:enabled) {
+    position: relative;
+    cursor: pointer;
+  }
+  /* The box is small, the place to hit is not. */
+  .body :global(input:enabled::before) {
+    position: absolute;
+    inset: -4px -8px;
+    content: '';
+  }
   .empty,
   .file {
     color: var(--text-muted);
@@ -107,19 +122,24 @@
     color: var(--danger);
     font-size: 14px;
   }
+  /* On a touch screen the buttons are only in the open note. */
   .actions {
-    position: relative;
-    margin-top: -10px;
-    padding: 0 8px 4px;
+    display: none;
   }
-  /* With a mouse the buttons hang below the card, so they take no space until they are needed. */
+  @media (max-width: 599px) {
+    .content {
+      padding: 12px;
+    }
+  }
+  /* With a mouse they hang below the card, so they take no space until they are needed. */
   @media (hover: hover) {
     .actions {
+      display: block;
       position: absolute;
       top: 100%;
       right: -1px;
       left: -1px;
-      margin: 0;
+      padding: 0 8px 4px;
       border: 1px solid var(--border-strong);
       border-top: 0;
       border-radius: 0 0 var(--radius) var(--radius);

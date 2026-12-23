@@ -32,7 +32,11 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 - Mřížka kartiček (masonry) jako v Keepu. Připnuté poznámky jsou nahoře ve vlastní sekci.
 - Kartička ukazuje nadpis, začátek textu, první obrázek jako náhled, štítky a barvu pozadí.
-- Na kartě jsou akce: připnout, barva, štítky, archivovat a smazat.
+- Na kartě jsou po najetí myší akce: připnout, barva, štítky, archivovat a smazat. Na dotykových zařízeních jsou jen v otevřené poznámce.
+- Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo.
+- Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
+- Kliknutí na štítek na kartě filtruje.
+- Na telefonu je jedna karta na řádek, v nastavení jde zapnout dvě. Novou poznámku tam zakládá plovoucí tlačítko.
 - Řazení podle poslední úpravy, nejnovější nahoře.
 
 ### Levé menu
@@ -280,7 +284,7 @@ Appka vzniká v šesti fázích. Po každé musí jít spustit přes `docker com
 
 1. **Kostra:** Dockerfile, compose, první admin, přihlášení, vytvoření, úprava a smazání poznámky, zápis do `.md` souborů, mřížka kartiček, editor s formátováním a checklisty. Kvůli bezpečí dat a účtů už i ukládání verzí do historie (bez zobrazení), omezení pokusů o přihlášení, příkaz `reset-password` a denní kopie `app.db`.
 2. **Organizace a obrázky:** obrázky v textu, štítky, barvy, připnutí, archiv, koš, levé menu, tmavý režim, mobilní rozvržení, nastavení s volbou vzhledu a jazyka.
-3. **Hledání a historie:** hledání v prohlížeči bez diakritiky, historie verzí s diffem a obnovou.
+3. **Hledání a historie:** hledání v prohlížeči bez diakritiky s polem v hlavičce, historie verzí s diffem a obnovou. K tomu drobnosti v UI: datum úpravy v otevřené poznámce, v menu jen použité barvy, plná ikona připnuté poznámky a výběr jazyka schovaný, dokud je jen jeden.
 4. **Účty:** správa uživatelů adminem, změna hesla, TOTP 2FA se záložními kódy.
 5. **Import a export:** Google Takeout ZIP, export do ZIPu.
 6. **PWA a offline:** manifest, service worker, IndexedDB, outbox, synchronizace, slučování a označování konfliktů.

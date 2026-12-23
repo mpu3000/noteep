@@ -2,6 +2,7 @@ export type Theme = 'system' | 'light' | 'dark'
 
 const THEME_KEY = 'noteep:theme'
 const LANGUAGE_KEY = 'noteep:language'
+const COLUMNS_KEY = 'noteep:two-columns'
 
 const read = (key: string) => {
   try {
@@ -23,6 +24,7 @@ const write = (key: string, value: string | null) => {
 /** Belongs to the device, not to the account: a phone can be dark and a computer light. */
 class Settings {
   #theme = $state<Theme>('system')
+  #twoOnPhone = $state(read(COLUMNS_KEY) !== null)
   readonly language = read(LANGUAGE_KEY)
 
   constructor() {
@@ -40,6 +42,16 @@ class Settings {
     write(THEME_KEY, theme === 'system' ? null : theme)
     if (theme === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = theme
+  }
+
+  /** Two narrow cards in a row on a phone instead of one. */
+  get twoOnPhone() {
+    return this.#twoOnPhone
+  }
+
+  set twoOnPhone(value: boolean) {
+    this.#twoOnPhone = value
+    write(COLUMNS_KEY, value ? '1' : null)
   }
 
   /** Null follows the browser. Texts are read once, so the page starts again. */

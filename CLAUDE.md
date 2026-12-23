@@ -24,7 +24,8 @@ and imports with the `.ts` extension.
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`, `server/http/`, `server/db/`, `server/cli/`
 - `web/src/store/notes.svelte.ts`: notes in the browser, saving, conflicts
-- `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor
+- `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor.
+  `tasks.ts`: checklists on cards
 - `web/src/route.svelte.ts`: current view and open note in the address
 - `locales/`: all UI texts
 - `e2e/app.ts`: starts and stops a real server for each test

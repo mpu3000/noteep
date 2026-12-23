@@ -108,5 +108,11 @@
   "color_gray": "Gray",
   "error_unsupported_image": "This file cannot be used. Supported formats are JPEG, PNG, WebP and GIF.",
   "error_too_large": "The file is too large, the limit is 20 MB.",
-  "mergeLabelConfirm": "The label {to} already exists. Join {from} with it? This cannot be undone."
+  "mergeLabelConfirm": "The label {to} already exists. Join {from} with it? This cannot be undone.",
+  "undo": "Undo",
+  "noticeArchived": "Note archived",
+  "noticeUnarchived": "Note moved out of the archive",
+  "noticeTrashed": "Note moved to the trash",
+  "noticeRestored": "Note restored",
+  "twoOnPhone": "Two cards in a row on a phone"
 }
