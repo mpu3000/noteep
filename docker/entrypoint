@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+# Docker creates a missing ./data folder as root. Hand it over to the user the app runs as.
+if [ "$(id -u)" = 0 ]; then
+  mkdir -p "$DATA_DIR"
+  find "$DATA_DIR" ! -user node -exec chown -h node:node {} +
+fi
+exec run-as-node /app/server/main.ts

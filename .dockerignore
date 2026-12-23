@@ -1,0 +1,10 @@
+# User data must never get into the image.
+data
+.git
+node_modules
+dist
+e2e
+test-results
+playwright-report
+.env
+*.log

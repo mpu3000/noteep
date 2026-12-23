@@ -1,0 +1,32 @@
+<script lang="ts">
+  import { t } from './i18n.ts'
+  import { session } from './session.svelte.ts'
+  import Auth from './views/Auth.svelte'
+  import Notes from './views/Notes.svelte'
+
+  void session.load()
+</script>
+
+{#if session.view === 'notes' && session.notes}
+  <Notes notes={session.notes} />
+{:else if session.view === 'setup' || session.view === 'login'}
+  {#key session.view}
+    <Auth mode={session.view} />
+  {/key}
+{:else if session.view === 'unreachable'}
+  <main class="message">
+    <p>{t('loadFailed')}</p>
+    <button class="primary" onclick={() => session.load()}>{t('tryAgain')}</button>
+  </main>
+{:else}
+  <main class="message"><p>{t('loading')}</p></main>
+{/if}
+
+<style>
+  .message {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 20vh 16px;
+  }
+</style>

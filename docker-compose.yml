@@ -1,0 +1,14 @@
+services:
+  noteep:
+    build: .
+    restart: unless-stopped
+    ports:
+      - '8091:8091'
+    volumes:
+      - ./data:/data
+    security_opt:
+      - no-new-privileges:true
+    # Everything is optional, see the README.
+    # environment:
+    #   - TRUST_PROXY=true                       # behind a reverse proxy
+    #   - PUBLIC_URL=https://noteep.example.com  # only if the proxy changes the Host header

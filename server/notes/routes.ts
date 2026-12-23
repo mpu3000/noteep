@@ -1,0 +1,99 @@
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { isId } from '../../shared/ids.ts'
+import {
+  COLORS,
+  MAX_BODY_LENGTH,
+  MAX_LABEL_LENGTH,
+  MAX_LABELS,
+  MAX_TITLE_LENGTH,
+  type Color,
+  type NoteMeta,
+  type PutNoteRequest,
+} from '../../shared/types.ts'
+import { fail, readJson, type AppEnv } from '../http/context.ts'
+import { cleanLabels } from './format.ts'
+import type { NoteService } from './service.ts'
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isDate = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(value) && !!Date.parse(value)
+
+const parseMeta = (value: unknown): Partial<NoteMeta> | null => {
+  if (!isObject(value)) return null
+  const meta: Partial<NoteMeta> = {}
+  for (const [key, item] of Object.entries(value)) {
+    if ((key === 'pinned' || key === 'archived') && typeof item === 'boolean') meta[key] = item
+    else if (key === 'color' && COLORS.includes(item as Color)) meta.color = item as Color
+    else if (key === 'trashedAt' && (item === null || isDate(item))) meta.trashedAt = item
+    else if (
+      key === 'labels' &&
+      Array.isArray(item) &&
+      item.length <= MAX_LABELS &&
+      item.every((label) => typeof label === 'string' && label.length <= MAX_LABEL_LENGTH)
+    ) {
+      meta.labels = cleanLabels(item)
+    } else return null
+  }
+  return meta
+}
+
+/** Returns null for anything that is not exactly the expected shape. */
+export const parsePutRequest = (value: unknown): PutNoteRequest | null => {
+  if (!isObject(value)) return null
+  const request: PutNoteRequest = {}
+  if (value.content !== undefined) {
+    if (!isObject(value.content)) return null
+    const { title, body, baseHash } = value.content
+    if (typeof title !== 'string' || title.length > MAX_TITLE_LENGTH) return null
+    if (typeof body !== 'string' || body.length > MAX_BODY_LENGTH) return null
+    if (baseHash !== null && typeof baseHash !== 'string') return null
+    request.content = { title, body, baseHash }
+  }
+  if (value.meta !== undefined) {
+    const meta = parseMeta(value.meta)
+    if (!meta) return null
+    request.meta = meta
+  }
+  if (value.created !== undefined) {
+    if (!isDate(value.created)) return null
+    request.created = value.created
+  }
+  return request.content || request.meta ? request : null
+}
+
+/** Mounted behind `requireUser`. Every call is limited to the signed-in user's folder. */
+export const noteRoutes = (notes: NoteService) => {
+  const app = new Hono<AppEnv>()
+
+  app.get('/sync', (c) => c.json(notes.sync(c.get('user').id, c.req.query('since'))))
+
+  app.put(
+    '/notes/:id',
+    // Up to 4 bytes per character plus JSON escapes.
+    bodyLimit({ maxSize: MAX_BODY_LENGTH * 6, onError: (c) => fail(c, 413, 'too_large') }),
+    async (c) => {
+      const id = c.req.param('id')
+      if (!isId(id)) return fail(c, 404, 'not_found')
+      const request = parsePutRequest(await readJson(c))
+      if (!request) return fail(c, 400, 'bad_request')
+      const result = await notes.put(c.get('user').id, id, request)
+      if (result.status === 'ok') return c.json(result.note)
+      if (result.status === 'conflict') return fail(c, 409, 'conflict', { note: result.note })
+      if (result.status === 'broken') return fail(c, 422, 'note_broken')
+      return fail(c, 404, 'not_found')
+    },
+  )
+
+  app.delete('/notes/:id', async (c) => {
+    const id = c.req.param('id')
+    if (!isId(id)) return fail(c, 404, 'not_found')
+    const status = await notes.deleteForever(c.get('user').id, id)
+    if (status === 'not_in_trash') return fail(c, 409, 'not_in_trash')
+    return c.body(null, 204)
+  })
+
+  return app
+}

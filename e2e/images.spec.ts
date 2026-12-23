@@ -1,0 +1,152 @@
+import type { Page } from '@playwright/test'
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import sharp from 'sharp'
+import { close, editor, expect, saved, setup, test, type App } from './app.ts'
+
+const picture = async (background: string) => ({
+  name: 'photo.png',
+  mimeType: 'image/png',
+  buffer: await sharp({ create: { width: 600, height: 300, channels: 3, background } })
+    .png()
+    .toBuffer(),
+})
+const images = (page: Page) => editor(page).locator('img:not(.ProseMirror-separator)')
+const stored = async (app: App) => {
+  const [user] = await readdir(join(app.dataDir, 'users'))
+  const dir = join(app.dataDir, 'users', user!, 'attachments')
+  const folders = await readdir(dir).catch(() => [])
+  return Object.fromEntries(
+    await Promise.all(folders.map(async (id) => [id, (await readdir(join(dir, id))).sort()])),
+  ) as Record<string, string[]>
+}
+/** Pastes or drops a file the way a browser does it. */
+const give = async (page: Page, type: 'paste' | 'drop', file: { name: string; buffer: Buffer }) =>
+  editor(page).evaluate(
+    (element, [type, name, data]) => {
+      const transfer = new DataTransfer()
+      const bytes = Uint8Array.from(atob(data!), (char) => char.charCodeAt(0))
+      transfer.items.add(new File([bytes], name!))
+      const box = element.getBoundingClientRect()
+      const options = { bubbles: true, cancelable: true }
+      const place = { clientX: box.left + 30, clientY: box.top + 10 }
+      element.dispatchEvent(
+        type === 'paste'
+          ? new ClipboardEvent('paste', { ...options, clipboardData: transfer })
+          : new DragEvent('drop', { ...options, ...place, dataTransfer: transfer }),
+      )
+    },
+    [type, file.name, file.buffer.toString('base64')],
+  )
+
+test('images between paragraphs survive a restart', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('before')
+  await page.getByLabel('Add image').setInputFiles([await picture('red'), await picture('blue')])
+  await expect(images(page)).toHaveCount(2)
+  await page.keyboard.type('after')
+  await saved(page)
+  await expect
+    .poll(() => app.onlyBody())
+    .toMatch(
+      /^before\n\n!\[\]\(\.\.\/attachments\/\w+\/\w+\.webp\)\n\n!\[\]\(\S+\.webp\)\n\nafter\n$/,
+    )
+  await close(page)
+  await app.stop()
+  await app.start()
+  await page.reload()
+  const thumbnail = page.getByRole('article').locator('img')
+  await expect(thumbnail).toHaveCount(1)
+  await expect.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400)
+  await page.getByRole('article').click()
+  await expect(images(page)).toHaveCount(2)
+  await expect
+    .poll(() =>
+      images(page)
+        .first()
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBe(600)
+})
+
+test('an image can be pasted and dropped into the middle of a text', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('onetwo')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+  await give(page, 'paste', await picture('red'))
+  await expect(images(page)).toHaveCount(1)
+  await expect.poll(() => app.onlyBody()).toMatch(/^one\n\n!\[\]\(\S+\)\n\ntwo\n$/)
+  await give(page, 'drop', await picture('blue'))
+  await expect(images(page)).toHaveCount(2)
+})
+
+test('an image opens on the whole screen, typing then continues behind it', async ({
+  page,
+  app,
+}) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.getByLabel('Add image').setInputFiles(await picture('red'))
+  await images(page).click()
+  const viewer = page.getByRole('dialog', { name: 'Image' })
+  await expect(viewer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await page.keyboard.type('caption')
+  await expect.poll(() => app.onlyBody()).toMatch(/^!\[\]\(\S+\)\n\ncaption\n$/)
+  await images(page).click()
+  await viewer.getByRole('button', { name: 'Remove image' }).click()
+  await expect.poll(() => app.onlyBody()).toBe('caption\n')
+})
+
+test('an image is not lost when the note closes during the upload', async ({ page, app }) => {
+  await setup(page, app)
+  await page.route('**/attachments/*', async (route) => {
+    if (route.request().method() === 'PUT') await new Promise((done) => setTimeout(done, 700))
+    await route.continue()
+  })
+  await page.keyboard.press('c')
+  await page.keyboard.type('text')
+  await page.getByLabel('Add image').setInputFiles(await picture('red'))
+  await expect(page.getByText('Uploading image…')).toBeVisible()
+  await close(page)
+  await expect.poll(() => app.onlyBody()).toMatch(/^text\n\n!\[\]\(\S+\)\n$/)
+})
+
+test('an unsupported file is refused with an explanation', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('text')
+  await give(page, 'paste', { name: 'photo.heic', buffer: Buffer.from('\0\0\0 ftypheic') })
+  await expect(page.getByText('Supported formats are JPEG, PNG, WebP and GIF.')).toBeVisible()
+  await expect(page.getByText('Uploading image…')).toHaveCount(0)
+  await expect(editor(page)).toHaveText('text')
+})
+
+test('an image pasted to another note is copied there', async ({ page, app, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('original')
+  await page.getByLabel('Add image').setInputFiles(await picture('red'))
+  await expect(images(page)).toHaveCount(1)
+  await saved(page)
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Control+c')
+  await close(page)
+  await page.keyboard.press('c')
+  await page.keyboard.press('Control+v')
+  await expect(images(page)).toHaveCount(1)
+  await expect.poll(async () => Object.keys(await stored(app)).length).toBe(2)
+  await saved(page)
+  await expect
+    .poll(async () =>
+      [...(await app.files())].every(([path, source]) => {
+        const id = /(\w+)\.md$/.exec(path)![1]!
+        return source.includes(`../attachments/${id}/`)
+      }),
+    )
+    .toBe(true)
+})

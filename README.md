@@ -1,0 +1,139 @@
+# noteep
+
+Simple self-hosted notes in the style of Google Keep. One container, several users, and every note
+is a readable Markdown file on your disk.
+
+> **Status:** early development, phase 2 of 6. Working now: one admin account, notes with bold,
+> italic, links, lists, checklists and images, labels, colors, pinning, archive, trash and dark mode.
+> Search, history view, more users, 2FA, import and offline mode come in the next phases. See [SPEC.md](SPEC.md) (in Czech).
+
+## Install
+
+You need Docker with Compose.
+
+```bash
+git clone https://github.com/mpu3000/noteep.git && cd noteep && docker compose up -d
+```
+
+Open <http://localhost:8091> and create the administrator account. Do this right after the first
+start: until the account exists, anyone who can open the page can create it.
+
+To update:
+
+```bash
+git pull && docker compose up -d --build
+```
+
+## Settings
+
+Everything is optional. Set the variables in `docker-compose.yml`.
+
+| Variable           | Default | Meaning                                                                     |
+| ------------------ | ------- | --------------------------------------------------------------------------- |
+| `TRUST_PROXY`      | `false` | Set to `true` behind a reverse proxy, so sign-in limits see real addresses  |
+| `PUBLIC_URL`       |         | Full address of the app. Needed only if the proxy changes the `Host` header |
+| `HISTORY_VERSIONS` | `20`    | How many recent versions of a note to keep                                  |
+| `HISTORY_DAYS`     | `5`     | From how many earlier days of editing to keep the last version              |
+| `PORT`             | `8091`  | Port inside the container                                                   |
+| `DATA_DIR`         | `/data` | Data folder inside the container                                            |
+
+## HTTPS and your own domain
+
+With [Caddy](https://caddyserver.com) in the same Docker network, set `TRUST_PROXY=true` and use:
+
+```
+noteep.example.com {
+	reverse_proxy noteep:8091
+}
+```
+
+If Caddy runs directly on the host, use `reverse_proxy localhost:8091`.
+
+**About the open port.** Port 8091 is reachable from your network over plain HTTP. That is handy at
+home. On a server with a public address it means that passwords could travel unencrypted, and Docker
+usually opens the port even past a firewall like ufw. There, let only the proxy in by changing the
+port to `"127.0.0.1:8091:8091"`, or remove `ports` when Caddy shares the Docker network.
+
+Offline mode (planned) will work only over HTTPS or on `localhost`, never on an address like
+`http://192.168.1.10:8091`. That is a rule of the browsers.
+
+## Your data
+
+```
+data/
+  app.db                          accounts and sessions
+  app.backup.db                   safe copy of app.db, refreshed daily
+  users/<user id>/
+    notes/<note id>.md            notes
+    history/<note id>/<time>.md   older versions
+    attachments/<note id>/        images of the note and their thumbnails
+```
+
+You can edit the `.md` files by hand. Restart noteep afterwards, notes are read at startup:
+
+```bash
+docker compose restart
+```
+
+Images are stored as WebP, at most 2560 px on the longer side, with their EXIF data, which can include
+the place where a photo was taken. The original file is not kept, so noteep does not replace a photo
+archive. JPEG, PNG, WebP and GIF up to 20 MB are accepted. HEIC is not, but an iPhone converts its
+photos by itself when you use the image button.
+
+Notes in the trash are deleted for good after 30 days, with their images and history.
+
+Notes are **not encrypted** on the disk. Anyone with access to the server or to a backup can read
+them.
+
+### Backup
+
+Copy the whole `data` folder, it can be done while noteep is running. Keep the copy **on another
+machine**: noteep protects your notes from its own mistakes, not from a broken disk.
+
+### Restore
+
+Stop noteep, put the `data` folder back and start it again:
+
+```bash
+docker compose down
+```
+
+```bash
+docker compose up -d
+```
+
+If noteep refuses to start because `app.db` is missing, or the restored `app.db` is damaged, use the
+safe copy:
+
+```bash
+sudo cp data/app.backup.db data/app.db
+```
+
+Without either file the accounts are gone, but the notes are not. Move `data/users` away, start
+noteep, create the account again, stop noteep and move the contents of the old user folder into the
+new one.
+
+## Forgotten password
+
+```bash
+docker compose exec noteep reset-password <username>
+```
+
+It prints a new password and signs out all devices.
+
+## Development
+
+Node.js 26 is required. The app runs on <http://localhost:5173>, the server on port 8091.
+
+```bash
+npm install && npm run dev
+```
+
+```bash
+npm run check && npm test && npm run test:e2e
+```
+
+## License
+
+[AGPL-3.0](LICENSE). If you run a modified version for others, you have to offer them its source
+code.

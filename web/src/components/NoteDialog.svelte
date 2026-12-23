@@ -1,0 +1,211 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte'
+  import type { AttachmentRef } from '../../../shared/attachments.ts'
+  import { MAX_TITLE_LENGTH, type NoteMeta } from '../../../shared/types.ts'
+  import { normalizeTitle } from '../../../shared/normalize.ts'
+  import Editor from '../editor/Editor.svelte'
+  import { errorText } from '../api.ts'
+  import { t } from '../i18n.ts'
+  import { session } from '../session.svelte.ts'
+  import type { NotesStore } from '../store/notes.svelte.ts'
+  import Icon from './Icon.svelte'
+  import Labels from './Labels.svelte'
+  import NoteActions from './NoteActions.svelte'
+  import Notice from './Notice.svelte'
+  import SaveStatus from './SaveStatus.svelte'
+
+  interface Props {
+    notes: NotesStore
+    id: string
+    /** For a new note only. */
+    initialMeta: Partial<NoteMeta> | undefined
+    onclose: () => void
+  }
+  let { notes, id, initialMeta, onclose }: Props = $props()
+
+  const note = $derived(notes.get(id))
+  const isNew = untrack(() => !note)
+  let title = $state(untrack(() => note?.title ?? ''))
+  let body = untrack(() => note?.body ?? '')
+  let dialog: HTMLDialogElement
+  let editor = $state<Editor>()
+
+  $effect(() => {
+    // Changed on another device, or moved to a conflict copy.
+    const outside = note?.title
+    if (outside !== undefined && normalizeTitle(outside) !== normalizeTitle(untrack(() => title))) {
+      title = outside
+    }
+  })
+  $effect(() => {
+    if (note) body = note.body
+  })
+
+  $effect(() => {
+    // Deleted for good on another device.
+    if (!isNew && !note) onclose()
+  })
+
+  const editable = $derived(!note?.broken && !note?.trashedAt)
+  const change = () => notes.edit(id, { title, body }, initialMeta)
+
+  const addImage = async (noteId: string, source: File | AttachmentRef) => {
+    try {
+      return await notes.addImage(noteId, source)
+    } catch (error) {
+      if (source instanceof File) session.notify(`${t('uploadFailed')} ${errorText(error)}`)
+      return null
+    }
+  }
+
+  onMount(() => {
+    dialog.showModal()
+    // Reading a note must not open the keyboard on a phone.
+    if (isNew) editor?.focus()
+    else dialog.focus()
+    // Runs after the editor has handed over its last change.
+    return () => queueMicrotask(() => void notes.save(id))
+  })
+</script>
+
+<dialog
+  bind:this={dialog}
+  tabindex="-1"
+  data-color={note?.color ?? initialMeta?.color ?? 'default'}
+  aria-label={t('noteDialog')}
+  oncancel={(event) => {
+    event.preventDefault()
+    onclose()
+  }}
+  onkeydown={(event) => {
+    // The editor swallows Escape, so the dialog would not close by itself.
+    if (event.key !== 'Escape' || event.isComposing) return
+    event.preventDefault()
+    onclose()
+  }}
+  onclick={(event) => {
+    if (event.target === dialog) onclose()
+  }}
+>
+  <div class="content">
+    <div class="top">
+      <input
+        class="title"
+        placeholder={t('titlePlaceholder')}
+        aria-label={t('titlePlaceholder')}
+        maxlength={MAX_TITLE_LENGTH}
+        readonly={!editable}
+        bind:value={title}
+        oninput={change}
+      />
+      <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
+        <Icon name="close" />
+      </button>
+    </div>
+    {#if note?.broken}
+      <div class="broken">
+        <p>{t('brokenNote')}</p>
+        <p>{t('brokenFile')}: {note.id}.md</p>
+        <pre>{note.body}</pre>
+      </div>
+    {:else}
+      <Editor
+        bind:this={editor}
+        body={note?.body ?? ''}
+        noteId={id}
+        {editable}
+        onupload={addImage}
+        oncopy={addImage}
+        onlate={(noteId, images) => notes.appendImages(noteId, images)}
+        onchange={(value) => {
+          body = value
+          change()
+        }}
+      />
+      <div class="labels"><Labels labels={note?.labels ?? initialMeta?.labels ?? []} /></div>
+      <div class="bottom">
+        <SaveStatus status={notes.status} />
+        {#if note}<NoteActions {notes} {note} onmoved={onclose} />{/if}
+      </div>
+    {/if}
+  </div>
+  <Notice />
+</dialog>
+
+<style>
+  dialog {
+    width: min(640px, calc(100vw - 32px));
+    max-width: none;
+    max-height: min(800px, calc(100dvh - 64px));
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+  }
+  dialog:focus {
+    outline: 0;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+  .content {
+    display: flex;
+    flex-direction: column;
+    max-height: inherit;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 12px 4px 20px;
+  }
+  .title {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 0;
+    border: 0;
+    outline: 0;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .labels:has(:global(li)) {
+    padding: 6px 20px;
+  }
+  .bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 12px 8px 20px;
+  }
+  .broken {
+    display: grid;
+    gap: 12px;
+    padding: 4px 20px 20px;
+    overflow: auto;
+  }
+  .broken p {
+    color: var(--danger);
+  }
+  pre {
+    padding: 12px;
+    border: 1px solid var(--border);
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 640px) {
+    dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-radius: 0;
+    }
+    .content {
+      height: 100%;
+    }
+  }
+</style>

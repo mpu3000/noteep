@@ -1,0 +1,63 @@
+# noteep
+
+Self-hosted notes, one Markdown file per note. The full specification is in [SPEC.md](SPEC.md)
+(Czech). Work goes phase by phase, see "Fáze vývoje" there. What is not in the specification is not
+built, not even as a stub.
+
+## Commands
+
+- `npm run dev`: Vite on 5173, API on 8091, data in `./data`
+- `npm run check`: types, including Svelte files
+- `npm test`: unit and API tests (Vitest)
+- `npm run test:e2e`: builds the app and runs Playwright against a real server
+- `npm run format`: Prettier
+- `docker compose up -d --build`
+
+Node 26 runs the TypeScript in `server/` directly, there is no build step. Use only erasable syntax
+and imports with the `.ts` extension.
+
+## Structure
+
+- `shared/`: types and rules used on both sides
+- `server/notes/`: `format.ts` (file format), `store.ts` (all file access), `service.ts` (rules for
+  edits), `history.ts`, `routes.ts`
+- `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
+- `server/auth/`, `server/http/`, `server/db/`, `server/cli/`
+- `web/src/store/notes.svelte.ts`: notes in the browser, saving, conflicts
+- `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor
+- `web/src/route.svelte.ts`: current view and open note in the address
+- `locales/`: all UI texts
+- `e2e/app.ts`: starts and stops a real server for each test
+
+## Rules that protect data
+
+- Files are the source of truth. The server mirrors them in memory and reads the file again before
+  every write.
+- Write notes only through `NoteStore.write` (temporary file, fsync, rename). The previous text goes
+  to history first.
+- Opening a note never saves it. Markdown the editor does not know stays as plain text. Anything the
+  editor newly supports goes to `markdown.ts` and its random tests first.
+- In the browser every edit is a draft until the server confirms it. Never drop a draft for any
+  other reason.
+- An edit based on an old version is refused by `baseHash`, never merged silently or overwritten.
+
+- A note is deleted for good only from the trash. The server then lists it in `deleted`, so that a client
+  never takes a note that is merely missing for a deleted one.
+- An image is deleted only when no note, damaged file or older version mentions it.
+
+## Rules that protect users
+
+- File paths are built only from ids checked by `isId`.
+- Notes are rendered from parsed nodes, never with `{@html}`.
+- The Content-Security-Policy stays strict: no inline scripts or styles, nothing from other domains.
+  The end-to-end tests fail on any violation.
+- The server makes no outgoing requests. Never log note content, passwords, tokens or usernames from
+  failed sign-ins.
+
+## UI
+
+- Colors come from `tokens.css`, each for light and dark. Text on every note color needs a contrast of
+  at least 4.5.
+- One system font. No decorative dots, gradients or other ornaments.
+- Texts go through `t()` and `locales/en.json`.
+- The code, comments and UI are in English.

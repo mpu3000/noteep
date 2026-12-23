@@ -1,0 +1,285 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { newId } from '../../../shared/ids.ts'
+  import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
+  import Icon from '../components/Icon.svelte'
+  import LabelsDialog from '../components/LabelsDialog.svelte'
+  import Menu from '../components/Menu.svelte'
+  import NoteCard from '../components/NoteCard.svelte'
+  import NoteDialog from '../components/NoteDialog.svelte'
+  import Notice from '../components/Notice.svelte'
+  import SaveStatus from '../components/SaveStatus.svelte'
+  import { t, type TextKey } from '../i18n.ts'
+  import { masonry } from '../masonry.ts'
+  import { hrefTo, route } from '../route.svelte.ts'
+  import type { NotesStore } from '../store/notes.svelte.ts'
+  import Settings from './Settings.svelte'
+
+  let { notes }: { notes: NotesStore } = $props()
+
+  let menu = $state<HTMLDialogElement>()
+  let editingLabels = $state(false)
+
+  interface Section {
+    title: TextKey
+    notes: Note[]
+  }
+
+  const split = (list: Note[]): Section[] => [
+    { title: 'pinned', notes: list.filter((note) => note.pinned && !note.archived) },
+    { title: 'others', notes: list.filter((note) => !note.pinned && !note.archived) },
+  ]
+
+  const sections = $derived.by((): Section[] => {
+    const { view } = route
+    if (view.name === 'trash') {
+      const trashed = notes.all.filter((note) => note.trashedAt)
+      trashed.sort((a, b) => b.trashedAt!.localeCompare(a.trashedAt!))
+      return [{ title: 'viewTrash', notes: trashed }]
+    }
+    const existing = notes.all.filter((note) => !note.trashedAt)
+    const archived = existing.filter((note) => note.archived)
+    if (view.name === 'archive') return [{ title: 'viewArchive', notes: archived }]
+    if (view.name === 'notes') return split(existing)
+    const matches = (note: Note) =>
+      view.name === 'label'
+        ? note.labels.includes(view.label)
+        : view.name === 'color' && note.color === view.color
+    return [
+      ...split(existing.filter(matches)),
+      { title: 'viewArchive', notes: archived.filter(matches) },
+    ]
+  })
+
+  let last: { href: string; sections: Section[] } | null = null
+  /** Stands still while a note is open, so nothing moves in the background during editing. */
+  const shown = $derived.by(() => {
+    const href = hrefTo(route.view)
+    if (route.noteId && last?.href === href) return last.sections
+    const visible = sections.filter((section) => section.notes.length > 0)
+    if (notes.loaded) last = { href, sections: visible }
+    return visible
+  })
+  const hasTitles = $derived(shown.some(({ title }) => title === 'pinned') || shown.length > 1)
+
+  const heading = $derived.by(() => {
+    const { view } = route
+    if (view.name === 'archive') return t('viewArchive')
+    if (view.name === 'trash') return t('viewTrash')
+    if (view.name === 'label') return view.label
+    if (view.name === 'color') return t(`color_${view.color}`)
+    return ''
+  })
+  const emptyText = $derived.by((): TextKey => {
+    if (!notes.loaded) return 'loading'
+    const { name } = route.view
+    if (name === 'archive') return 'emptyArchive'
+    if (name === 'trash') return 'emptyTrash'
+    return name === 'notes' ? 'emptyNotes' : 'emptyFilter'
+  })
+
+  const canCreate = $derived(!['archive', 'trash', 'settings'].includes(route.view.name))
+  /** A note created in a filtered view belongs to it. */
+  const initialMeta = $derived.by((): Partial<NoteMeta> | undefined => {
+    const { view } = route
+    if (view.name === 'label') return { labels: [view.label] }
+    return view.name === 'color' ? { color: view.color } : undefined
+  })
+
+  const create = () => route.open(newId())
+
+  const onkeydown = (event: KeyboardEvent) => {
+    if (event.key !== 'c' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
+    const target = event.target as HTMLElement
+    if (route.noteId || !canCreate) return
+    if (target.closest('input, select, textarea, dialog, [contenteditable], [popover]')) return
+    event.preventDefault()
+    create()
+  }
+
+  // A file dropped next to the text would otherwise replace the whole page.
+  const ignoreFiles = (event: DragEvent) => {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+  }
+
+  onMount(() => {
+    const wide = matchMedia('(min-width: 900px)')
+    const close = () => wide.matches && menu?.close()
+    wide.addEventListener('change', close)
+    return () => wide.removeEventListener('change', close)
+  })
+</script>
+
+<svelte:window {onkeydown} ondragover={ignoreFiles} ondrop={ignoreFiles} />
+
+<header>
+  <button
+    class="icon hamburger"
+    aria-label={t('menu')}
+    title={t('menu')}
+    onclick={() => menu!.showModal()}
+  >
+    <Icon name="menu" />
+  </button>
+  <span class="name">noteep</span>
+  <SaveStatus status={notes.status} />
+</header>
+
+<aside>
+  <Menu {notes} onchoose={() => {}} oneditlabels={() => (editingLabels = true)} />
+</aside>
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog
+  class="drawer"
+  aria-label={t('menu')}
+  bind:this={menu}
+  onclick={(event) => {
+    if (event.target === menu) menu.close()
+  }}
+>
+  <Menu
+    {notes}
+    onchoose={() => menu!.close()}
+    oneditlabels={() => {
+      menu!.close()
+      editingLabels = true
+    }}
+  />
+</dialog>
+
+<main>
+  {#if route.view.name === 'settings'}
+    <Settings />
+  {:else}
+    {#if canCreate}<button class="new" onclick={create}>{t('takeNote')}</button>{/if}
+    {#if heading}<h1>{heading}</h1>{/if}
+    {#if route.view.name === 'trash'}
+      <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
+    {/if}
+    {#each shown as section (section.title)}
+      <section>
+        {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
+        <div class="grid" {@attach masonry}>
+          {#each section.notes as note (note.id)}
+            <NoteCard {notes} {note} onopen={() => route.open(note.id)} />
+          {/each}
+        </div>
+      </section>
+    {:else}
+      <p class="empty">{t(emptyText)}</p>
+    {/each}
+  {/if}
+</main>
+
+<!-- A new note must not wait for the others, the first typed letters would get lost. -->
+{#if route.noteId && (notes.loaded || route.openedHere)}
+  <NoteDialog {notes} id={route.noteId} {initialMeta} onclose={() => route.close()} />
+{/if}
+
+{#if editingLabels}<LabelsDialog {notes} onclose={() => (editingLabels = false)} />{/if}
+
+{#if !route.noteId}<Notice />{/if}
+
+<style>
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 56px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .name {
+    margin-right: auto;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .hamburger {
+    margin-left: -8px;
+  }
+  aside {
+    position: fixed;
+    top: 56px;
+    bottom: 0;
+    left: 0;
+    display: none;
+    width: 248px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  .drawer {
+    width: min(300px, 85vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .drawer::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+  main {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+  @media (min-width: 900px) {
+    .hamburger {
+      display: none;
+    }
+    aside {
+      display: block;
+    }
+    main {
+      margin-left: 248px;
+      padding-inline: 24px;
+    }
+  }
+  .new {
+    display: block;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto 32px;
+    padding: 12px 16px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-muted);
+    text-align: left;
+    cursor: text;
+  }
+  h1 {
+    margin-bottom: 16px;
+    font-size: 24px;
+    overflow-wrap: anywhere;
+  }
+  .hint {
+    margin-bottom: 16px;
+    color: var(--text-muted);
+  }
+  section + section {
+    margin-top: 32px;
+  }
+  section h2 {
+    margin-bottom: 10px;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .grid {
+    position: relative;
+  }
+  .empty {
+    padding: 48px 0;
+    color: var(--text-muted);
+    text-align: center;
+  }
+</style>

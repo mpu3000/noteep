@@ -1,0 +1,121 @@
+import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { isId } from '../../shared/ids.ts'
+import { isMissing, list, syncPath, TEMP_PREFIX, writeFileSafely } from '../fs.ts'
+import { log } from '../log.ts'
+import { parseNote, serializeNote, type StoredNote } from './format.ts'
+
+const safeId = (id: string) => {
+  if (!isId(id)) throw new Error('Invalid id in a file path')
+  return id
+}
+
+/** Snapshot names sort by time and are valid on every file system. */
+const toSnapshotName = (time: Date) => `${time.toISOString().replace(/[-:.]/g, '')}.md`
+
+const fromSnapshotName = (name: string): Date | null => {
+  const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(\d{3})Z\.md$/.exec(name)
+  return m ? new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}Z`) : null
+}
+
+/** All file access to notes. Knows paths and formats, but no rules about edits. */
+export class NoteStore {
+  readonly #usersDir: string
+
+  constructor(dataDir: string) {
+    this.#usersDir = join(dataDir, 'users')
+  }
+
+  #notesDir(userId: string) {
+    return join(this.#usersDir, safeId(userId), 'notes')
+  }
+
+  #notePath(userId: string, noteId: string) {
+    return join(this.#notesDir(userId), `${safeId(noteId)}.md`)
+  }
+
+  #historyDir(userId: string, noteId: string) {
+    return join(this.#usersDir, safeId(userId), 'history', safeId(noteId))
+  }
+
+  async userIds(): Promise<string[]> {
+    const entries = await list(this.#usersDir)
+    return entries.filter((entry) => entry.isDirectory() && isId(entry.name)).map((e) => e.name)
+  }
+
+  async read(userId: string, noteId: string): Promise<StoredNote | null> {
+    const path = this.#notePath(userId, noteId)
+    try {
+      const [source, info] = await Promise.all([readFile(path, 'utf8'), stat(path)])
+      return parseNote(noteId, source, info.mtime)
+    } catch (error) {
+      if (isMissing(error)) return null
+      throw error
+    }
+  }
+
+  async readAll(userId: string): Promise<StoredNote[]> {
+    const dir = this.#notesDir(userId)
+    const notes: StoredNote[] = []
+    for (const entry of await list(dir)) {
+      const id = entry.name.replace(/\.md$/, '')
+      if (entry.name.startsWith(TEMP_PREFIX)) {
+        // Left behind by a crash in the middle of a write. The original file is intact.
+        await rm(join(dir, entry.name), { force: true })
+      } else if (!entry.isFile() || !entry.name.endsWith('.md') || !isId(id)) {
+        log.warn(`Ignoring ${join(dir, entry.name)}: the name is not <note id>.md`)
+      } else {
+        const note = await this.read(userId, id)
+        if (note?.broken) log.warn(`Damaged frontmatter in ${join(dir, entry.name)}`)
+        if (note) notes.push(note)
+      }
+    }
+    return notes
+  }
+
+  write(userId: string, note: StoredNote): Promise<void> {
+    return writeFileSafely(this.#notePath(userId, note.id), serializeNote(note))
+  }
+
+  /** Deletes a note with its history. Images are up to the caller. */
+  async delete(userId: string, noteId: string): Promise<void> {
+    await rm(this.#notePath(userId, noteId), { force: true })
+    await syncPath(this.#notesDir(userId))
+    await rm(this.#historyDir(userId, noteId), { recursive: true, force: true })
+  }
+
+  /** Copies the current file to history, exactly as it is on disk. */
+  async snapshot(userId: string, noteId: string, time: Date): Promise<void> {
+    const dir = this.#historyDir(userId, noteId)
+    await mkdir(dir, { recursive: true })
+    const path = join(dir, toSnapshotName(time))
+    await copyFile(this.#notePath(userId, noteId), path)
+    await syncPath(path)
+  }
+
+  /** Snapshot times, newest first. */
+  async snapshots(userId: string, noteId: string): Promise<Date[]> {
+    const entries = await list(this.#historyDir(userId, noteId))
+    return entries
+      .map((entry) => fromSnapshotName(entry.name))
+      .filter((time) => time !== null)
+      .sort((a, b) => b.getTime() - a.getTime())
+  }
+
+  async deleteSnapshots(userId: string, noteId: string, times: Date[]): Promise<void> {
+    const dir = this.#historyDir(userId, noteId)
+    for (const time of times) await rm(join(dir, toSnapshotName(time)), { force: true })
+  }
+
+  /** Raw text of every stored version, one by one. */
+  async *historyTexts(userId: string): AsyncGenerator<string> {
+    const root = join(this.#usersDir, safeId(userId), 'history')
+    for (const { name: noteId } of await list(root)) {
+      for (const { name } of await list(join(root, noteId))) {
+        if (name.endsWith('.md')) {
+          yield await readFile(join(root, noteId, name), 'utf8')
+        }
+      }
+    }
+  }
+}

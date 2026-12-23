@@ -1,0 +1,201 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul,
+ol,
+pre {
+  margin: 0;
+}
+
+/* The only font in the app. It comes with the system, so nothing is downloaded. */
+html {
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+body {
+  background: var(--surface);
+  color: var(--text);
+}
+
+a {
+  color: var(--link);
+  /* The editor shows a text cursor otherwise. */
+  cursor: pointer;
+}
+
+/* Notes, color buttons and everything else with its own background. */
+[data-color] {
+  background: var(--surface);
+}
+
+input {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+}
+
+button {
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--hover);
+}
+
+button[aria-pressed='true'] {
+  background: var(--pressed);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+button.primary {
+  padding: 10px 16px;
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+button.icon {
+  padding: 8px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* Text of a note, the same on a card and in the editor. */
+.note-text {
+  outline: 0;
+  overflow-wrap: anywhere;
+}
+
+.note-text p {
+  min-height: 1.5em;
+  white-space: pre-wrap;
+}
+
+.note-text p + p,
+.note-text p + ul,
+.note-text p + ol,
+.note-text ul + *,
+.note-text ol + * {
+  margin-top: 8px;
+}
+
+.note-text ul,
+.note-text ol {
+  padding-left: 24px;
+}
+
+.note-text li > ul,
+.note-text li > ol,
+.note-text li > div > ul,
+.note-text li > div > ol {
+  margin-top: 0 !important;
+}
+
+.note-text .bold {
+  font-weight: 700;
+}
+
+.note-text .italic {
+  font-style: italic;
+}
+
+.note-text ul[data-type='taskList'],
+.note-text ul.tasks {
+  padding-left: 0;
+  list-style: none;
+}
+
+.note-text ul[data-type='taskList'] > li,
+.note-text ul.tasks > li {
+  display: flex;
+  gap: 8px;
+}
+
+.note-text ul[data-type='taskList'] > li > div,
+.note-text ul.tasks > li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-text input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0.25em 0 0;
+  accent-color: var(--text);
+}
+
+.note-text li[data-checked='true'] > div > p,
+.note-text li.checked > div > p {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.note-text img {
+  display: block;
+  max-width: 100%;
+  max-height: 480px;
+  margin: 8px 0;
+  border-radius: var(--radius);
+  cursor: zoom-in;
+}
+
+.note-text img.ProseMirror-selectednode {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.note-text .upload {
+  margin: 8px 0;
+  padding: 24px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* Needed by the editor itself. */
+.ProseMirror {
+  position: relative;
+  min-height: 100%;
+  white-space: pre-wrap;
+  font-variant-ligatures: none;
+}
+
+.ProseMirror .is-editor-empty:first-child::before {
+  float: left;
+  height: 0;
+  color: var(--text-muted);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.ProseMirror-separator {
+  display: inline !important;
+  border: 0 !important;
+}
+
+.ProseMirror-gapcursor {
+  display: none;
+}
