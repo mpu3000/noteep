@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
+import { normalizeBody, normalizeTitle } from '../../shared/normalize.ts'
 import type { Note, PutNoteRequest, SyncResponse } from '../../shared/types.ts'
 import { log } from '../log.ts'
-import { contentHash, normalizeBody, normalizeTitle, toNote, type StoredNote } from './format.ts'
+import { contentHash, toNote, type StoredNote } from './format.ts'
 import { expiredSnapshots } from './history.ts'
 import type { NoteStore } from './store.ts'
 
@@ -13,8 +14,7 @@ interface Entry {
 }
 
 export type PutResult =
-  | { status: 'ok' | 'conflict'; note: Note }
-  | { status: 'not_found' | 'broken' }
+  { status: 'ok' | 'conflict'; note: Note } | { status: 'not_found' | 'broken' }
 
 export interface NoteServiceOptions {
   historyVersions: number
@@ -60,9 +60,7 @@ export class NoteService {
     return {
       cursor: `${this.#epoch}.${this.#seq}`,
       reset,
-      notes: entries
-        .filter((entry) => reset || entry.seq > seq)
-        .map((entry) => toNote(entry.note)),
+      notes: entries.filter((entry) => reset || entry.seq > seq).map((entry) => toNote(entry.note)),
     }
   }
 

@@ -7,7 +7,8 @@ export default defineConfig({
   build: { outDir: '../dist', emptyOutDir: true },
   server: {
     fs: { allow: ['..'] },
-    proxy: { '/api': 'http://localhost:8090' },
+    // The original Host has to stay, the server compares it with Origin.
+    proxy: { '/api': { target: 'http://localhost:8090', changeOrigin: false } },
   },
   test: {
     root: '.',

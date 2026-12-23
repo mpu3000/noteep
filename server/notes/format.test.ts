@@ -70,7 +70,10 @@ revision: 7
   )
 
   it('keeps unknown frontmatter fields', () => {
-    const source = serializeNote(note()).replace('pinned:', 'source: import\naliases: [a, b]\npinned:')
+    const source = serializeNote(note()).replace(
+      'pinned:',
+      'source: import\naliases: [a, b]\npinned:',
+    )
     const parsed = parseNote(ID, source, NOW)
     expect(parsed.extra).toEqual({ source: 'import', aliases: ['a', 'b'] })
     expect(parseNote(ID, serializeNote(parsed), NOW)).toEqual(parsed)

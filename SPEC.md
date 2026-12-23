@@ -288,12 +288,12 @@ Appka vzniká v šesti fázích. Po každé musí jít spustit přes `docker com
 
 Appka je hotová, když projdou všechny tyto scénáře. Každý má mít Playwright test, pokud to jde.
 
-- [ ] `git clone && docker compose up -d` a na `http://localhost:8090` se založí admin. Další kroky nejsou potřeba.
-- [ ] Stejný kontejner za Caddy na HTTPS doméně funguje bez změny kódu.
+- [x] `git clone && docker compose up -d` a na `http://localhost:8090` se založí admin. Další kroky nejsou potřeba.
+- [x] Stejný kontejner za Caddy na HTTPS doméně funguje bez změny kódu.
 - [ ] Poznámka s nadpisem, tučným textem, odkazem, checklistem a dvěma obrázky mezi odstavci se uloží. Její `.md` soubor je čitelný v textovém editoru a po restartu kontejneru vypadá stejně.
-- [ ] Ruční úprava `.md` souboru na disku se po restartu projeví v appce.
-- [ ] Markdown, který editor nepodporuje (nadpis, tabulka, kód), zůstane po otevření a úpravě poznámky v souboru zachovaný.
-- [ ] Text napsaný při výpadku serveru se po jeho návratu uloží, i když se mezitím záložka zavřela.
+- [x] Ruční úprava `.md` souboru na disku se po restartu projeví v appce.
+- [x] Markdown, který editor nepodporuje (nadpis, tabulka, kód), zůstane po otevření a úpravě poznámky v souboru zachovaný.
+- [x] Text napsaný při výpadku serveru se po jeho návratu uloží, i když se mezitím záložka zavřela.
 - [ ] Hledání „zitra“ najde poznámku s textem „Zítra“.
 - [ ] Dva uživatelé navzájem nevidí poznámky ani obrázky, ani při hádání URL.
 - [ ] Přihlášení s 2FA funguje s kódem z aplikace i se záložním kódem. Uživatel bez 2FA se přihlásí jen heslem.

@@ -68,6 +68,8 @@ export const openAppDb = (dataDir: string): AppDb => {
 
 /** Copying a live SQLite file can give a damaged copy, so keep one that is always consistent. */
 export const backupAppDb = async (db: AppDb, dataDir: string): Promise<void> => {
+  // An empty copy would only look like a backup.
+  if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) return
   const check = db.pragma('quick_check', { simple: true })
   if (check !== 'ok') {
     log.error('app.db is damaged, keeping the previous app.backup.db')

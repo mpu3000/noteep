@@ -79,7 +79,10 @@ const matchCode = (text: string, at: number): number | null => {
   return null
 }
 
-const matchLink = (text: string, at: number): { label: string; href: string; end: number } | null => {
+const matchLink = (
+  text: string,
+  at: number,
+): { label: string; href: string; end: number } | null => {
   let depth = 0
   let close = at
   for (; close < text.length; close++) {
@@ -98,7 +101,9 @@ const matchLink = (text: string, at: number): { label: string; href: string; end
   }
   const href = text.slice(close + 2, end)
   const label = text.slice(at + 1, close)
-  return label.trim() && !label.includes('\n') && isSafeUrl(href) ? { label, href, end: end + 1 } : null
+  return label.trim() && !label.includes('\n') && isSafeUrl(href)
+    ? { label, href, end: end + 1 }
+    : null
 }
 
 interface Delimiter {
@@ -389,7 +394,8 @@ const parseBlocks = (lines: string[]): Block[] => {
     if (fence) {
       // Code stays exactly as it is, including blank lines and things that look like lists.
       const close = lines.findIndex(
-        (line, at) => at > i && new RegExp(`^[ \\t]*${fence[0]}{${fence.length},}[ \\t]*$`).test(line),
+        (line, at) =>
+          at > i && new RegExp(`^[ \\t]*${fence[0]}{${fence.length},}[ \\t]*$`).test(line),
       )
       if (close !== -1) {
         blocks.push(paragraph(plain(lines.slice(i, close + 1).join('\n'))))
@@ -515,7 +521,11 @@ const writeBlocks = (blocks: Block[], inItem = false): string => {
     const isList = block.type !== 'paragraph'
     const text =
       block.type === 'paragraph'
-        ? writeParagraph(block, inItem && index === 0, index > 0 && blocks[index - 1]!.type !== 'paragraph')
+        ? writeParagraph(
+            block,
+            inItem && index === 0,
+            index > 0 && blocks[index - 1]!.type !== 'paragraph',
+          )
         : block.content
             .map((item, at) => {
               const marker =
@@ -542,6 +552,4 @@ export const parseMarkdown = (markdown: string): Doc => {
 }
 
 export const serializeMarkdown = (doc: Doc): string =>
-  writeBlocks(doc.content)
-    .replace(/^\n+/, '')
-    .trimEnd()
+  writeBlocks(doc.content).replace(/^\n+/, '').trimEnd()

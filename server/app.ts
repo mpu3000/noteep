@@ -17,11 +17,13 @@ export interface AppDeps {
   config: Config
   db: AppDb
   notes: NoteService
+  /** Called after an account is created or changed. */
+  onAccountsChanged?: () => void
   /** Folder with the built web app. */
   webDir?: string
 }
 
-export const createApp = ({ config, db, notes, webDir }: AppDeps) => {
+export const createApp = ({ config, db, notes, onAccountsChanged, webDir }: AppDeps) => {
   const users = new Users(db)
   const sessions = new Sessions(db)
   const app = new Hono()
@@ -42,11 +44,8 @@ export const createApp = ({ config, db, notes, webDir }: AppDeps) => {
     c.header('Cache-Control', 'no-store')
   })
   app.use('/api/*', originCheck(config))
-  app.use(
-    '/api/auth/*',
-    bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }),
-  )
-  app.route('/api/auth', authRoutes(config, users, sessions))
+  app.use('/api/auth/*', bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }))
+  app.route('/api/auth', authRoutes(config, users, sessions, onAccountsChanged))
   app.use('/api/*', requireUser(sessions))
   app.route('/api', noteRoutes(notes))
   app.all('/api/*', (c) => fail(c, 404, 'not_found'))

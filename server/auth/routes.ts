@@ -36,7 +36,12 @@ export const requireUser =
     return next()
   }
 
-export const authRoutes = (config: Config, users: Users, sessions: Sessions) => {
+export const authRoutes = (
+  config: Config,
+  users: Users,
+  sessions: Sessions,
+  onAccountsChanged = () => {},
+) => {
   const app = new Hono()
   const limiter = new LoginLimiter()
 
@@ -62,6 +67,7 @@ export const authRoutes = (config: Config, users: Users, sessions: Sessions) => 
     const user = users.createFirstAdmin(username, await hashPassword(password))
     if (!user) return fail(c, 409, 'setup_done')
     log.info('Admin account created')
+    onAccountsChanged()
     return signIn(c, user)
   })
 

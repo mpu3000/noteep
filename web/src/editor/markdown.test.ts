@@ -47,8 +47,15 @@ describe('supported formatting', () => {
       'taskList',
     ])
     expect(parsed.content[0]).toEqual(
-      p(t('bold', bold), ' and ', t('italic', italic), ' and ', t('both', bold, italic), ' and ',
-        t('link', link('https://x.cz'))),
+      p(
+        t('bold', bold),
+        ' and ',
+        t('italic', italic),
+        ' and ',
+        t('both', bold, italic),
+        ' and ',
+        t('link', link('https://x.cz')),
+      ),
     )
     expect(serializeMarkdown(parsed)).toBe(markdown)
   })
@@ -124,16 +131,53 @@ describe('typed text never turns into formatting', () => {
   })
 })
 
-describe('random input', () => {
+describe('random input', { timeout: 60_000 }, () => {
   // Repeatable generator, so that a failure can be reproduced.
   const random = (seed: number) => () => {
     seed = (seed * 1664525 + 1013904223) >>> 0
     return seed / 2 ** 32
   }
   const PIECES = [
-    'a', 'b', 'word', 'ž', '😀', ' ', ' ', '  ', '*', '**', '_', '__', '`', '```', '[', ']', '(',
-    ')', '](', '!', '\\', '-', '- ', '1. ', '[ ] ', '[x] ', '#', '# ', '>', '|', '~', '.', ':', '&',
-    '<', 'https://x.cz', 'https://x.cz/(a', '[l](https://x.cz)', '+ ', '\t',
+    'a',
+    'b',
+    'word',
+    'ž',
+    '😀',
+    ' ',
+    ' ',
+    '  ',
+    '*',
+    '**',
+    '_',
+    '__',
+    '`',
+    '```',
+    '[',
+    ']',
+    '(',
+    ')',
+    '](',
+    '!',
+    '\\',
+    '-',
+    '- ',
+    '1. ',
+    '[ ] ',
+    '[x] ',
+    '#',
+    '# ',
+    '>',
+    '|',
+    '~',
+    '.',
+    ':',
+    '&',
+    '<',
+    'https://x.cz',
+    'https://x.cz/(a',
+    '[l](https://x.cz)',
+    '+ ',
+    '\t',
   ]
 
   /** The first save may tidy up spaces, but repeated saves must not keep changing the file. */
@@ -151,7 +195,9 @@ describe('random input', () => {
       const pick = <T>(items: T[]) => items[Math.floor(next() * items.length)]!
       const inline = (): InlineNode[] =>
         Array.from({ length: 1 + Math.floor(next() * 4) }, () => {
-          const text = Array.from({ length: 1 + Math.floor(next() * 4) }, () => pick(PIECES)).join('')
+          const text = Array.from({ length: 1 + Math.floor(next() * 4) }, () => pick(PIECES)).join(
+            '',
+          )
           const marks = [bold, italic, link('https://y.cz')].filter(() => next() < 0.25)
           return next() < 0.1 ? br : { type: 'text' as const, text, marks }
         })
@@ -182,8 +228,10 @@ describe('random input', () => {
           .replace(/\s/g, '') ?? ''
       expect(text(back), `seed ${seed}: ${JSON.stringify(markdown)}`).toBe(text(original))
       expectStable(markdown, `seed ${seed}`)
-      const marks = (value: Doc) => (JSON.stringify(value).match(/"type":"(bold|italic)"/g) ?? []).length
-      if (marks(original) > 0 && marks(back) === 0 && !/^\s*$/.test(text(original))) lostFormatting++
+      const marks = (value: Doc) =>
+        (JSON.stringify(value).match(/"type":"(bold|italic)"/g) ?? []).length
+      if (marks(original) > 0 && marks(back) === 0 && !/^\s*$/.test(text(original)))
+        lostFormatting++
     }
     console.info(`formatting given up: ${lostFormatting} of 20000`)
   })

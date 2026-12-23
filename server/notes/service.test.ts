@@ -162,7 +162,10 @@ describe('sync', () => {
   it('sends everything after a restart', async () => {
     await save('one', null)
     const { cursor } = service.sync(user, undefined)
-    expect((await start()).sync(user, cursor)).toMatchObject({ reset: true, notes: [{ body: 'one' }] })
+    expect((await start()).sync(user, cursor)).toMatchObject({
+      reset: true,
+      notes: [{ body: 'one' }],
+    })
   })
 
   it('never returns notes of another user', async () => {

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { Document, isCollection, parseDocument } from 'yaml'
+import { normalizeBody, normalizeTitle } from '../../shared/normalize.ts'
 import { COLORS, type Color, type Note } from '../../shared/types.ts'
 
 /** Note as stored in a file. `extra` keeps frontmatter fields the app does not know. */
@@ -8,16 +9,10 @@ export interface StoredNote extends Note {
 }
 
 export const contentHash = (title: string, body: string): string =>
-  createHash('sha256').update(JSON.stringify([title, body])).digest('hex').slice(0, 32)
-
-/** Same shape on both sides of a save, so an untouched note always has the same hash. */
-export const normalizeBody = (body: string): string =>
-  body
-    .replace(/\r\n?/g, '\n')
-    .replace(/^(?:[ \t]*\n)+/, '')
-    .trimEnd()
-
-export const normalizeTitle = (title: string): string => title.replace(/\s+/g, ' ').trim()
+  createHash('sha256')
+    .update(JSON.stringify([title, body]))
+    .digest('hex')
+    .slice(0, 32)
 
 const KNOWN = new Set([
   'id',
