@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { newId } from '../../../shared/ids.ts'
   import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
+  import ColorNameDialog from '../components/ColorNameDialog.svelte'
   import Icon from '../components/Icon.svelte'
   import LabelsDialog from '../components/LabelsDialog.svelte'
   import Menu from '../components/Menu.svelte'
@@ -12,6 +13,7 @@
   import SearchField from '../components/SearchField.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
+  import { reorder } from '../reorder.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import { search, searchWords } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
@@ -22,7 +24,11 @@
 
   /** Only for small screens, on a wide one the menu is always there. */
   let menuOpen = $state(false)
+  let scrollY = $state(0)
+  /** The field for a new note is out of sight. */
+  const scrolled = $derived(scrollY > 80)
   let editingLabels = $state(false)
+  let namingColor = $state(false)
   let query = $state('')
   const words = $derived(searchWords(query))
   const isSearching = $derived(query.trim() !== '')
@@ -33,7 +39,7 @@
   }
 
   const split = (list: Note[]): Section[] => [
-    { title: 'pinned', notes: list.filter((note) => note.pinned && !note.archived) },
+    { title: 'pinned', notes: notes.pinned.filter((note) => list.includes(note)) },
     { title: 'others', notes: list.filter((note) => !note.pinned && !note.archived) },
   ]
 
@@ -75,7 +81,7 @@
     if (view.name === 'archive') return t('viewArchive')
     if (view.name === 'trash') return t('viewTrash')
     if (view.name === 'label') return view.label
-    if (view.name === 'color') return t(`color_${view.color}`)
+    if (view.name === 'color') return notes.colorName(view.color)
     return ''
   })
   const emptyText = $derived.by((): TextKey => {
@@ -94,6 +100,13 @@
     if (view.name === 'label') return { labels: [view.label] }
     return view.name === 'color' ? { color: view.color } : undefined
   })
+
+  const canReorder = ({ title, notes }: Section) => title === 'pinned' && notes.length > 1
+  /** Other pinned notes can be hidden by a filter, so the place is given by a neighbor. */
+  const movePinned = (from: number, to: number, after: boolean) => {
+    const list = shown.find(({ title }) => title === 'pinned')!.notes
+    if (from !== to) notes.movePinned(list[from]!.id, list[to]!.id, after)
+  }
 
   const open = (id: string) => {
     // The list must not change under the cursor later.
@@ -153,7 +166,7 @@
   })
 </script>
 
-<svelte:window {onkeydown} ondragover={ignoreFiles} ondrop={ignoreFiles} />
+<svelte:window bind:scrollY {onkeydown} ondragover={ignoreFiles} ondrop={ignoreFiles} />
 
 <header>
   <button
@@ -217,6 +230,15 @@
             >
               <Icon name="edit" />
             </button>
+          {:else if route.view.name === 'color'}
+            <button
+              class="icon"
+              aria-label={t('nameColor')}
+              title={t('nameColor')}
+              onclick={() => (namingColor = true)}
+            >
+              <Icon name="edit" />
+            </button>
           {/if}
         </div>
       {/if}
@@ -226,9 +248,19 @@
       {#each shown as section (section.title)}
         <section>
           {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
-          <div class="grid" {@attach masonry(settings.twoOnPhone)}>
+          <div
+            class="grid"
+            {@attach masonry(settings.twoOnPhone)}
+            {@attach canReorder(section) && reorder(movePinned)}
+          >
             {#each section.notes as note (note.id)}
-              <NoteCard {notes} {note} {words} onopen={() => open(note.id)} />
+              <NoteCard
+                {notes}
+                {note}
+                {words}
+                movable={canReorder(section)}
+                onopen={() => open(note.id)}
+              />
             {/each}
           </div>
         </section>
@@ -241,7 +273,7 @@
 
 {#if canCreate && !menuOpen}
   <button
-    class="primary add"
+    class={['primary add', { scrolled }]}
     aria-label={t('takeNote')}
     title={t('takeNote')}
     onclick={() => create()}
@@ -249,7 +281,7 @@
     <Icon name="add" />
   </button>
   <button
-    class="add checklist"
+    class={['add checklist', { scrolled }]}
     aria-label={t('newChecklist')}
     title={t('newChecklist')}
     onclick={() => create(true)}
@@ -261,6 +293,10 @@
 <!-- A new note must not wait for the others, the first typed letters would get lost. -->
 {#if route.noteId && (notes.loaded || route.openedHere)}
   <NoteDialog {notes} id={route.noteId} {initialMeta} {checklist} onclose={() => route.close()} />
+{/if}
+
+{#if namingColor && route.view.name === 'color'}
+  <ColorNameDialog {notes} color={route.view.color} onclose={() => (namingColor = false)} />
 {/if}
 
 {#if editingLabels}<LabelsDialog {notes} onclose={() => (editingLabels = false)} />{/if}
@@ -384,35 +420,37 @@
     background: none;
   }
   .add {
-    display: none;
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
   }
-  /* A small screen has a button that stays at hand while scrolling. */
+  .primary.add:hover {
+    background: var(--text);
+  }
+  .checklist,
+  .checklist:hover {
+    right: 80px;
+    bottom: 20px;
+    width: 48px;
+    height: 48px;
+    border-color: var(--border-strong);
+    background: var(--surface);
+  }
+  /* A wide screen has the field above the notes and needs the buttons only below it. */
+  @media (min-width: 900px) {
+    .add:not(.scrolled) {
+      display: none;
+    }
+  }
   @media (max-width: 899px) {
     .new {
       display: none;
-    }
-    .add {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      z-index: 2;
-      display: grid;
-      place-items: center;
-      width: 56px;
-      height: 56px;
-      padding: 0;
-    }
-    .primary.add:hover {
-      background: var(--text);
-    }
-    .checklist,
-    .checklist:hover {
-      right: 80px;
-      bottom: 20px;
-      width: 48px;
-      height: 48px;
-      border-color: var(--border-strong);
-      background: var(--surface);
     }
     .raised {
       --notice-bottom: 84px;
@@ -447,6 +485,28 @@
   }
   .grid {
     position: relative;
+  }
+  .grid:global([data-dragging]) {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .grid:global([data-dragging]) > :global(*) {
+    pointer-events: none;
+  }
+  .grid > :global([data-dragged]) {
+    z-index: 2;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+  }
+  .grid > :global([data-dragged] .actions) {
+    display: none;
+  }
+  /* The others make room for it. */
+  @media (prefers-reduced-motion: no-preference) {
+    .grid:global([data-sliding]) > :global(:not([data-dragged])) {
+      transition:
+        left 200ms ease-out,
+        top 200ms ease-out;
+    }
   }
   .empty {
     padding: 48px 0;

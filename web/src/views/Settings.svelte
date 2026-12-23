@@ -1,5 +1,6 @@
 <script lang="ts">
   import AccountSettings from '../components/AccountSettings.svelte'
+  import DataSettings from '../components/DataSettings.svelte'
   import UserSettings from '../components/UserSettings.svelte'
   import { languages, t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
@@ -40,6 +41,7 @@
 
 {#if session.notes}
   <AccountSettings user={session.notes.user} />
+  <DataSettings notes={session.notes} />
   {#if session.notes.user.isAdmin}<UserSettings user={session.notes.user} />{/if}
 {/if}
 

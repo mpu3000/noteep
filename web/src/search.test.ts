@@ -10,6 +10,7 @@ const note = (title: string, body: string): Note => ({
   color: 'default',
   labels: [],
   pinned: false,
+  pinOrder: null,
   archived: false,
   trashedAt: null,
   created: '',

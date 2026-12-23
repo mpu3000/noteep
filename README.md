@@ -3,10 +3,10 @@
 Simple self-hosted notes in the style of Google Keep. One container, several users, and every note
 is a readable Markdown file on your disk.
 
-> **Status:** early development, phase 4 of 6. Working now: several users with optional 2FA, notes
+> **Status:** early development, phase 5 of 6. Working now: several users with optional 2FA, notes
 > with bold, italic, links, lists, checklists and images, labels, colors, pinning, archive, trash,
-> search, older versions and dark mode. Import and offline mode come in the next phases. See
-> [SPEC.md](SPEC.md) (in Czech).
+> search, older versions, dark mode, import from Google Keep and export. Offline mode comes in the
+> next phase. See [SPEC.md](SPEC.md) (in Czech).
 
 ## Install
 
@@ -72,11 +72,28 @@ Two-factor sign-in (2FA) is optional and each user turns it on in Settings. It w
 authenticator app that supports TOTP, such as Google Authenticator, Aegis or 1Password. The clock of
 the server has to be right, codes change every 30 seconds.
 
+## Import from Google Keep
+
+1. Open <https://takeout.google.com>, deselect everything, select only Keep and choose the ZIP format.
+2. When the export is ready, download it. A large one comes in several files.
+3. In noteep open Settings, choose the ZIP (all its files at once) and keep the page open until the
+   import is finished.
+
+Text with bold and italic, checklists, labels, colors, pinned and archived notes, images and both dates
+are imported. Notes in the trash are skipped. What cannot be imported, for example voice recordings,
+is listed at the end. The same export can be imported again: notes that are already here are skipped,
+only images that were missing the first time are added to notes you have not edited since.
+
+## Export
+
+Settings offer a ZIP with all your notes as Markdown files and with their images. Notes in the trash
+and older versions are not in it. For a backup of the whole server copy the `data` folder, see below.
+
 ## Your data
 
 ```
 data/
-  app.db                          accounts, sessions and 2FA
+  app.db                          accounts, sessions, 2FA, names of colors, icons of labels
   app.backup.db                   safe copy of app.db, refreshed daily
   secret.key                      key to the 2FA secrets in app.db
   deleted/<user id>/              files of deleted users

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
+import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js'
 import { newAttachmentFile } from '../shared/attachments.ts'
 import { newId } from '../shared/ids.ts'
 import { createApp } from './app.ts'
@@ -72,6 +73,8 @@ const addUser = async (username: string) => {
   )
   return cookieOf(await send('POST', '/api/auth/login', { username, password: PASSWORD }))
 }
+
+const idOf = (username: string) => new Users(db).find(username)!.user.id
 
 const content = (body: string, baseHash: string | null = null) => ({
   content: { title: '', body, baseHash },
@@ -360,7 +363,6 @@ describe('accounts of others', () => {
     expect(response.status).toBe(200)
     return ((await response.json()) as { password: string }).password
   }
-  const idOf = (username: string) => new Users(db).find(username)!.user.id
 
   it('are only for the admin', async () => {
     const admin = await setup()
@@ -705,5 +707,180 @@ describe('older versions', () => {
     expect((await restore(Cookie, 5)).status).toBe(400)
     expect((await restore(Cookie, first.hash)).status).toBe(409)
     expect(await (await restore(Cookie)).json()).toMatchObject({ body: 'one', revision: 3 })
+  })
+})
+
+describe('export', () => {
+  const unzip = async (response: Response) => {
+    const entries = await new ZipReader(new BlobReader(await response.blob())).getEntries()
+    const files = new Map<string, Uint8Array>()
+    for (const entry of entries) {
+      if (entry.directory) continue
+      files.set(entry.filename, await entry.getData(new Uint8ArrayWriter()))
+    }
+    return files
+  }
+
+  it('contains notes and their images, without the trash and other users', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const id = newId()
+    const file = newAttachmentFile()
+    const image = await sharp({ create: { width: 9, height: 9, channels: 3, background: 'red' } })
+      .png()
+      .toBuffer()
+    const put = (name: string) =>
+      app.request(`http://localhost:8091/api/notes/${id}/attachments/${name}`, {
+        method: 'PUT',
+        headers: { Host: 'localhost:8091', Origin: 'http://localhost:8091', Cookie },
+        body: image as BodyInit,
+      })
+    await put(file)
+    await put(newAttachmentFile()) // not in any note
+    const save = (noteId: string, title: string, body: string, meta = {}, user = Cookie) =>
+      send(
+        'PUT',
+        `/api/notes/${noteId}`,
+        { content: { title, body, baseHash: null }, meta },
+        { Cookie: user },
+      )
+    await save(id, 'Žluťák', `text\n\n![](../attachments/${id}/${file})`, { labels: ['a'] })
+    await save(newId(), 'žluťák', 'the same name')
+    await save(newId(), 'Old', 'x', { trashedAt: new Date().toISOString() })
+    await save(newId(), 'Foreign', 'x', {}, other)
+
+    const response = await send('GET', '/api/export', undefined, { Cookie })
+    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="noteep-/)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    const files = await unzip(response)
+    expect([...files.keys()].sort()).toEqual(
+      [`attachments/${id}/${file}`, 'notes/Žluťák (2).md', 'notes/žluťák.md'].sort(),
+    )
+    const stored = await readFile(join(dir, 'users', idOf('admin'), 'notes', `${id}.md`), 'utf8')
+    expect(Buffer.from(files.get('notes/Žluťák (2).md')!).toString()).toBe(stored)
+    const picture = sharp(files.get(`attachments/${id}/${file}`))
+    expect(await picture.metadata()).toMatchObject({ format: 'webp', width: 9 })
+    expect((await send('GET', '/api/export')).status).toBe(401)
+  })
+
+  it('works without notes', async () => {
+    const Cookie = await setup()
+    expect((await unzip(await send('GET', '/api/export', undefined, { Cookie }))).size).toBe(0)
+  })
+
+  it('survives a cancelled download', async () => {
+    const Cookie = await setup()
+    for (let i = 0; i < 20; i++) {
+      const text = Array.from({ length: 5000 }, () => Math.random()).join(' ')
+      await send('PUT', `/api/notes/${newId()}`, content(text), { Cookie })
+    }
+    const response = await send('GET', '/api/export', undefined, { Cookie })
+    const reader = response.body!.getReader()
+    await reader.read()
+    await reader.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect((await send('GET', '/api/export', undefined, { Cookie })).status).toBe(200)
+  })
+})
+
+describe('imported notes', () => {
+  it('keep their dates, but never from the future', async () => {
+    const Cookie = await setup()
+    const path = `/api/notes/${newId()}`
+    const created = '2020-01-01T00:00:00.000Z'
+    const updated = '2021-01-01T00:00:00.000Z'
+    const response = await send('PUT', path, { ...content('x'), created, updated }, { Cookie })
+    const note = await response.json()
+    expect(note).toMatchObject({ created, updated })
+    const edit = content('y', note.hash)
+    const edited = await (await send('PUT', path, edit, { Cookie })).json()
+    expect(Date.parse(edited.updated)).toBeGreaterThan(Date.now() - 60_000)
+
+    const future = { ...content('x'), updated: '9000-01-01T00:00:00.000Z' }
+    const late = await send('PUT', `/api/notes/${newId()}`, future, { Cookie })
+    expect(Date.parse((await late.json()).updated)).toBeLessThanOrEqual(Date.now())
+    const wrong = { ...content('x'), updated: 'yesterday' }
+    expect((await send('PUT', `/api/notes/${newId()}`, wrong, { Cookie })).status).toBe(400)
+  })
+})
+
+describe('names of colors', () => {
+  const put = (Cookie: string, color: string, name: unknown) =>
+    send('PUT', `/api/color-names/${color}`, { name }, { Cookie })
+  const names = async (Cookie: string) =>
+    (await (await send('GET', '/api/sync', undefined, { Cookie })).json()).colorNames
+
+  it('belong to one user', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    expect(await names(Cookie)).toEqual({})
+    expect((await put(Cookie, 'red', '  Very   urgent ')).status).toBe(204)
+    await put(Cookie, 'teal', 'Work')
+    expect(await names(Cookie)).toEqual({ red: 'Very urgent', teal: 'Work' })
+    expect(await names(other)).toEqual({})
+    await put(Cookie, 'red', ' ')
+    expect(await names(Cookie)).toEqual({ teal: 'Work' })
+  })
+
+  it('are checked', async () => {
+    const Cookie = await setup()
+    for (const [color, name] of [
+      ['default', 'x'],
+      ['nope', 'x'],
+      ['__proto__', 'x'],
+      ['red', 5],
+      ['red', 'x'.repeat(41)],
+    ] as const) {
+      expect((await put(Cookie, color, name)).status).toBe(400)
+    }
+    expect((await send('PUT', '/api/color-names/red', { name: 'x' })).status).toBe(401)
+  })
+})
+
+describe('icons of labels', () => {
+  it('belong to one user and are checked', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const put = (label: unknown, icon: unknown) =>
+      send('PUT', '/api/label-icons', { label, icon }, { Cookie })
+    const icons = async (Cookie: string) =>
+      (await (await send('GET', '/api/sync', undefined, { Cookie })).json()).labelIcons
+    expect((await put(' __proto__ ', 'cart')).status).toBe(204)
+    await put('Home', 'home')
+    expect(await icons(Cookie)).toEqual([
+      ['Home', 'home'],
+      ['__proto__', 'cart'],
+    ])
+    expect(await icons(other)).toEqual([])
+    await put('Home', 'label')
+    expect(await icons(Cookie)).toEqual([['__proto__', 'cart']])
+    for (const [label, icon] of [
+      ['', 'home'],
+      [5, 'home'],
+      ['x'.repeat(101), 'home'],
+      ['x', 'nope'],
+      ['x', undefined],
+    ]) {
+      expect((await put(label, icon)).status).toBe(400)
+    }
+  })
+})
+
+describe('order of pinned notes', () => {
+  it('is stored in the note and checked', async () => {
+    const Cookie = await setup()
+    const id = newId()
+    const put = (body: object) => send('PUT', `/api/notes/${id}`, body, { Cookie })
+    const path = join(dir, 'users', idOf('admin'), 'notes', `${id}.md`)
+    await put(content('x'))
+    expect(await readFile(path, 'utf8')).not.toContain('pin_order')
+    const note = await (await put({ meta: { pinned: true, pinOrder: 3 } })).json()
+    expect(note).toMatchObject({ pinned: true, pinOrder: 3 })
+    expect(await readFile(path, 'utf8')).toContain('pin_order: 3\n')
+    for (const pinOrder of [-1, 1.5, '1', {}]) {
+      expect((await put({ meta: { pinOrder } })).status).toBe(400)
+    }
+    await put({ meta: { pinOrder: null } })
+    expect(await readFile(path, 'utf8')).not.toContain('pin_order')
   })
 })

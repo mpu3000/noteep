@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from './components/ConfirmDialog.svelte'
+  import ImportDialog from './components/ImportDialog.svelte'
   import { confirmation } from './confirm.svelte.ts'
   import { t } from './i18n.ts'
   import { session } from './session.svelte.ts'
@@ -12,6 +13,9 @@
 
 {#if session.view === 'notes' && session.notes}
   <Notes notes={session.notes} />
+  {#if session.importJob}
+    <ImportDialog job={session.importJob} onclose={() => (session.importJob = null)} />
+  {/if}
 {:else if session.view === 'setup' || session.view === 'login'}
   {#key session.view}
     <Auth mode={session.view} />

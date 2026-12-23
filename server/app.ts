@@ -13,10 +13,12 @@ import { userRoutes } from './auth/user-routes.ts'
 import { Users } from './auth/users.ts'
 import type { Config } from './config.ts'
 import type { AppDb } from './db/app-db.ts'
+import { exportRoutes } from './export.ts'
 import { fail } from './http/context.ts'
 import { originCheck } from './http/origin-check.ts'
 import { securityHeaders } from './http/security-headers.ts'
 import { log } from './log.ts'
+import { LookStore } from './notes/looks.ts'
 import { noteRoutes } from './notes/routes.ts'
 import type { NoteService } from './notes/service.ts'
 
@@ -71,8 +73,9 @@ export const createApp = ({
   app.use('/api/*', requireUser(sessions))
   app.route('/api/account', accountRoutes(accounts))
   app.route('/api/users', userRoutes(accounts))
-  app.route('/api', noteRoutes(notes))
+  app.route('/api', noteRoutes(notes, new LookStore(db)))
   app.route('/api', attachmentRoutes(attachments))
+  app.route('/api', exportRoutes(notes, attachments))
   app.all('/api/*', (c) => fail(c, 404, 'not_found'))
 
   if (webDir) {

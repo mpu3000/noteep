@@ -11,6 +11,10 @@ import type { NoteStore } from './store.ts'
 
 const SNAPSHOT_INTERVAL_MS = 60_000
 
+/** A time in the future would keep the note at the top for ever. */
+const earlier = (time: string | undefined, now: Date): string =>
+  time && new Date(time) < now ? new Date(time).toISOString() : now.toISOString()
+
 interface Entry {
   note: StoredNote
   seq: number
@@ -71,7 +75,7 @@ export class NoteService {
     log.info(`Loaded ${count} notes`)
   }
 
-  sync(userId: string, since: string | undefined): SyncResponse {
+  sync(userId: string, since: string | undefined): Omit<SyncResponse, 'colorNames' | 'labelIcons'> {
     const [epoch, seqText] = (since ?? '').split('.')
     const seq = Number(seqText)
     const reset = epoch !== this.#epoch || !Number.isInteger(seq)
@@ -85,6 +89,13 @@ export class NoteService {
         ? this.#deleted.list(userId)
         : recentlyDeleted.filter(([, at]) => at > seq).map(([id]) => id),
     }
+  }
+
+  /** Notes as they are stored, last edited first. */
+  list(userId: string): StoredNote[] {
+    return [...(this.#users.get(userId)?.values() ?? [])]
+      .map(({ note }) => note)
+      .sort((a, b) => b.updated.localeCompare(a.updated))
   }
 
   put(userId: string, noteId: string, request: PutNoteRequest): Promise<PutResult> {
@@ -228,6 +239,7 @@ export class NoteService {
       color: 'default',
       labels: [],
       pinned: false,
+      pinOrder: null,
       archived: false,
       created: request.created ?? now.toISOString(),
       extra: {},
@@ -239,12 +251,12 @@ export class NoteService {
       title,
       body,
       hash,
-      updated: contentChanged ? now.toISOString() : (current?.updated ?? now.toISOString()),
+      updated: contentChanged ? earlier(request.updated, now) : current.updated,
       revision: (current?.revision ?? 0) + 1,
     }
     const metaChanged =
       current !== null &&
-      (['color', 'labels', 'pinned', 'archived', 'trashedAt'] as const).some(
+      (['color', 'labels', 'pinned', 'pinOrder', 'archived', 'trashedAt'] as const).some(
         (key) => JSON.stringify(next[key]) !== JSON.stringify(current[key]),
       )
     if (current && !contentChanged && !metaChanged) {

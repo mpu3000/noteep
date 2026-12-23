@@ -56,9 +56,11 @@ test('images between paragraphs survive a restart', async ({ page, app }) => {
   await app.stop()
   await app.start()
   await page.reload()
-  const thumbnail = page.getByRole('article').locator('img')
-  await expect(thumbnail).toHaveCount(1)
-  await expect.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400)
+  const thumbnails = page.getByRole('article').locator('img')
+  await expect(thumbnails).toHaveCount(2)
+  await expect
+    .poll(() => thumbnails.last().evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(400)
   await page.getByRole('article').click()
   await expect(images(page)).toHaveCount(2)
   await expect
@@ -68,6 +70,53 @@ test('images between paragraphs survive a restart', async ({ page, app }) => {
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
     .toBe(600)
+})
+
+test('a card shows four images and the number of others', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  const colors = ['red', 'blue', 'green', 'gray', 'pink', 'black']
+  await page
+    .getByLabel('Add image')
+    .setInputFiles(await Promise.all(colors.map((color) => picture(color))))
+  await expect(images(page)).toHaveCount(6)
+  await saved(page)
+  await close(page)
+  await expect(page.getByRole('article').locator('img')).toHaveCount(4)
+  await expect(page.getByRole('article').getByText('+2')).toBeVisible()
+  // Without a text there is nothing under the photos.
+  const bottom = async (selector: string) =>
+    page
+      .locator(selector)
+      .last()
+      .evaluate((element) => element.getBoundingClientRect().bottom)
+  expect((await bottom('article')) - (await bottom('article img'))).toBeLessThan(3)
+  const { x, y } = (await page.getByRole('article').locator('img').first().boundingBox())!
+  await page.mouse.click(x + 40, y + 40)
+  await expect(images(page)).toHaveCount(6)
+})
+
+test('a text can be added to a note with only a photo', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.getByLabel('Add image').setInputFiles(await picture('red'))
+  await expect(images(page)).toHaveCount(1)
+  await saved(page)
+  await close(page)
+  const before = await app.onlyBody()
+  await page.reload()
+  await page.getByRole('article').click()
+  const line = editor(page).locator('p')
+  await expect(line).toHaveCount(1)
+  await expect(editor(page).locator('.ProseMirror-selectednode')).toHaveCount(0)
+  // Opening changes nothing.
+  await close(page)
+  expect(await app.onlyBody()).toBe(before)
+  await page.getByRole('article').click()
+  await line.click()
+  await page.keyboard.type('a text')
+  await saved(page)
+  await expect.poll(() => app.onlyBody()).toBe(`${before.trimEnd()}\n\na text\n`)
 })
 
 test('a card shows a phone screenshot with a blank middle', async ({ page, app }) => {

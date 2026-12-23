@@ -56,7 +56,7 @@ test('search combines with a label, a color and the trash', async ({ page, app }
   await field(page).fill('syr')
   await menu.getByRole('link', { name: 'Trash' }).click()
   await expect(cards(page)).toContainText('Smazané')
-  await menu.getByRole('link', { name: 'Notes', exact: true }).click()
+  await menu.getByRole('link', { name: 'All notes' }).click()
   await expect(field(page)).toHaveValue('')
   await expect(cards(page)).toHaveCount(2)
 })

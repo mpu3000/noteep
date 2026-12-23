@@ -2,8 +2,10 @@ import {
   MIN_PASSWORD_LENGTH,
   type AccountResponse,
   type AccountSummary,
+  type Color,
   type ErrorCode,
   type ErrorResponse,
+  type LabelIcon,
   type NewTwoFactorResponse,
   type Note,
   type PutNoteRequest,
@@ -83,6 +85,10 @@ export const api = {
   deleteUser: (id: string) => request<void>('DELETE', `/users/${id}`),
   sync: (cursor: string) =>
     request<SyncResponse>('GET', `/sync?since=${encodeURIComponent(cursor)}`),
+  renameColor: (color: Color, name: string) =>
+    request<void>('PUT', `/color-names/${color}`, { name }),
+  setLabelIcon: (label: string, icon: LabelIcon) =>
+    request<void>('PUT', '/label-icons', { label, icon }),
   putNote: (id: string, body: PutNoteRequest, keepalive = false) =>
     request<Note>('PUT', `/notes/${id}`, body, keepalive),
   deleteNote: (id: string) => request<void>('DELETE', `/notes/${id}`),

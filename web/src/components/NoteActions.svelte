@@ -22,11 +22,11 @@
   const update = (meta: Partial<NoteMeta>) => notes.update(note.id, meta)
   /** Moves the note elsewhere and offers a way back, because it disappears from here. */
   const move = (meta: Partial<NoteMeta>, text: string) => {
-    const { id, pinned, archived, trashedAt } = note
+    const { id, pinned, pinOrder, archived, trashedAt } = note
     update(meta)
     session.notify(text, {
       label: t('undo'),
-      run: () => notes.update(id, { pinned, archived, trashedAt }),
+      run: () => notes.update(id, { pinned, pinOrder, archived, trashedAt }),
     })
     onmoved?.()
   }
@@ -65,7 +65,7 @@
       <Icon name="pin" filled={note.pinned} />
     </button>
     <Popover icon="color" label={t('color')}>
-      <ColorPicker value={note.color} onchange={(color) => update({ color })} />
+      <ColorPicker {notes} value={note.color} onchange={(color) => update({ color })} />
     </Popover>
     <Popover icon="label" label={t('labels')}>
       <LabelPicker
