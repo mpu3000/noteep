@@ -26,6 +26,7 @@ and imports with the `.ts` extension.
 - `web/src/store/notes.svelte.ts`: notes in the browser, saving, conflicts
 - `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor.
   `tasks.ts`: checklists on cards
+- `web/src/search.ts`: search. `diff.ts`: comparison of versions
 - `web/src/route.svelte.ts`: current view and open note in the address
 - `locales/`: all UI texts
 - `e2e/app.ts`: starts and stops a real server for each test
@@ -44,6 +45,7 @@ and imports with the `.ts` extension.
 
 - A note is deleted for good only from the trash. The server then lists it in `deleted`, so that a client
   never takes a note that is merely missing for a deleted one.
+- Restoring an older version always puts the replaced text to history first.
 - An image is deleted only when no note, damaged file or older version mentions it.
 
 ## Rules that protect users

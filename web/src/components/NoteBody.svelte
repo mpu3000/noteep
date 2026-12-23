@@ -1,25 +1,30 @@
 <script lang="ts">
+  import { attachmentUrl, parseAttachmentPath } from '../../../shared/attachments.ts'
   import { cubicInOut } from 'svelte/easing'
   import { flip } from 'svelte/animate'
   import {
     isSafeUrl,
     parseMarkdown,
     type Block,
+    type Doc,
+    type ImageBlock,
     type InlineNode,
     type ListItem,
   } from '../editor/markdown.ts'
   import { taskItems, taskText } from '../editor/tasks.ts'
   import { t } from '../i18n.ts'
 
-  /** Read-only note text without images, a card shows the first one by itself. Built from parsed nodes, so no HTML from a note ever gets to the page. */
+  /** Read-only note text. Built from parsed nodes, so no HTML from a note ever gets to the page. */
   interface Props {
-    body: string
+    body: string | Doc
+    /** A card shows the first image by itself, so there they are left out. */
+    images?: boolean
     /** Without it checklists are only for reading. Returns false when nothing changed. */
     ontoggle?: (index: number, text: string) => boolean
   }
-  let { body, ontoggle }: Props = $props()
+  let { body, images = false, ontoggle }: Props = $props()
 
-  const doc = $derived(parseMarkdown(body))
+  const doc = $derived(typeof body === 'string' ? parseMarkdown(body) : body)
   const tasks = $derived(taskItems(doc))
   const move = {
     duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350,
@@ -34,6 +39,10 @@
       seen.set(content, count + 1)
       return { item, key: `${count} ${content}` }
     })
+  }
+  const imageUrl = ({ attrs }: ImageBlock) => {
+    const ref = parseAttachmentPath(attrs.src)
+    return ref && attachmentUrl(ref)
   }
   const has = (node: InlineNode, type: string) => node.marks?.some((mark) => mark.type === type)
   const href = (node: InlineNode) => {
@@ -79,7 +88,9 @@
       <p>{@render inline(block.content)}</p>
     {:else if block.type === 'orderedList'}
       <ol start={block.attrs?.start}>{@render items(block.content)}</ol>
-    {:else if block.type !== 'image'}
+    {:else if block.type === 'image'}
+      {#if images}<img src={imageUrl(block)} alt={block.attrs.alt || t('image')} />{/if}
+    {:else}
       <ul class={{ tasks: block.type === 'taskList' }}>{@render items(block.content)}</ul>
     {/if}
   {/each}

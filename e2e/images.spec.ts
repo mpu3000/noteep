@@ -96,6 +96,9 @@ test('a card shows a phone screenshot with a blank middle', async ({ page, app }
   // The dark bar at the top of the screenshot is visible on the card.
   const pixel = (20 * info.width + Math.floor(info.width / 2)) * info.channels
   expect(data[pixel]).toBeLessThan(40)
+  // Nothing is cut off at the bottom.
+  const box = (await image.boundingBox())!
+  expect(box.height / box.width).toBeCloseTo(844 / 390, 1)
 })
 
 test('a card shows the full image when its thumbnail is missing', async ({ page, app }) => {

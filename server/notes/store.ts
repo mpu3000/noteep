@@ -102,6 +102,16 @@ export class NoteStore {
       .sort((a, b) => b.getTime() - a.getTime())
   }
 
+  async readSnapshot(userId: string, noteId: string, time: Date): Promise<StoredNote | null> {
+    const path = join(this.#historyDir(userId, noteId), toSnapshotName(time))
+    try {
+      return parseNote(noteId, await readFile(path, 'utf8'), time)
+    } catch (error) {
+      if (isMissing(error)) return null
+      throw error
+    }
+  }
+
   async deleteSnapshots(userId: string, noteId: string, times: Date[]): Promise<void> {
     const dir = this.#historyDir(userId, noteId)
     for (const time of times) await rm(join(dir, toSnapshotName(time)), { force: true })

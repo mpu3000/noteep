@@ -7,7 +7,7 @@
   interface Props {
     notes: NotesStore
     /** Something was chosen. */
-    onchoose: () => void
+    onchoose: (view: View) => void
     oneditlabels: () => void
   }
   let { notes, onchoose, oneditlabels }: Props = $props()
@@ -23,7 +23,7 @@
 </script>
 
 {#snippet item(view: View, icon: IconName, text: string)}
-  <a href={hrefTo(view)} aria-current={isCurrent(view)} onclick={onchoose}>
+  <a href={hrefTo(view)} aria-current={isCurrent(view)} onclick={() => onchoose(view)}>
     <Icon name={icon} />
     <span>{text}</span>
   </a>
@@ -52,7 +52,7 @@
         aria-label={t(`color_${color}`)}
         title={t(`color_${color}`)}
         aria-current={isCurrent({ name: 'color', color })}
-        onclick={onchoose}
+        onclick={() => onchoose({ name: 'color', color })}
       >
         <span data-color={color}></span>
       </a>

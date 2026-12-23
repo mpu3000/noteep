@@ -59,12 +59,14 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 - Jedno pole nahoře, fulltext v nadpisu i těle a výsledky během psaní.
 - Hledání nerozlišuje diakritiku ani velikost písmen („zitra“ najde „zítra“).
-- Jde kombinovat s filtrem štítku nebo barvy.
+- Jde kombinovat s filtrem štítku nebo barvy, s archivem i košem. Hledání ve všech poznámkách ukáže i archivované, ve vlastní sekci. Koš se prohledává jen, když je otevřený.
+- Víc slov znamená, že poznámka musí obsahovat všechna, na pořadí nezáleží.
 - Hledá se jen v prohlížeči, nad poznámkami, které má klient stejně načtené. Server žádné hledání nemá, takže je jen jedna implementace, funguje i offline a hledané výrazy nikam neodcházejí.
 
 ### Historie úprav
 
-- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit.
+- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit. Otevírá se kliknutím na čas uložení v otevřené poznámce.
+- Obnovení vrátí nadpis, text a obrázky. Barva, štítky a připnutí zůstanou. Nahrazený text se vždy uloží jako další verze, takže jde vrátit i samotné obnovení.
 - Nová verze vznikne nejvýš jednou za minutu úprav, ne při každém auto-save. Ukládá se vždy stav před úpravou.
 - Uchovává se posledních 20 verzí a k tomu poslední verze z každého z 5 předchozích dnů úpravy (obojí lze nastavit proměnnou prostředí).
 

@@ -117,5 +117,18 @@
   "twoOnPhone": "Two cards in a row on a phone",
   "cancel": "Cancel",
   "mergeLabel": "Join labels",
-  "removeLabel": "Remove label"
+  "removeLabel": "Remove label",
+  "search": "Search",
+  "searchIn": "Search in {name}",
+  "clearSearch": "Clear the search",
+  "emptySearch": "Nothing found",
+  "history": "Older versions",
+  "historyEmpty": "There are no older versions yet. The text is kept before you change it, at most once a minute.",
+  "historyCompare": "Compare with the current note",
+  "historyLegend": "Restoring brings back the lines marked + and removes the lines marked −.",
+  "historySame": "Same as the current note",
+  "historyBroken": "The file of this version is damaged, so it cannot be restored. This is its content.",
+  "restoreVersion": "Restore this version",
+  "noticeVersionRestored": "Version restored. The text before it is kept in older versions.",
+  "error_conflict": "The note has just changed on another device. Check it and try again."
 }

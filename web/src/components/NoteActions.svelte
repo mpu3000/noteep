@@ -18,6 +18,7 @@
   }
   let { notes, note, onmoved }: Props = $props()
 
+  const pinLabel = $derived(t(note.pinned ? 'unpin' : 'pin'))
   const update = (meta: Partial<NoteMeta>) => notes.update(note.id, meta)
   /** Moves the note elsewhere and offers a way back, because it disappears from here. */
   const move = (meta: Partial<NoteMeta>, text: string) => {
@@ -49,8 +50,8 @@
   }
 </script>
 
-{#snippet action(icon: IconName, label: string, run: () => void, pressed?: boolean)}
-  <button class="icon" aria-label={label} title={label} aria-pressed={pressed} onclick={run}>
+{#snippet action(icon: IconName, label: string, run: () => void)}
+  <button class="icon" aria-label={label} title={label} onclick={run}>
     <Icon name={icon} />
   </button>
 {/snippet}
@@ -60,7 +61,9 @@
     {@render action('restore', t('restore'), () => move({ trashedAt: null }, t('noticeRestored')))}
     {@render action('trash', t('deleteForever'), deleteForever)}
   {:else}
-    {@render action('pin', t(note.pinned ? 'unpin' : 'pin'), pin, note.pinned)}
+    <button class="icon" aria-label={pinLabel} title={pinLabel} onclick={pin}>
+      <Icon name="pin" filled={note.pinned} />
+    </button>
     <Popover icon="color" label={t('color')}>
       <ColorPicker value={note.color} onchange={(color) => update({ color })} />
     </Popover>

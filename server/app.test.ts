@@ -363,3 +363,31 @@ describe('app.db', () => {
     copy.close()
   })
 })
+
+describe('older versions', () => {
+  it('are only for the owner of the note', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const path = `/api/notes/${newId()}`
+    const first = await (await send('PUT', path, content('one'), { Cookie })).json()
+    const second = await (await send('PUT', path, content('two', first.hash), { Cookie })).json()
+    const versions = await (await send('GET', `${path}/versions`, undefined, { Cookie })).json()
+    expect(versions).toHaveLength(1)
+    const one = `${path}/versions/${versions[0].id}`
+    const restore = (Cookie: string, baseHash: unknown = second.hash) =>
+      send('POST', `${one}/restore`, { baseHash }, { Cookie })
+
+    expect((await send('GET', `${path}/versions`)).status).toBe(401)
+    const theirs = await send('GET', `${path}/versions`, undefined, { Cookie: other })
+    expect(await theirs.json()).toEqual([])
+    expect((await send('GET', one, undefined, { Cookie: other })).status).toBe(404)
+    expect((await restore(other)).status).toBe(404)
+
+    expect(await (await send('GET', one, undefined, { Cookie })).json()).toMatchObject({
+      body: 'one',
+    })
+    expect((await restore(Cookie, 5)).status).toBe(400)
+    expect((await restore(Cookie, first.hash)).status).toBe(409)
+    expect(await (await restore(Cookie)).json()).toMatchObject({ body: 'one', revision: 3 })
+  })
+})

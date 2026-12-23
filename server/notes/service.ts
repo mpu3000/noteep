@@ -1,7 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { findAttachments, type AttachmentRef } from '../../shared/attachments.ts'
 import { normalizeBody, normalizeTitle } from '../../shared/normalize.ts'
-import type { Note, PutNoteRequest, SyncResponse } from '../../shared/types.ts'
+import type {
+  Note,
+  PutNoteRequest,
+  SyncResponse,
+  Version,
+  VersionInfo,
+} from '../../shared/types.ts'
 import type { AttachmentStore } from '../attachments/store.ts'
 import type { DeletedNotes } from '../db/deleted-notes.ts'
 import { log } from '../log.ts'
@@ -90,6 +96,41 @@ export class NoteService {
     return this.#locked(`${userId}/${noteId}`, () => this.#put(userId, noteId, request))
   }
 
+  /** Older versions, newest first. */
+  async versions(userId: string, noteId: string): Promise<VersionInfo[]> {
+    const versions: VersionInfo[] = []
+    for (const time of await this.#store.snapshots(userId, noteId)) {
+      const note = await this.#store.readSnapshot(userId, noteId, time)
+      if (note) versions.push({ id: time.toISOString(), updated: note.updated })
+    }
+    return versions
+  }
+
+  async version(userId: string, noteId: string, versionId: string): Promise<Version | null> {
+    const times = await this.#store.snapshots(userId, noteId)
+    const time = times.find((time) => time.toISOString() === versionId)
+    const note = time && (await this.#store.readSnapshot(userId, noteId, time))
+    if (!note) return null
+    const { updated, title, body, broken } = note
+    return { id: versionId, updated, title, body, broken }
+  }
+
+  /** Brings back the title and the text of an older version. The current ones go to history. */
+  restoreVersion(
+    userId: string,
+    noteId: string,
+    versionId: string,
+    baseHash: string,
+  ): Promise<PutResult> {
+    return this.#locked(`${userId}/${noteId}`, async () => {
+      const version = await this.version(userId, noteId, versionId)
+      if (!version || !this.#users.get(userId)?.has(noteId)) return { status: 'not_found' }
+      if (version.broken) return { status: 'broken' }
+      const { title, body } = version
+      return this.#put(userId, noteId, { content: { title, body, baseHash } }, true)
+    })
+  }
+
   /** Deletes a note from the trash with its history and images. Nothing can bring it back. */
   deleteForever(
     userId: string,
@@ -147,7 +188,13 @@ export class NoteService {
     await Promise.allSettled([...this.#locks.values()])
   }
 
-  async #put(userId: string, noteId: string, request: PutNoteRequest): Promise<PutResult> {
+  /** `keepCurrent` puts the current text to history even if there is a version from a while ago. */
+  async #put(
+    userId: string,
+    noteId: string,
+    request: PutNoteRequest,
+    keepCurrent = false,
+  ): Promise<PutResult> {
     const now = this.#now()
     // Always start from the file, it may have been edited by hand since the last read.
     const current = await this.#store.read(userId, noteId)
@@ -202,7 +249,9 @@ export class NoteService {
     }
 
     // The previous text must be safe in history before it gets overwritten.
-    if (current && contentChanged) await this.#snapshot(userId, noteId, now, editedByHand)
+    if (current && contentChanged) {
+      await this.#snapshot(userId, noteId, now, editedByHand || keepCurrent)
+    }
     await this.#store.write(userId, next)
     this.#remember(userId, next)
     if (!current) {

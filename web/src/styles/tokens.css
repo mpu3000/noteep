@@ -11,6 +11,8 @@
   --pressed: light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 18%));
   --link: light-dark(#0b4f96, #9cc8f7);
   --danger: light-dark(#a3211a, #ffb4ab);
+  --added: light-dark(#d9f0d6, #1f4a26);
+  --removed: light-dark(#fbdcd8, #5c2622);
   --focus: light-dark(#0b57a4, #9cc8f7);
   --radius: 6px;
 }

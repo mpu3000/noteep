@@ -208,8 +208,8 @@ test('appearance can be switched and stays', async ({ page, app }) => {
   await background('rgb(255, 255, 255)')
   await page.reload()
   await background('rgb(255, 255, 255)')
-  await page.getByLabel('Language').selectOption('English')
-  await expect(page.getByLabel('Language')).toHaveValue('en')
+  // There is nothing to choose from yet.
+  await expect(page.getByLabel('Language')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Source code' })).toBeVisible()
 })
 

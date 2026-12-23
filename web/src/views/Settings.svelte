@@ -25,16 +25,16 @@
   {t('twoOnPhone')}
 </label>
 
-<label>
-  {t('languageLabel')}
-  <select
-    value={settings.language ?? ''}
-    onchange={(event) => settings.setLanguage(event.currentTarget.value || null)}
-  >
-    <option value="">{t('languageBrowser')}</option>
-    {#each languages as { code, name } (code)}<option value={code}>{name}</option>{/each}
-  </select>
-</label>
+{#if languages.length > 1}<label>
+    {t('languageLabel')}
+    <select
+      value={settings.language ?? ''}
+      onchange={(event) => settings.setLanguage(event.currentTarget.value || null)}
+    >
+      <option value="">{t('languageBrowser')}</option>
+      {#each languages as { code, name } (code)}<option value={code}>{name}</option>{/each}
+    </select>
+  </label>{/if}
 
 <div class="account">
   <p>{t('signedInAs', { name: session.notes?.user.username ?? '' })}</p>

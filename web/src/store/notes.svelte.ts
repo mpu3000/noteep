@@ -316,6 +316,21 @@ export class NotesStore {
     this.#removeDeleted(id)
   }
 
+  /** Replaces the text by an older version. Throws when the server did not do it. */
+  async restoreVersion(id: string, version: string): Promise<void> {
+    // The server can keep only a text it already has.
+    await this.save(id)
+    const note = this.#notes.get(id)
+    if (!note || this.#drafts.get(id)?.content) throw new ApiError('network')
+    try {
+      this.#accept(await api.restoreVersion(id, version, note.hash))
+    } catch (error) {
+      if (error instanceof ApiError && error.note) this.#accept(error.note)
+      if (error instanceof ApiError && error.code === 'unauthorized') this.#events.onSignedOut()
+      throw error
+    }
+  }
+
   /** Saves right away, without waiting for a pause in typing. */
   save(id: string, keepalive = false): Promise<void> {
     clearTimeout(this.#timers.get(id))

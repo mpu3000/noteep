@@ -3,9 +3,9 @@
 Simple self-hosted notes in the style of Google Keep. One container, several users, and every note
 is a readable Markdown file on your disk.
 
-> **Status:** early development, phase 2 of 6. Working now: one admin account, notes with bold,
-> italic, links, lists, checklists and images, labels, colors, pinning, archive, trash and dark mode.
-> Search, history view, more users, 2FA, import and offline mode come in the next phases. See [SPEC.md](SPEC.md) (in Czech).
+> **Status:** early development, phase 3 of 6. Working now: one admin account, notes with bold,
+> italic, links, lists, checklists and images, labels, colors, pinning, archive, trash, search, older
+> versions and dark mode. More users, 2FA, import and offline mode come in the next phases. See [SPEC.md](SPEC.md) (in Czech).
 
 ## Install
 

@@ -8,6 +8,7 @@
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
+  import HistoryDialog from './HistoryDialog.svelte'
   import Icon from './Icon.svelte'
   import NoteActions from './NoteActions.svelte'
   import Notice from './Notice.svelte'
@@ -28,6 +29,7 @@
   let body = untrack(() => note?.body ?? '')
   let dialog: HTMLDialogElement
   let editor = $state<Editor>()
+  let historyOpen = $state(false)
 
   $effect(() => {
     // Changed on another device, or moved to a conflict copy.
@@ -88,7 +90,16 @@
 >
   <div class="content">
     <div class="top">
-      <div class="status"><SaveStatus status={notes.status} savedAt={note?.updated} /></div>
+      <div class="status">
+        {#if note && !note.broken && !note.trashedAt}
+          <button class="history" title={t('history')} onclick={() => (historyOpen = true)}>
+            <Icon name="history" />
+            <SaveStatus status={notes.status} savedAt={note.updated} />
+          </button>
+        {:else}
+          <SaveStatus status={notes.status} savedAt={note?.updated} />
+        {/if}
+      </div>
       {#if note && !note.broken}<NoteActions {notes} {note} onmoved={onclose} />{/if}
       <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
         <Icon name="close" />
@@ -129,6 +140,10 @@
   <Notice />
 </dialog>
 
+{#if historyOpen && note}
+  <HistoryDialog {notes} {note} onclose={() => (historyOpen = false)} />
+{/if}
+
 <style>
   dialog {
     width: min(640px, calc(100vw - 32px));
@@ -161,6 +176,18 @@
   .status {
     flex: 1;
     line-height: 1.2;
+  }
+  .history {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    margin-left: -8px;
+    padding: 0 8px;
+    color: var(--text-muted);
+    line-height: 1.2;
+    text-align: left;
   }
   .title {
     flex: none;

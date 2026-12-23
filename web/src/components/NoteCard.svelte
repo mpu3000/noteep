@@ -14,8 +14,8 @@
   const MAX_LENGTH = 800
 
   const image = $derived(note.broken ? undefined : findAttachments(note.body)[0])
-  /** File whose thumbnail cannot be loaded, the full image is shown instead. */
-  let thumbnailFailed = $state('')
+  /** File whose thumbnail is missing or narrower than the card, the full image is shown instead. */
+  let withoutThumbnail = $state('')
   const text = $derived(note.body.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*(\n+|$)/gm, ''))
   const preview = $derived.by(() => {
     const start = text.split('\n').slice(0, MAX_LINES).join('\n')
@@ -30,10 +30,14 @@
   <button class="open" aria-label={t('openNote', { title: name })} onclick={onopen}></button>
   {#if image}
     <img
-      src={attachmentUrl(image, thumbnailFailed !== image.file)}
+      src={attachmentUrl(image, withoutThumbnail !== image.file)}
       alt=""
       loading="lazy"
-      onerror={() => (thumbnailFailed = image.file)}
+      onerror={() => (withoutThumbnail = image.file)}
+      onload={(event) => {
+        const { naturalWidth, clientWidth } = event.currentTarget as HTMLImageElement
+        if (naturalWidth < clientWidth) withoutThumbnail = image.file
+      }}
     />
   {/if}
   <div class="content">
@@ -81,8 +85,8 @@
   img {
     display: block;
     width: 100%;
-    /* A screenshot of a phone fits nearly whole. Longer images show their top, the middle can be blank. */
-    max-height: 480px;
+    /* A screenshot of a phone fits whole. Much longer images show their top, the middle can be blank. */
+    max-height: 900px;
     border-bottom: 1px solid var(--border);
     border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
     object-fit: cover;

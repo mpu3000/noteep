@@ -9,9 +9,11 @@
   import NoteDialog from '../components/NoteDialog.svelte'
   import Notice from '../components/Notice.svelte'
   import SaveStatus from '../components/SaveStatus.svelte'
+  import SearchField from '../components/SearchField.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
-  import { hrefTo, route } from '../route.svelte.ts'
+  import { hrefTo, route, type View } from '../route.svelte.ts'
+  import { search } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import { settings } from '../settings.svelte.ts'
   import Settings from './Settings.svelte'
@@ -21,6 +23,8 @@
   /** Only for small screens, on a wide one the menu is always there. */
   let menuOpen = $state(false)
   let editingLabels = $state(false)
+  let query = $state('')
+  const isSearching = $derived(query.trim() !== '')
 
   interface Section {
     title: TextKey
@@ -34,19 +38,20 @@
 
   const sections = $derived.by((): Section[] => {
     const { view } = route
+    const found = search(notes.all, query)
     if (view.name === 'trash') {
-      const trashed = notes.all.filter((note) => note.trashedAt)
+      const trashed = found.filter((note) => note.trashedAt)
       trashed.sort((a, b) => b.trashedAt!.localeCompare(a.trashedAt!))
       return [{ title: 'viewTrash', notes: trashed }]
     }
-    const existing = notes.all.filter((note) => !note.trashedAt)
+    const existing = found.filter((note) => !note.trashedAt)
     const archived = existing.filter((note) => note.archived)
     if (view.name === 'archive') return [{ title: 'viewArchive', notes: archived }]
-    if (view.name === 'notes') return split(existing)
+    if (view.name === 'notes' && !isSearching) return split(existing)
     const matches = (note: Note) =>
-      view.name === 'label'
-        ? note.labels.includes(view.label)
-        : view.name === 'color' && note.color === view.color
+      view.name === 'notes' ||
+      (view.name === 'label' && note.labels.includes(view.label)) ||
+      (view.name === 'color' && note.color === view.color)
     return [
       ...split(existing.filter(matches)),
       { title: 'viewArchive', notes: archived.filter(matches) },
@@ -56,7 +61,7 @@
   let last: { href: string; sections: Section[] } | null = null
   /** Stands still while a note is open, so nothing moves in the background during editing. */
   const shown = $derived.by(() => {
-    const href = hrefTo(route.view)
+    const href = `${hrefTo(route.view)} ${query}`
     if (route.noteId && last?.href === href) return last.sections
     const visible = sections.filter((section) => section.notes.length > 0)
     if (notes.loaded) last = { href, sections: visible }
@@ -74,6 +79,7 @@
   })
   const emptyText = $derived.by((): TextKey => {
     if (!notes.loaded) return 'loading'
+    if (isSearching) return 'emptySearch'
     const { name } = route.view
     if (name === 'archive') return 'emptyArchive'
     if (name === 'trash') return 'emptyTrash'
@@ -97,10 +103,26 @@
   $effect(() => {
     void hrefTo(route.view)
     void route.noteId
+    void query
     notes.releasePlaces()
   })
 
-  const create = () => route.open(newId())
+  const create = () => {
+    // A new note would not be among the results.
+    query = ''
+    route.open(newId())
+  }
+
+  const choose = (view: View) => {
+    menuOpen = false
+    // Other places can be combined with the search.
+    if (view.name === 'notes' || view.name === 'settings') query = ''
+  }
+
+  const startSearch = () => {
+    if (route.view.name === 'settings') route.go({ name: 'notes' })
+    scrollTo(0, 0)
+  }
 
   const onkeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') menuOpen = false
@@ -141,14 +163,20 @@
     <Icon name="menu" />
   </button>
   <span class="name">noteep</span>
-  <SaveStatus status={notes.status} />
+  <SearchField
+    bind:query
+    place={route.view.name === 'settings' ? '' : heading}
+    onfocus={() => (menuOpen = false)}
+    oninput={startSearch}
+  />
+  <div class="status"><SaveStatus status={notes.status} /></div>
 </header>
 
 <!-- On a small screen it slides over the notes, the bar with its button stays visible. -->
 <aside id="menu" class={{ open: menuOpen }}>
   <Menu
     {notes}
-    onchoose={() => (menuOpen = false)}
+    onchoose={choose}
     oneditlabels={() => {
       menuOpen = false
       editingLabels = true
@@ -165,7 +193,9 @@
     {#if route.view.name === 'settings'}
       <Settings />
     {:else}
-      {#if canCreate}<button class="new" onclick={create}>{t('takeNote')}</button>{/if}
+      {#if canCreate && !isSearching}<button class="new" onclick={create}>
+          {t('takeNote')}
+        </button>{/if}
       {#if heading}<h1>{heading}</h1>{/if}
       {#if route.view.name === 'trash'}
         <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
@@ -215,12 +245,29 @@
     background: var(--surface);
   }
   .name {
-    margin-right: auto;
+    width: 248px;
     font-size: 18px;
     font-weight: 700;
   }
   .hamburger {
     margin-left: -8px;
+  }
+  .status {
+    margin-left: auto;
+  }
+  @media (max-width: 899px) {
+    .name {
+      display: none;
+    }
+    /* There is no room beside the search, a problem gets its own line. */
+    .status {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      left: 0;
+      padding: 0 16px;
+      background: var(--surface);
+    }
   }
   aside {
     position: fixed;
