@@ -31,7 +31,7 @@ const url = (name: string, value: string | undefined) => {
 }
 
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => ({
-  port: integer('PORT', env.PORT, 8090, 1),
+  port: integer('PORT', env.PORT, 8091, 1),
   dataDir: resolve(env.DATA_DIR || '/data'),
   publicUrl: url('PUBLIC_URL', env.PUBLIC_URL),
   trustProxy: boolean('TRUST_PROXY', env.TRUST_PROXY),

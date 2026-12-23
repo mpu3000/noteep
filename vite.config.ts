@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     fs: { allow: ['..'] },
     // The original Host has to stay, the server compares it with Origin.
-    proxy: { '/api': { target: 'http://localhost:8090', changeOrigin: false } },
+    proxy: { '/api': { target: 'http://localhost:8091', changeOrigin: false } },
   },
   test: {
     root: '.',

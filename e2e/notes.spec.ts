@@ -68,9 +68,23 @@ test('a checked item is crossed out and moves to the end after three seconds', a
   const items = editor(page).locator('li')
   await items.nth(0).getByRole('checkbox').check()
   await expect(items.nth(0).locator('p')).toHaveCSS('text-decoration-line', 'line-through')
+  // Remember whether the move was animated, it is too short to catch otherwise.
+  await page.evaluate(() => {
+    const watch = () => {
+      if (document.querySelectorAll('.ProseMirror li').length > 0) {
+        const moving = document.getAnimations().length
+        document.body.dataset.moving = String(
+          Math.max(moving, Number(document.body.dataset.moving ?? 0)),
+        )
+      }
+      requestAnimationFrame(watch)
+    }
+    watch()
+  })
   await page.waitForTimeout(2000)
   await expect(items.locator('p')).toHaveText(['one', 'two', 'three'])
   await expect(items.locator('p')).toHaveText(['two', 'three', 'one'])
+  await expect(page.locator('body')).toHaveAttribute('data-moving', '3')
 
   // Closing the note does not wait.
   await items.nth(0).getByRole('checkbox').check()
@@ -175,4 +189,60 @@ test('deleting, the back button and empty notes', async ({ page, app }) => {
   await expect(page.getByRole('article')).toHaveCount(0)
   // The file stays, marked as deleted.
   expect([...(await app.files()).values()][0]).toMatch(/trashed_at: \d{4}-/)
+})
+
+test('a new line starts without bold and italic', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.press('Control+b')
+  await page.keyboard.type('bold')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('plain')
+  await page.keyboard.press('Control+i')
+  await page.keyboard.type('italic')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('plain')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Checklist' }).click()
+  await page.keyboard.press('Control+b')
+  await page.keyboard.type('bold')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('plain')
+  await expect
+    .poll(() => app.onlyBody())
+    .toBe('**bold**\n\nplain*italic*\nplain\n\n- [ ] **bold**\n- [ ] plain\n')
+})
+
+test('notes in the background stand still while one is edited', async ({ page, app }) => {
+  await setup(page, app)
+  for (const name of ['first', 'second', 'third']) {
+    await page.keyboard.press('c')
+    await page.keyboard.type(name)
+    await close(page)
+    await expect(page.getByRole('article').first()).toHaveText(new RegExp(name))
+  }
+  const places = () =>
+    page
+      .locator('article')
+      .evaluateAll((cards) =>
+        cards.map((card) => [card.textContent!.trim(), card.getBoundingClientRect().toJSON()]),
+      )
+  await page.getByRole('button', { name: 'Open note first' }).click()
+  const before = await places()
+  await editor(page).press('Control+End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('more text')
+  await saved(page)
+  expect(await places()).toEqual(before)
+  await close(page)
+  await expect(page.locator('article').first()).toContainText('more text')
+})
+
+test('links show a hand cursor', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('https://example.com ')
+  await expect(editor(page).getByRole('link')).toHaveCSS('cursor', 'pointer')
+  await close(page)
+  await expect(page.getByRole('article').getByRole('link')).toHaveCSS('cursor', 'pointer')
 })

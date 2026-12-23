@@ -15,7 +15,7 @@ You need Docker with Compose.
 git clone https://github.com/mpu3000/noteep.git && cd noteep && docker compose up -d
 ```
 
-Open <http://localhost:8090> and create the administrator account. Do this right after the first
+Open <http://localhost:8091> and create the administrator account. Do this right after the first
 start: until the account exists, anyone who can open the page can create it.
 
 To update:
@@ -34,7 +34,7 @@ Everything is optional. Set the variables in `docker-compose.yml`.
 | `PUBLIC_URL`       |         | Full address of the app. Needed only if the proxy changes the `Host` header |
 | `HISTORY_VERSIONS` | `20`    | How many recent versions of a note to keep                                  |
 | `HISTORY_DAYS`     | `5`     | From how many earlier days of editing to keep the last version              |
-| `PORT`             | `8090`  | Port inside the container                                                   |
+| `PORT`             | `8091`  | Port inside the container                                                   |
 | `DATA_DIR`         | `/data` | Data folder inside the container                                            |
 
 ## HTTPS and your own domain
@@ -43,19 +43,19 @@ With [Caddy](https://caddyserver.com) in the same Docker network, set `TRUST_PRO
 
 ```
 noteep.example.com {
-	reverse_proxy noteep:8090
+	reverse_proxy noteep:8091
 }
 ```
 
-If Caddy runs directly on the host, use `reverse_proxy localhost:8090`.
+If Caddy runs directly on the host, use `reverse_proxy localhost:8091`.
 
-**About the open port.** Port 8090 is reachable from your network over plain HTTP. That is handy at
+**About the open port.** Port 8091 is reachable from your network over plain HTTP. That is handy at
 home. On a server with a public address it means that passwords could travel unencrypted, and Docker
 usually opens the port even past a firewall like ufw. There, let only the proxy in by changing the
-port to `"127.0.0.1:8090:8090"`, or remove `ports` when Caddy shares the Docker network.
+port to `"127.0.0.1:8091:8091"`, or remove `ports` when Caddy shares the Docker network.
 
 Offline mode (planned) will work only over HTTPS or on `localhost`, never on an address like
-`http://192.168.1.10:8090`. That is a rule of the browsers.
+`http://192.168.1.10:8091`. That is a rule of the browsers.
 
 ## Your data
 
@@ -115,7 +115,7 @@ It prints a new password and signs out all devices.
 
 ## Development
 
-Node.js 26 is required. The app runs on <http://localhost:5173>, the server on port 8090.
+Node.js 26 is required. The app runs on <http://localhost:5173>, the server on port 8091.
 
 ```bash
 npm install && npm run dev

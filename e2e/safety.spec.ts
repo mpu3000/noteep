@@ -131,3 +131,17 @@ test('signing out removes unsaved text from the browser only after a warning', a
     'https://github.com/mpu3000/noteep',
   )
 })
+
+test('typing works before the notes are loaded', async ({ page, app }) => {
+  await setup(page, app)
+  await page.route('**/api/sync*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.continue()
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Take a note…' }).waitFor()
+  await page.keyboard.press('c')
+  await page.keyboard.type('very first letters')
+  await expect.poll(() => app.onlyBody()).toBe('very first letters\n')
+  await expect(editor(page)).toHaveText('very first letters')
+})

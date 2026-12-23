@@ -8,17 +8,18 @@ const read = (): string | null => {
 /** The open note is in the address, so the back button closes it. */
 class Route {
   noteId = $state(read())
-  #openedHere = false
+  /** Opened by a click or a key, not from an address. */
+  openedHere = $state(false)
 
   constructor() {
     addEventListener('hashchange', () => {
       this.noteId = read()
-      if (!this.noteId) this.#openedHere = false
+      if (!this.noteId) this.openedHere = false
     })
   }
 
   open(id: string) {
-    this.#openedHere = true
+    this.openedHere = true
     location.hash = `/note/${id}`
     this.noteId = id
   }
@@ -32,9 +33,9 @@ class Route {
   close() {
     if (!this.noteId) return
     this.noteId = null
-    if (this.#openedHere) history.back()
+    if (this.openedHere) history.back()
     else history.replaceState(null, '', location.pathname)
-    this.#openedHere = false
+    this.openedHere = false
   }
 }
 

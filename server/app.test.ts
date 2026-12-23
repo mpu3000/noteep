@@ -41,9 +41,9 @@ const send = (
   headers: Record<string, string> = {},
   target = app,
 ) =>
-  target.request(`http://localhost:8090${path}`, {
+  target.request(`http://localhost:8091${path}`, {
     method,
-    headers: { Host: 'localhost:8090', Origin: 'http://localhost:8090', ...headers },
+    headers: { Host: 'localhost:8091', Origin: 'http://localhost:8091', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
@@ -166,7 +166,7 @@ describe('protection', () => {
       'POST',
       '/api/auth/setup',
       { username: 'admin', password: PASSWORD },
-      { Host: 'noteep:8090', Origin: 'https://notes.example.com' },
+      { Host: 'noteep:8091', Origin: 'https://notes.example.com' },
       behind,
     )
     expect(response.status).toBe(200)

@@ -6,7 +6,7 @@ built, not even as a stub.
 
 ## Commands
 
-- `npm run dev`: Vite on 5173, API on 8090, data in `./data`
+- `npm run dev`: Vite on 5173, API on 8091, data in `./data`
 - `npm run check`: types, including Svelte files
 - `npm test`: unit and API tests (Vitest)
 - `npm run test:e2e`: builds the app and runs Playwright against a real server

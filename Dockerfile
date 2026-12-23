@@ -23,8 +23,8 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/server ./server
 COPY --from=build /app/shared ./shared
 COPY docker/ /usr/local/bin/
-ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_ENV=production DATA_DIR=/data PORT=8090
-EXPOSE 8090
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_ENV=production DATA_DIR=/data PORT=8091
+EXPOSE 8091
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=1s \
   CMD wget -q -O /dev/null "http://127.0.0.1:$PORT/healthz" || exit 1
 # Starts as root only to fix the owner of /data, the app itself runs as the user "node".

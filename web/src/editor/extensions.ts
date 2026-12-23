@@ -1,4 +1,6 @@
 import type { Extensions } from '@tiptap/core'
+import { Bold } from '@tiptap/extension-bold'
+import { Italic } from '@tiptap/extension-italic'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
 import StarterKit from '@tiptap/starter-kit'
@@ -10,10 +12,13 @@ import { isSafeUrl } from './markdown.ts'
 export const extensions = (): Extensions => [
   StarterKit.configure({
     blockquote: false,
+    bold: false,
     code: false,
     codeBlock: false,
+    hardBreak: { keepMarks: false },
     heading: false,
     horizontalRule: false,
+    italic: false,
     strike: false,
     trailingNode: false,
     underline: false,
@@ -27,6 +32,9 @@ export const extensions = (): Extensions => [
       HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
     },
   }),
+  // A new line starts without formatting.
+  Bold.extend({ keepOnSplit: false }),
+  Italic.extend({ keepOnSplit: false }),
   TaskList,
   TaskItem.configure({
     nested: true,

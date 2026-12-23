@@ -3,6 +3,7 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 const DELAY_MS = 3000
+const MOVE_MS = 350
 
 interface Pending {
   pos: number
@@ -10,6 +11,31 @@ interface Pending {
 }
 
 const key = new PluginKey<Pending[]>('checklistSink')
+
+/** Slides list items from their old places to the new ones after `move` changes their order. */
+const animateMove = (view: EditorView, listPos: number, index: number, move: () => void) => {
+  const rows = () => [...((view.nodeDOM(listPos) as HTMLElement | null)?.children ?? [])]
+  const top = (row: Element) => row.getBoundingClientRect().top
+  const before = rows().map(top)
+  move()
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const after = rows()
+  for (const row of after) for (const animation of row.getAnimations()) animation.cancel()
+  before.push(...before.splice(index, 1))
+  after.forEach((row, at) => {
+    const shift = (before[at] ?? top(row)) - top(row)
+    if (shift === 0) return
+    // Rows pass over each other, the background keeps their texts apart.
+    const background = 'var(--surface)'
+    row.animate(
+      [
+        { transform: `translateY(${shift}px)`, background },
+        { transform: 'none', background },
+      ],
+      { duration: MOVE_MS, easing: 'ease-in-out' },
+    )
+  })
+}
 
 /** Moves checked items to the end of their list, by default also those that still wait. */
 export const sinkCheckedItems = (view: EditorView, now = Infinity) => {
@@ -19,6 +45,7 @@ export const sinkCheckedItems = (view: EditorView, now = Infinity) => {
     if (!next) return
     const tr = state.tr.setMeta(key, next)
     const item = state.doc.nodeAt(next.pos)
+    let move = () => view.dispatch(tr)
     if (item?.type.name === 'taskItem' && item.attrs.checked) {
       const start = state.doc.resolve(next.pos)
       const target = start.end() - item.nodeSize
@@ -30,9 +57,13 @@ export const sinkCheckedItems = (view: EditorView, now = Infinity) => {
           const shift = target - next.pos
           tr.setSelection(TextSelection.create(tr.doc, from + shift, to + shift))
         }
+        // When the note is closing, nobody would see it.
+        if (now !== Infinity) {
+          move = () => animateMove(view, start.before(), start.index(), () => view.dispatch(tr))
+        }
       }
     }
-    view.dispatch(tr)
+    move()
   }
 }
 

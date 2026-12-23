@@ -89,7 +89,7 @@ Co tu není, to se nedělá. Ani jako připravená kostra „pro budoucnost“.
 
 ## Technologie a nasazení
 
-Celá appka běží jako jeden kontejner na jednom portu (výchozí 8090). Funguje přímo na `http://localhost:8090` i za Caddy na vlastní doméně.
+Celá appka běží jako jeden kontejner na jednom portu (výchozí 8091). Funguje přímo na `http://localhost:8091` i za Caddy na vlastní doméně.
 
 ### Stack
 
@@ -111,7 +111,7 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "8090:8090"
+      - "8091:8091"
     volumes:
       - ./data:/data
     # environment:                               # vše je volitelné
@@ -119,14 +119,14 @@ services:
     #   - PUBLIC_URL=https://noteep.example.cz   # jen když proxy mění hlavičku Host
 ```
 
-Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8090 }`.
+Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 ### Požadavky na nasazení
 
 - Multi-stage Dockerfile s cílovou velikostí image pod 200 MB, appka běží jako ne-root uživatel. Entrypoint se spustí jako root jen proto, aby opravil vlastníka složky `/data` (Docker ji vytváří pod rootem), a hned se práv vzdá.
 - Healthcheck endpoint `/healthz`.
 - Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty.
-- Port 8090 je dostupný ze sítě, stejně jako u jiných self-hosted aplikací. README vysvětlí, kdy ho omezit na `127.0.0.1` (veřejný server za reverzní proxy).
+- Port 8091 je dostupný ze sítě, stejně jako u jiných self-hosted aplikací. README vysvětlí, kdy ho omezit na `127.0.0.1` (veřejný server za reverzní proxy).
 - `data/` je v `.gitignore` i `.dockerignore`, aby se poznámky nedostaly do repozitáře ani do image.
 - Pozor: service worker (a tedy offline) funguje jen na HTTPS nebo na `localhost`. Přes `http://192.168.x.x` offline nepoběží. README to musí zmínit.
 
@@ -288,7 +288,7 @@ Appka vzniká v šesti fázích. Po každé musí jít spustit přes `docker com
 
 Appka je hotová, když projdou všechny tyto scénáře. Každý má mít Playwright test, pokud to jde.
 
-- [x] `git clone && docker compose up -d` a na `http://localhost:8090` se založí admin. Další kroky nejsou potřeba.
+- [x] `git clone && docker compose up -d` a na `http://localhost:8091` se založí admin. Další kroky nejsou potřeba.
 - [x] Stejný kontejner za Caddy na HTTPS doméně funguje bez změny kódu.
 - [ ] Poznámka s nadpisem, tučným textem, odkazem, checklistem a dvěma obrázky mezi odstavci se uloží. Její `.md` soubor je čitelný v textovém editoru a po restartu kontejneru vypadá stejně.
 - [x] Ruční úprava `.md` souboru na disku se po restartu projeví v appce.
@@ -317,7 +317,7 @@ Všechny otázky ze zadání jsou rozhodnuté a zapracované v textu.
 | Historie | posledních 20 verzí (nejvýš 1 za minutu) + 1 verze z každého z 5 předchozích dnů |
 | Smazání uživatele | data se přesunou do /data/deleted/\<user-id>/ |
 | Konflikty | automatické sloučení; když nejde, výrazné označení v poznámce |
-| Port | 8090, dostupný ze sítě |
+| Port | 8091, dostupný ze sítě |
 | Hledání | jen v prohlížeči, bez FTS5, `index.db` a příkazu `reindex` |
 | Originály fotek | neukládají se, stačí verze do 2560 px |
 

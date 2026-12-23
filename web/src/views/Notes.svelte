@@ -1,5 +1,6 @@
 <script lang="ts">
   import { newId } from '../../../shared/ids.ts'
+  import type { Note } from '../../../shared/types.ts'
   import { errorText } from '../api.ts'
   import NoteCard from '../components/NoteCard.svelte'
   import NoteDialog from '../components/NoteDialog.svelte'
@@ -12,6 +13,14 @@
   import type { NotesStore } from '../store/notes.svelte.ts'
 
   let { notes }: { notes: NotesStore } = $props()
+
+  let lastList: Note[] | null = null
+  /** Stands still while a note is open, so nothing moves in the background during editing. */
+  const list = $derived.by(() => {
+    if (route.noteId && lastList) return lastList
+    if (notes.loaded) lastList = notes.list
+    return notes.list
+  })
 
   const create = () => route.open(newId())
 
@@ -43,9 +52,9 @@
 
 <main>
   <button class="new" onclick={create}>{t('takeNote')}</button>
-  {#if notes.list.length > 0}
+  {#if list.length > 0}
     <div class="grid" {@attach masonry}>
-      {#each notes.list as note (note.id)}
+      {#each list as note (note.id)}
         <NoteCard {note} onopen={() => route.open(note.id)} ondelete={() => remove(note.id)} />
       {/each}
     </div>
@@ -54,7 +63,8 @@
   {/if}
 </main>
 
-{#if route.noteId && notes.loaded}
+<!-- A new note must not wait for the others, the first typed letters would get lost. -->
+{#if route.noteId && (notes.loaded || route.openedHere)}
   <NoteDialog {notes} id={route.noteId} onclose={() => route.close()} ondelete={remove} />
 {/if}
 

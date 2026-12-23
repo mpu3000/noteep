@@ -28,6 +28,8 @@ body {
 
 a {
   color: var(--link);
+  /* The editor shows a text cursor otherwise. */
+  cursor: pointer;
 }
 
 input {
