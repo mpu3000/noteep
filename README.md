@@ -93,7 +93,7 @@ and older versions are not in it. For a backup of the whole server copy the `dat
 
 ```
 data/
-  app.db                          accounts, sessions, 2FA and names of colors
+  app.db                          accounts, sessions, 2FA, names of colors, icons of labels
   app.backup.db                   safe copy of app.db, refreshed daily
   secret.key                      key to the 2FA secrets in app.db
   deleted/<user id>/              files of deleted users

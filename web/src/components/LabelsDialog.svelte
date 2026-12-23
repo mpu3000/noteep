@@ -1,19 +1,34 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { MAX_LABEL_LENGTH } from '../../../shared/types.ts'
+  import { MAX_LABEL_LENGTH, type LabelIcon } from '../../../shared/types.ts'
   import { confirmation } from '../confirm.svelte.ts'
   import { t } from '../i18n.ts'
   import { cleanLabel } from '../labels.ts'
   import { route } from '../route.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
+  import { session } from '../session.svelte.ts'
   import Icon from './Icon.svelte'
+  import IconPicker from './IconPicker.svelte'
+  import Popover from './Popover.svelte'
 
   let { notes, onclose }: { notes: NotesStore; onclose: () => void } = $props()
 
   let dialog: HTMLDialogElement
   onMount(() => dialog.showModal())
 
+  const setIcon = async (label: string, icon: LabelIcon) => {
+    if (icon === notes.labelIcon(label)) return
+    try {
+      await notes.setLabelIcon(label, icon)
+    } catch (error) {
+      session.notify(session.explain(error))
+    }
+  }
+
   const change = (from: string, to: string | null) => {
+    // A label joined with another one takes its icon, unless that one has none.
+    if (to && notes.labelIcon(to) === 'label') void setIcon(to, notes.labelIcon(from))
+    void setIcon(from, 'label')
     notes.changeLabel(from, to)
     if (route.view.name !== 'label' || route.view.label !== from) return
     route.go(to ? { name: 'label', label: to } : { name: 'notes' })
@@ -64,6 +79,9 @@
     </div>
     {#each notes.labels as label (label)}
       <div class="label">
+        <Popover icon={notes.labelIcon(label)} label={t('labelIcon', { label })}>
+          <IconPicker value={notes.labelIcon(label)} onchange={(icon) => setIcon(label, icon)} />
+        </Popover>
         <input
           value={label}
           aria-label={t('renameLabel', { label })}
@@ -108,7 +126,7 @@
   .content {
     display: grid;
     gap: 8px;
-    padding: 12px 12px 20px 20px;
+    padding: 12px 12px 20px;
   }
   .top,
   .label {
@@ -118,6 +136,7 @@
   }
   h2 {
     flex: 1;
+    padding-left: 8px;
     font-size: 18px;
   }
   input {

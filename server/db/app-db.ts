@@ -55,6 +55,12 @@ const MIGRATIONS = [
      name TEXT NOT NULL,
      PRIMARY KEY (user_id, color)
    ) STRICT, WITHOUT ROWID;`,
+  `CREATE TABLE label_icons (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     label TEXT NOT NULL,
+     icon TEXT NOT NULL,
+     PRIMARY KEY (user_id, label)
+   ) STRICT, WITHOUT ROWID;`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')

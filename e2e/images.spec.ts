@@ -56,9 +56,11 @@ test('images between paragraphs survive a restart', async ({ page, app }) => {
   await app.stop()
   await app.start()
   await page.reload()
-  const thumbnail = page.getByRole('article').locator('img')
-  await expect(thumbnail).toHaveCount(1)
-  await expect.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400)
+  const thumbnails = page.getByRole('article').locator('img')
+  await expect(thumbnails).toHaveCount(2)
+  await expect
+    .poll(() => thumbnails.last().evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(400)
   await page.getByRole('article').click()
   await expect(images(page)).toHaveCount(2)
   await expect
@@ -68,6 +70,23 @@ test('images between paragraphs survive a restart', async ({ page, app }) => {
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
     .toBe(600)
+})
+
+test('a card shows four images and the number of others', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  const colors = ['red', 'blue', 'green', 'gray', 'pink', 'black']
+  await page
+    .getByLabel('Add image')
+    .setInputFiles(await Promise.all(colors.map((color) => picture(color))))
+  await expect(images(page)).toHaveCount(6)
+  await saved(page)
+  await close(page)
+  await expect(page.getByRole('article').locator('img')).toHaveCount(4)
+  await expect(page.getByRole('article').getByText('+2')).toBeVisible()
+  const { x, y } = (await page.getByRole('article').locator('img').first().boundingBox())!
+  await page.mouse.click(x + 40, y + 40)
+  await expect(images(page)).toHaveCount(6)
 })
 
 test('a card shows a phone screenshot with a blank middle', async ({ page, app }) => {

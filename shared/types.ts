@@ -15,10 +15,41 @@ export type Color = (typeof COLORS)[number]
 /** Only the colors that the user has named. */
 export type ColorNames = Partial<Record<Color, string>>
 
+/** Icons for labels, the first one is the usual one. */
+export const LABEL_ICONS = [
+  'label',
+  'home',
+  'work',
+  'school',
+  'people',
+  'calendar',
+  'cart',
+  'food',
+  'money',
+  'gift',
+  'heart',
+  'star',
+  'book',
+  'idea',
+  'music',
+  'game',
+  'sport',
+  'health',
+  'travel',
+  'car',
+  'pet',
+  'plant',
+  'tool',
+  'code',
+] as const
+export type LabelIcon = (typeof LABEL_ICONS)[number]
+
 export interface NoteMeta {
   color: Color
   labels: string[]
   pinned: boolean
+  /** Place among pinned notes. Those without one come first. */
+  pinOrder: number | null
   archived: boolean
   trashedAt: string | null
 }
@@ -54,6 +85,8 @@ export interface SyncResponse {
   /** Notes deleted for good. With `reset` all of them since ever. */
   deleted: string[]
   colorNames: ColorNames
+  /** Pairs, because a label can be called anything. */
+  labelIcons: [string, LabelIcon][]
 }
 
 /** An older version of a note. */

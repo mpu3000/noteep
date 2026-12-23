@@ -11,6 +11,7 @@ import {
   MAX_IMAGE_BYTES,
   type Color,
   type ColorNames,
+  type LabelIcon,
   type Note,
   type NoteMeta,
   type User,
@@ -83,6 +84,8 @@ export class NotesStore {
   uploads = $state(0)
   loaded = $state(false)
   colorNames = $state.raw<ColorNames>({})
+  #labelIcons = $state.raw<[string, LabelIcon][]>([])
+  readonly #iconOf = $derived(new Map(this.#labelIcons))
 
   readonly status: SaveStatus = $derived.by(() => {
     if (this.#drafts.size === 0) return this.uploads > 0 ? 'saving' : 'saved'
@@ -96,6 +99,13 @@ export class NotesStore {
       .map((id) => this.get(id))
       .filter((note) => note !== undefined)
       .sort((a, b) => this.#order(b).localeCompare(this.#order(a)) || b.id.localeCompare(a.id)),
+  )
+
+  /** In the order made by the user. Those pinned since then are first. */
+  readonly pinned: Note[] = $derived(
+    this.all
+      .filter((note) => note.pinned && !note.archived && !note.trashedAt)
+      .sort((a, b) => (a.pinOrder ?? -1) - (b.pinOrder ?? -1)),
   )
 
   /** Labels exist only on notes, there is no separate list. */
@@ -163,6 +173,7 @@ export class NotesStore {
       color: 'default',
       labels: [],
       pinned: false,
+      pinOrder: null,
       archived: false,
       trashedAt: null,
       revision: 0,
@@ -245,7 +256,9 @@ export class NotesStore {
   }
 
   /** Changes color, labels and other properties. Shown at once and saved like any other edit. */
-  update(id: string, meta: Partial<NoteMeta>) {
+  update(id: string, change: Partial<NoteMeta>) {
+    // A note pinned again starts at the top.
+    const meta = 'pinned' in change ? { pinOrder: null, ...change } : change
     const note = this.#notes.get(id)
     const previous = this.#drafts.get(id)
     if (!note && !previous) return
@@ -260,6 +273,26 @@ export class NotesStore {
       },
       0,
     )
+  }
+
+  /** Puts a pinned note right before or after another one. */
+  movePinned(id: string, targetId: string, after: boolean) {
+    const ids = this.pinned.map((note) => note.id).filter((other) => other !== id)
+    ids.splice(ids.indexOf(targetId) + (after ? 1 : 0), 0, id)
+    // From now on all of them have a place, so an edit does not move any.
+    ids.forEach((item, pinOrder) => {
+      if (this.get(item)?.pinOrder !== pinOrder) this.update(item, { pinOrder })
+    })
+  }
+
+  labelIcon(label: string): LabelIcon {
+    return this.#iconOf.get(label) ?? 'label'
+  }
+
+  /** Throws when the server did not save it. */
+  async setLabelIcon(label: string, icon: LabelIcon): Promise<void> {
+    await api.setLabelIcon(label, icon)
+    this.#labelIcons = [...new Map(this.#labelIcons).set(label, icon)]
   }
 
   /** Renames a label on all notes, or removes it when `to` is null. */
@@ -378,8 +411,9 @@ export class NotesStore {
 
   async #sync() {
     try {
-      const { cursor, reset, notes, deleted, colorNames } = await api.sync(this.#cursor)
+      const { cursor, reset, notes, deleted, colorNames, labelIcons } = await api.sync(this.#cursor)
       if (!isSame(colorNames, this.colorNames)) this.colorNames = colorNames
+      if (!isSame(labelIcons, this.#labelIcons)) this.#labelIcons = labelIcons
       if (reset) {
         const ids = new Set(notes.map((note) => note.id))
         for (const id of [...this.#notes.keys()]) if (!ids.has(id)) this.#notes.delete(id)

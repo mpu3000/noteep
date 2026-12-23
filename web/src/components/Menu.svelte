@@ -35,7 +35,7 @@
   {#if notes.labels.length > 0}
     <div class="group" role="group" aria-label={t('labels')}>
       {#each notes.labels as label (label)}
-        {@render item({ name: 'label', label }, 'label', label)}
+        {@render item({ name: 'label', label }, notes.labelIcon(label), label)}
       {/each}
     </div>
   {/if}

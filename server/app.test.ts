@@ -836,3 +836,51 @@ describe('names of colors', () => {
     expect((await send('PUT', '/api/color-names/red', { name: 'x' })).status).toBe(401)
   })
 })
+
+describe('icons of labels', () => {
+  it('belong to one user and are checked', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const put = (label: unknown, icon: unknown) =>
+      send('PUT', '/api/label-icons', { label, icon }, { Cookie })
+    const icons = async (Cookie: string) =>
+      (await (await send('GET', '/api/sync', undefined, { Cookie })).json()).labelIcons
+    expect((await put(' __proto__ ', 'cart')).status).toBe(204)
+    await put('Home', 'home')
+    expect(await icons(Cookie)).toEqual([
+      ['Home', 'home'],
+      ['__proto__', 'cart'],
+    ])
+    expect(await icons(other)).toEqual([])
+    await put('Home', 'label')
+    expect(await icons(Cookie)).toEqual([['__proto__', 'cart']])
+    for (const [label, icon] of [
+      ['', 'home'],
+      [5, 'home'],
+      ['x'.repeat(101), 'home'],
+      ['x', 'nope'],
+      ['x', undefined],
+    ]) {
+      expect((await put(label, icon)).status).toBe(400)
+    }
+  })
+})
+
+describe('order of pinned notes', () => {
+  it('is stored in the note and checked', async () => {
+    const Cookie = await setup()
+    const id = newId()
+    const put = (body: object) => send('PUT', `/api/notes/${id}`, body, { Cookie })
+    const path = join(dir, 'users', idOf('admin'), 'notes', `${id}.md`)
+    await put(content('x'))
+    expect(await readFile(path, 'utf8')).not.toContain('pin_order')
+    const note = await (await put({ meta: { pinned: true, pinOrder: 3 } })).json()
+    expect(note).toMatchObject({ pinned: true, pinOrder: 3 })
+    expect(await readFile(path, 'utf8')).toContain('pin_order: 3\n')
+    for (const pinOrder of [-1, 1.5, '1', {}]) {
+      expect((await put({ meta: { pinOrder } })).status).toBe(400)
+    }
+    await put({ meta: { pinOrder: null } })
+    expect(await readFile(path, 'utf8')).not.toContain('pin_order')
+  })
+})

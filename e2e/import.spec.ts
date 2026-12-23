@@ -102,7 +102,7 @@ test('notes from Google Keep are imported once, with everything', async ({ page,
   ])
   await dialog.getByRole('button', { name: 'Done' }).click()
 
-  await page.getByRole('link', { name: 'Notes', exact: true }).click()
+  await page.getByRole('link', { name: 'All notes' }).click()
   const cards = page.getByRole('article')
   await expect(cards).toHaveCount(2)
   await expect(cards.first()).toContainText('Trip')
@@ -165,7 +165,7 @@ test('images are found anywhere in the ZIP and added later when they were missin
     'elsewhere The file elsewhere.jpg is not in the ZIP.',
   )
   await dialog.getByRole('button', { name: 'Done' }).click()
-  await page.getByRole('link', { name: 'Notes', exact: true }).click()
+  await page.getByRole('link', { name: 'All notes' }).click()
   await page.getByRole('article').filter({ hasText: 'edited' }).click()
   await page.getByLabel('Title').fill('Mine')
   await page.keyboard.press('Escape')

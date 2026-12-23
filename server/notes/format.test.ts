@@ -11,6 +11,7 @@ const note = (changes: Partial<StoredNote> = {}): StoredNote => {
     color: 'yellow',
     labels: ['domov', 'nákup'],
     pinned: true,
+    pinOrder: 2,
     archived: false,
     trashedAt: null,
     created: '2026-12-18T10:15:00.000Z',
@@ -31,6 +32,7 @@ title: Nákup na víkend
 color: yellow
 labels: [domov, nákup]
 pinned: true
+pin_order: 2
 archived: false
 trashed_at: null
 created: 2026-12-18T10:15:00.000Z

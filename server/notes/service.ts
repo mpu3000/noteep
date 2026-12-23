@@ -75,7 +75,7 @@ export class NoteService {
     log.info(`Loaded ${count} notes`)
   }
 
-  sync(userId: string, since: string | undefined): Omit<SyncResponse, 'colorNames'> {
+  sync(userId: string, since: string | undefined): Omit<SyncResponse, 'colorNames' | 'labelIcons'> {
     const [epoch, seqText] = (since ?? '').split('.')
     const seq = Number(seqText)
     const reset = epoch !== this.#epoch || !Number.isInteger(seq)
@@ -239,6 +239,7 @@ export class NoteService {
       color: 'default',
       labels: [],
       pinned: false,
+      pinOrder: null,
       archived: false,
       created: request.created ?? now.toISOString(),
       extra: {},
@@ -255,7 +256,7 @@ export class NoteService {
     }
     const metaChanged =
       current !== null &&
-      (['color', 'labels', 'pinned', 'archived', 'trashedAt'] as const).some(
+      (['color', 'labels', 'pinned', 'pinOrder', 'archived', 'trashedAt'] as const).some(
         (key) => JSON.stringify(next[key]) !== JSON.stringify(current[key]),
       )
     if (current && !contentChanged && !metaChanged) {

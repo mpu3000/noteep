@@ -18,15 +18,18 @@
     /** Words of the search, highlighted on the card. */
     words: string[]
     onopen: () => void
+    /** Its place can be changed, see `reorder`. */
+    movable?: boolean
   }
-  let { notes, note, words, onopen }: Props = $props()
+  let { notes, note, words, onopen, movable = false }: Props = $props()
 
   const MAX_LINES = 20
   const MAX_LENGTH = 800
 
-  const image = $derived(note.broken ? undefined : findAttachments(note.body)[0])
-  /** File whose thumbnail is missing or narrower than the card, the full image is shown instead. */
-  let withoutThumbnail = $state('')
+  const MAX_IMAGES = 4
+  const images = $derived(note.broken ? [] : findAttachments(note.body))
+  /** Files whose thumbnail is missing or too narrow here, the full image is shown instead. */
+  let withoutThumbnail = $state<string[]>([])
   const text = $derived(note.body.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*(\n+|$)/gm, ''))
   const cut = (from: number) => {
     const start = text.slice(from).split('\n').slice(0, MAX_LINES).join('\n')
@@ -38,22 +41,39 @@
   const start = $derived(previewStart(note.title, text, cut(0), words))
   const preview = $derived(cut(start))
   const skippedTasks = $derived(start && taskItems(parseMarkdown(text.slice(0, start))).length)
-  const name = $derived(note.title || text.slice(0, 60) || t(image ? 'image' : 'emptyNote'))
+  const name = $derived(
+    note.title || text.slice(0, 60) || t(images.length > 0 ? 'image' : 'emptyNote'),
+  )
 </script>
 
 <article data-color={note.color}>
-  <button class="open" aria-label={t('openNote', { title: name })} onclick={onopen}></button>
-  {#if image}
-    <img
-      src={attachmentUrl(image, withoutThumbnail !== image.file)}
-      alt=""
-      loading="lazy"
-      onerror={() => (withoutThumbnail = image.file)}
-      onload={(event) => {
-        const { naturalWidth, clientWidth } = event.currentTarget as HTMLImageElement
-        if (naturalWidth < clientWidth) withoutThumbnail = image.file
-      }}
-    />
+  <button
+    class="open"
+    aria-label={t('openNote', { title: name })}
+    aria-keyshortcuts={movable ? 'Shift+ArrowLeft Shift+ArrowRight' : undefined}
+    onclick={onopen}
+  ></button>
+  {#if images.length > 0}
+    <div class={['images', { several: images.length > 1 }]}>
+      {#each images.slice(0, MAX_IMAGES) as { noteId, file }, index (index)}
+        <img
+          src={attachmentUrl({ noteId, file }, !withoutThumbnail.includes(file))}
+          alt=""
+          loading="lazy"
+          onerror={() => {
+            if (!withoutThumbnail.includes(file)) withoutThumbnail.push(file)
+          }}
+          onload={(event) => {
+            const { naturalWidth, clientWidth } = event.currentTarget as HTMLImageElement
+            const tooNarrow = naturalWidth < clientWidth
+            if (tooNarrow && !withoutThumbnail.includes(file)) withoutThumbnail.push(file)
+          }}
+        />
+      {/each}
+      {#if images.length > MAX_IMAGES}
+        <span class="more">+{images.length - MAX_IMAGES}</span>
+      {/if}
+    </div>
   {/if}
   <div class="content">
     {#if note.title}<h2><Highlight parts={splitByMatches([note.title], words)[0]!} /></h2>{/if}
@@ -72,7 +92,7 @@
         />
         {#if start + preview.length < text.length}<p>…</p>{/if}
       </div>
-    {:else if !note.title && !image}
+    {:else if !note.title && images.length === 0}
       <p class="empty">{t('emptyNote')}</p>
     {/if}
     <Labels labels={note.labels} links={!note.trashedAt} />
@@ -104,10 +124,41 @@
     width: 100%;
     /* A screenshot of a phone fits whole. Much longer images show their top, the middle can be blank. */
     max-height: 900px;
-    border-bottom: 1px solid var(--border);
-    border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
     object-fit: cover;
     object-position: top;
+  }
+  .images {
+    border-bottom: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+    overflow: hidden;
+  }
+  /* Two in a row. When there are three, the first one is wide. */
+  .several {
+    position: relative;
+    /* A click belongs to the button below, which opens the note. */
+    pointer-events: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+  .several img {
+    aspect-ratio: 1;
+    object-position: center;
+  }
+  .several img:first-child:nth-last-child(3) {
+    grid-column: span 2;
+    aspect-ratio: 2;
+  }
+  .more {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 1px 8px;
+    border-radius: var(--radius);
+    background: var(--text);
+    color: var(--surface);
+    font-size: 14px;
+    font-weight: 600;
   }
   .content {
     display: grid;

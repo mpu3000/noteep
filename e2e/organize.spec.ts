@@ -172,8 +172,136 @@ test('a color can have a name', async ({ page, app }) => {
   await act(page, 'colored', 'Color')
   await expect(picker.getByRole('button', { name: 'Urgent' })).toHaveText('Urgent')
   await page.keyboard.press('Escape')
-  await rename('')
+  await page.getByRole('button', { name: 'Name the color' }).click()
+  await page.getByRole('button', { name: 'Remove name' }).click()
   await expect(page.getByRole('heading', { name: 'Teal' })).toBeVisible()
+  await page.getByRole('button', { name: 'Name the color' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove name' })).toHaveCount(0)
+})
+
+test('pinned notes can be put in order', async ({ page, app, browser }) => {
+  await setup(page, app)
+  for (const name of ['one', 'two', 'three']) {
+    await write(page, name)
+    await act(page, name, 'Pin')
+  }
+  await write(page, 'other')
+  const order = (...names: string[]) => expect(page.getByRole('article')).toHaveText(names)
+  await order('three', 'two', 'one', 'other')
+
+  const center = async (name: string, on = page) => {
+    const { x, y, width, height } = (await card(on, name).boundingBox())!
+    return { x: x + width / 2, y: y + height / 2, left: x + 20 }
+  }
+  const drag = async (from: string, to: string) => {
+    const [a, b] = [await center(from), await center(to)]
+    await page.mouse.move(a.x, a.y)
+    await page.mouse.down()
+    await page.mouse.move(b.left, b.y, { steps: 5 })
+  }
+  await drag('one', 'three')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await order('three', 'two', 'one', 'other')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await drag('one', 'three')
+  await page.mouse.up()
+  await order('one', 'three', 'two', 'other')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // An edit does not move a note that has its place.
+  await card(page, 'two').click()
+  await page.getByLabel('Title').fill('2')
+  await saved(page)
+  await close(page)
+  await order('one', 'three', '2 two', 'other')
+
+  await card(page, 'one').getByRole('button', { name: /^Open/ }).focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  await order('three', 'one', '2 two', 'other')
+  await page.keyboard.press('Shift+ArrowRight')
+  await order('three', '2 two', 'one', 'other')
+  await expect.poll(() => file(app, 'one')).toContain('pin_order: 2')
+  await page.reload()
+  await order('three', '2 two', 'one', 'other')
+
+  // With a finger after a long press, otherwise the page scrolls.
+  const context = await browser.newContext({
+    baseURL: app.url,
+    viewport: { width: 390, height: 700 },
+    hasTouch: true,
+    isMobile: true,
+    storageState: await page.context().storageState(),
+  })
+  const phone = await context.newPage()
+  await phone.goto('/')
+  const [a, b] = [await center('one', phone), await center('three', phone)]
+  const client = await context.newCDPSession(phone)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: y === undefined ? [] : [{ x: a.x, y }],
+    })
+  await touch('touchStart', a.y)
+  await phone.waitForTimeout(600)
+  for (let i = 1; i <= 5; i++) await touch('touchMove', a.y + ((b.y - 20 - a.y) * i) / 5)
+  await touch('touchEnd')
+  await expect(phone.getByRole('article')).toHaveText(['one', 'three', '2 two', 'other'])
+  await expect(phone.getByRole('dialog')).toHaveCount(0)
+  await context.close()
+
+  // Pinned again, it starts at the top.
+  await act(page, 'three', 'Unpin')
+  await expect.poll(() => file(app, 'three')).not.toContain('pin_order')
+  await act(page, 'three', 'Pin')
+  await expect(page.getByRole('article').first()).toHaveText('three')
+})
+
+test('a label can have an icon, which stays when it is renamed', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'milk')
+  await act(page, 'milk', 'Labels')
+  await page.getByRole('textbox', { name: 'New label' }).fill('constructor')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  const icon = (name: string) =>
+    page.getByRole('navigation').getByRole('link', { name }).locator('path').getAttribute('d')
+  const usual = await icon('constructor')
+  await menu(page, 'constructor')
+  await page.getByRole('button', { name: 'Edit labels' }).click()
+  await page.getByRole('button', { name: 'Icon of the label constructor' }).click()
+  await page.getByRole('button', { name: 'Shopping' }).click()
+  await expect.poll(() => icon('constructor')).not.toBe(usual)
+  const cart = await icon('constructor')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').getByRole('textbox').fill('Shop')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => icon('Shop')).toBe(cart)
+  await saved(page).catch(() => {})
+  await expect.poll(() => file(app, 'milk')).toContain('Shop')
+  await page.reload()
+  await expect.poll(() => icon('Shop')).toBe(cart)
+})
+
+test('buttons for a new note appear on a wide screen after scrolling', async ({ page, app }) => {
+  await setup(page, app)
+  await page.setViewportSize({ width: 1200, height: 400 })
+  await page.evaluate(async () => {
+    const body = JSON.stringify({
+      content: { title: '', body: 'line\n'.repeat(40), baseHash: null },
+    })
+    await fetch('/api/notes/01JF8Z3K9Q4R5S6T7V8W9X1004', { method: 'PUT', body })
+  })
+  await page.reload()
+  await expect(card(page, 'line')).toBeVisible()
+  const buttons = page.getByRole('button', { name: /Take a note|New checklist/ })
+  await expect(buttons).toHaveCount(2)
+  await page.mouse.move(700, 300)
+  await page.mouse.wheel(0, 300)
+  await expect(buttons).toHaveCount(4)
+  await page.getByRole('button', { name: 'New checklist' }).last().click()
+  await expect(editor(page).getByRole('checkbox')).toBeVisible()
 })
 
 test('an open note has formatting above the text and its actions below', async ({ page, app }) => {
@@ -236,7 +364,7 @@ test('the trash restores notes and deletes them forever', async ({ page, app }) 
   await expect(page.getByText('The trash is empty')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
   expect((await app.files()).size).toBe(1)
-  await menu(page, 'Notes')
+  await menu(page, 'All notes')
   await expect(card(page, 'one')).toBeVisible()
 })
 

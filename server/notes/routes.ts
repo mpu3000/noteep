@@ -3,19 +3,21 @@ import { bodyLimit } from 'hono/body-limit'
 import { isId } from '../../shared/ids.ts'
 import {
   COLORS,
+  LABEL_ICONS,
   MAX_BODY_LENGTH,
   MAX_COLOR_NAME_LENGTH,
   MAX_LABEL_LENGTH,
   MAX_LABELS,
   MAX_TITLE_LENGTH,
   type Color,
+  type LabelIcon,
   type NoteMeta,
   type PutNoteRequest,
   type SyncResponse,
 } from '../../shared/types.ts'
 import { fail, readJson, type AppEnv } from '../http/context.ts'
 import { cleanLabels } from './format.ts'
-import type { ColorNameStore } from './color-names.ts'
+import type { LookStore } from './looks.ts'
 import type { NoteService, PutResult } from './service.ts'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -24,12 +26,16 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isDate = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(value) && !!Date.parse(value)
 
+const isPlace = (value: unknown): value is number | null =>
+  value === null || (Number.isSafeInteger(value) && (value as number) >= 0)
+
 const parseMeta = (value: unknown): Partial<NoteMeta> | null => {
   if (!isObject(value)) return null
   const meta: Partial<NoteMeta> = {}
   for (const [key, item] of Object.entries(value)) {
     if ((key === 'pinned' || key === 'archived') && typeof item === 'boolean') meta[key] = item
     else if (key === 'color' && COLORS.includes(item as Color)) meta.color = item as Color
+    else if (key === 'pinOrder' && isPlace(item)) meta.pinOrder = item
     else if (key === 'trashedAt' && (item === null || isDate(item))) meta.trashedAt = item
     else if (
       key === 'labels' &&
@@ -79,14 +85,15 @@ const answer = (c: Context<AppEnv>, result: PutResult) => {
 }
 
 /** Mounted behind `requireUser`. Every call is limited to the signed-in user's folder. */
-export const noteRoutes = (notes: NoteService, colorNames: ColorNameStore) => {
+export const noteRoutes = (notes: NoteService, looks: LookStore) => {
   const app = new Hono<AppEnv>()
 
   app.get('/sync', (c) => {
     const { id } = c.get('user')
     return c.json<SyncResponse>({
       ...notes.sync(id, c.req.query('since')),
-      colorNames: colorNames.get(id),
+      colorNames: looks.colorNames(id),
+      labelIcons: looks.labelIcons(id),
     })
   })
 
@@ -102,7 +109,21 @@ export const noteRoutes = (notes: NoteService, colorNames: ColorNameStore) => {
       }
       const clean = name.trim().replace(/\s+/g, ' ')
       if (clean.length > MAX_COLOR_NAME_LENGTH) return fail(c, 400, 'bad_request')
-      colorNames.set(c.get('user').id, color, clean)
+      looks.setColorName(c.get('user').id, color, clean)
+      return c.body(null, 204)
+    },
+  )
+
+  app.put(
+    '/label-icons',
+    bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }),
+    async (c) => {
+      const { label, icon } = (await readJson(c)) ?? {}
+      const [clean] = typeof label === 'string' ? cleanLabels([label]) : []
+      if (!clean || clean.length > MAX_LABEL_LENGTH || !LABEL_ICONS.includes(icon as LabelIcon)) {
+        return fail(c, 400, 'bad_request')
+      }
+      looks.setLabelIcon(c.get('user').id, clean, icon as LabelIcon)
       return c.body(null, 204)
     },
   )

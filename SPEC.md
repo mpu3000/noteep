@@ -39,16 +39,19 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje.
 - Na telefonu je jedna karta na řádek, v nastavení jde zapnout dvě. Novou poznámku tam zakládá plovoucí tlačítko.
-- Řazení podle poslední úpravy, nejnovější nahoře.
+- Řazení podle poslední úpravy, nejnovější nahoře. Připnuté poznámky jde přetahovat (na dotykovém zařízení po delším podržení, z klávesnice Shift a šipky). Po prvním přetažení drží své místo i po úpravě, nově připnutá je první.
+- Na počítači se po odrolování objeví stejná plovoucí tlačítka pro novou poznámku a checklist jako na telefonu.
+- Víc obrázků v poznámce ukáže kartička jako mřížku nejvýš čtyř, u dalších je jejich počet („+2“).
 
 ### Levé menu
 
-- Poznámky
+- Všechny poznámky (All notes)
 - Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat.
 - Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
 - Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
 - Štítky a barvy v menu nemají mezinadpisy. Úprava štítků se otevírá tužkou u nadpisu, když je štítek otevřený.
 - Barvy: kliknutí na barvu filtruje. Druhé kliknutí na barvu poznámky ji zase odbarví. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
+- Štítku jde v úpravě štítků vybrat ikonu z pevné sady. Ukazuje se v menu, patří uživateli a platí na všech zařízeních.
 - Barvu jde pojmenovat tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
 - Archiv a Koš
 - Nastavení, úplně dole
@@ -146,13 +149,13 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 ## Ukládání dat na disku
 
-Zdrojem pravdy pro poznámky jsou soubory. Server je při startu načte do paměti, žádný index na disku není. V SQLite (`app.db`) jsou jen účty, sessions, názvy barev a seznam trvale smazaných poznámek.
+Zdrojem pravdy pro poznámky jsou soubory. Server je při startu načte do paměti, žádný index na disku není. V SQLite (`app.db`) jsou jen účty, sessions, názvy barev, ikony štítků a seznam trvale smazaných poznámek.
 
 ### Struktura složky `/data`
 
 ```
 /data/
-  app.db                          # účty, sessions, 2FA, názvy barev, trvale smazané poznámky
+  app.db                          # účty, sessions, 2FA, názvy barev, ikony štítků, trvale smazané poznámky
   app.backup.db                   # denní konzistentní kopie app.db
   secret.key                      # klíč k TOTP tajemstvím (od fáze 4)
   deleted/<user-id>/              # data smazaných uživatelů
@@ -193,6 +196,7 @@ Recept, který chci zkusit:
 - Odkaz na obrázek je cesta relativní k souboru poznámky, takže soubor dává smysl i mimo appku.
 - Zápis je atomický: zapsat do dočasného souboru, fsync a pak přejmenovat. Když dojde místo, původní soubor zůstane nedotčený a klient ukáže, že uloženo není.
 - Neznámá pole ve frontmatteru se zachovají.
+- `pin_order` je místo mezi připnutými poznámkami. V souboru je, jen když uživatel pořadí změnil.
 - Štítky jsou jen řetězce ve frontmatteru. Seznam štítků v menu se skládá z načtených poznámek.
 
 ### Obrázky
@@ -312,7 +316,7 @@ Appka je hotová, když projdou všechny tyto scénáře. Každý má mít Playw
 - [x] Dva uživatelé navzájem nevidí poznámky ani obrázky, ani při hádání URL.
 - [x] Přihlášení s 2FA funguje s kódem z aplikace i se záložním kódem. Uživatel bez 2FA se přihlásí jen heslem.
 - [x] Obnovení starší verze z historie vrátí text i obrázky.
-- [ ] Import reálného Takeout ZIPu přenese text, checklisty, štítky, barvy a obrázky.
+- [x] Import reálného Takeout ZIPu přenese text, checklisty, štítky, barvy a obrázky.
 - [ ] Offline (DevTools → Offline): appka se otevře, jde vytvořit poznámku s obrázkem a hledat. Po návratu online se vše odešle.
 - [ ] Souběžné úpravy různých řádků téže poznámky na dvou zařízeních (jedno offline) se sloučí samy. Úpravy stejného řádku skončí výrazně označeným konfliktem, ne ztrátou textu.
 - [ ] Appka jde nainstalovat jako PWA na Android i iOS.
