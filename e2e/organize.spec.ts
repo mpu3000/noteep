@@ -80,6 +80,8 @@ test('joining two labels needs a confirmation', async ({ page, app }) => {
     await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
   }
+  await expect(page.getByRole('button', { name: 'Edit labels' })).toHaveCount(0)
+  await menu(page, 'Work')
   await page.getByRole('button', { name: 'Edit labels' }).click()
   const field = page.getByRole('textbox', { name: 'Rename the label Work' })
   await field.fill('home')
@@ -118,6 +120,13 @@ test('the new note button is in the middle of a wide screen', async ({ page, app
     return (left + right - page.left - page.right) / 2
   })
   expect(Math.abs(middle)).toBeLessThan(1)
+  // The search is right above it and equally wide.
+  const box = (selector: string) =>
+    page.locator(selector).evaluate((element) => {
+      const { left, width } = element.getBoundingClientRect()
+      return [Math.round(left), Math.round(width)]
+    })
+  expect(await box('[role=search]')).toEqual(await box('main .new'))
 })
 
 test('a color shows on the card and filters', async ({ page, app }) => {
@@ -354,6 +363,14 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Undo' }).tap()
     await expect(page.getByRole('article')).toHaveCount(2)
   })
+})
+
+test('a phone has a button for a new checklist', async ({ page, app }) => {
+  await page.setViewportSize({ width: 360, height: 700 })
+  await setup(page, app)
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await page.keyboard.type('milk')
+  await expect.poll(() => app.onlyBody()).toBe('- [ ] milk\n')
 })
 
 test('a new note can start as a checklist', async ({ page, app }) => {

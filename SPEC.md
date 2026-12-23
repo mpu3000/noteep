@@ -44,8 +44,9 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 - Poznámky
 - Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat.
-- Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist.
-- Štítky a barvy v menu nemají mezinadpisy. Úprava štítků je nenápadný text pod nimi.
+- Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
+- Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
+- Štítky a barvy v menu nemají mezinadpisy. Úprava štítků se otevírá tužkou u nadpisu, když je štítek otevřený.
 - Barvy: kliknutí na barvu filtruje. Druhé kliknutí na barvu poznámky ji zase odbarví. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
 - Archiv a Koš
 - Nastavení, úplně dole
@@ -68,7 +69,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Historie úprav
 
-- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit. Otevírá se kliknutím na čas uložení v otevřené poznámce. Verze se stejným textem, jako má poznámka teď (typicky ta obnovená), je v seznamu tučně.
+- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit. Otevírá se kliknutím na čas uložení v otevřené poznámce. Verze se stejným textem, jako má poznámka teď (typicky ta obnovená), je v seznamu tučně. U ostatních je počet řádků, které by obnovení přidalo a odebralo. Volba mezi porovnáním a prostým zobrazením se pamatuje v zařízení.
 - Obnovení vrátí nadpis, text a obrázky. Barva, štítky a připnutí zůstanou. Nahrazený text se vždy uloží jako další verze, takže jde vrátit i samotné obnovení.
 - Nová verze vznikne nejvýš jednou za minutu úprav, ne při každém auto-save. Ukládá se vždy stav před úpravou.
 - Uchovává se posledních 20 verzí a k tomu poslední verze z každého z 5 předchozích dnů úpravy (obojí lze nastavit proměnnou prostředí).

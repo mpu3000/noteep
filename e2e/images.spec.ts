@@ -99,6 +99,9 @@ test('a card shows a phone screenshot with a blank middle', async ({ page, app }
   // Nothing is cut off at the bottom.
   const box = (await image.boundingBox())!
   expect(box.height / box.width).toBeCloseTo(844 / 390, 1)
+  // On a phone it leaves room for other notes.
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect.poll(async () => (await image.boundingBox())!.height).toBe(480)
 })
 
 test('a card shows the full image when its thumbnail is missing', async ({ page, app }) => {

@@ -44,3 +44,9 @@ export const formatTime = (iso: string): string => {
     ...(!isThisYear && { year: 'numeric' }),
   }).format(value)
 }
+
+/** Among other days a time alone would not be clear. */
+export const formatDayTime = (iso: string): string =>
+  new Date(iso).toDateString() === new Date().toDateString()
+    ? t('todayAt', { time: formatTime(iso) })
+    : formatTime(iso)

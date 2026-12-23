@@ -3,6 +3,7 @@ export type Theme = 'system' | 'light' | 'dark'
 const THEME_KEY = 'noteep:theme'
 const LANGUAGE_KEY = 'noteep:language'
 const COLUMNS_KEY = 'noteep:two-columns'
+const COMPARE_KEY = 'noteep:whole-versions'
 
 const read = (key: string) => {
   try {
@@ -25,6 +26,7 @@ const write = (key: string, value: string | null) => {
 class Settings {
   #theme = $state<Theme>('system')
   #twoOnPhone = $state(read(COLUMNS_KEY) !== null)
+  #compareVersions = $state(read(COMPARE_KEY) === null)
   readonly language = read(LANGUAGE_KEY)
 
   constructor() {
@@ -52,6 +54,16 @@ class Settings {
   set twoOnPhone(value: boolean) {
     this.#twoOnPhone = value
     write(COLUMNS_KEY, value ? '1' : null)
+  }
+
+  /** Older versions show what is different, or just the version itself. */
+  get compareVersions() {
+    return this.#compareVersions
+  }
+
+  set compareVersions(value: boolean) {
+    this.#compareVersions = value
+    write(COMPARE_KEY, value ? null : '1')
   }
 
   /** Null follows the browser. Texts are read once, so the page starts again. */

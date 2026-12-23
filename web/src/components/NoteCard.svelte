@@ -151,6 +151,10 @@
     display: none;
   }
   @media (max-width: 599px) {
+    /* One card must not fill the whole screen. */
+    img {
+      max-height: 60svh;
+    }
     .content {
       padding: 12px;
     }

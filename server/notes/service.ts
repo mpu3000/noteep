@@ -1,13 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { findAttachments, type AttachmentRef } from '../../shared/attachments.ts'
 import { normalizeBody, normalizeTitle } from '../../shared/normalize.ts'
-import type {
-  Note,
-  PutNoteRequest,
-  SyncResponse,
-  Version,
-  VersionInfo,
-} from '../../shared/types.ts'
+import type { Note, PutNoteRequest, SyncResponse, Version } from '../../shared/types.ts'
 import type { AttachmentStore } from '../attachments/store.ts'
 import type { DeletedNotes } from '../db/deleted-notes.ts'
 import { log } from '../log.ts'
@@ -97,22 +91,15 @@ export class NoteService {
   }
 
   /** Older versions, newest first. */
-  async versions(userId: string, noteId: string): Promise<VersionInfo[]> {
-    const versions: VersionInfo[] = []
+  async versions(userId: string, noteId: string): Promise<Version[]> {
+    const versions: Version[] = []
     for (const time of await this.#store.snapshots(userId, noteId)) {
       const note = await this.#store.readSnapshot(userId, noteId, time)
-      if (note) versions.push({ id: time.toISOString(), updated: note.updated, hash: note.hash })
+      if (!note) continue
+      const { updated, title, body, broken } = note
+      versions.push({ id: time.toISOString(), updated, title, body, broken })
     }
     return versions
-  }
-
-  async version(userId: string, noteId: string, versionId: string): Promise<Version | null> {
-    const times = await this.#store.snapshots(userId, noteId)
-    const time = times.find((time) => time.toISOString() === versionId)
-    const note = time && (await this.#store.readSnapshot(userId, noteId, time))
-    if (!note) return null
-    const { updated, hash, title, body, broken } = note
-    return { id: versionId, updated, hash, title, body, broken }
   }
 
   /** Brings back the title and the text of an older version. The current ones go to history. */
@@ -123,7 +110,8 @@ export class NoteService {
     baseHash: string,
   ): Promise<PutResult> {
     return this.#locked(`${userId}/${noteId}`, async () => {
-      const version = await this.version(userId, noteId, versionId)
+      const versions = await this.versions(userId, noteId)
+      const version = versions.find(({ id }) => id === versionId)
       if (!version || !this.#users.get(userId)?.has(noteId)) return { status: 'not_found' }
       if (version.broken) return { status: 'broken' }
       const { title, body } = version

@@ -147,13 +147,14 @@ describe('older versions', () => {
     minutes(10)
     const versions = await service.versions(user, id)
     expect(versions).toEqual([
-      { id: '2026-12-18T12:10:00.000Z', updated: '2026-12-18T12:00:00.000Z', hash: first.hash },
+      {
+        id: '2026-12-18T12:10:00.000Z',
+        updated: '2026-12-18T12:00:00.000Z',
+        title: 'First',
+        body: 'one',
+        broken: false,
+      },
     ])
-    expect(await service.version(user, id, versions[0]!.id)).toMatchObject({
-      title: 'First',
-      body: 'one',
-      broken: false,
-    })
     const result = await service.restoreVersion(user, id, versions[0]!.id, second.hash)
     expect(result).toMatchObject({ status: 'ok', note: { title: 'First', body: 'one' } })
     expect(await service.versions(user, id)).toHaveLength(2)
@@ -167,8 +168,7 @@ describe('older versions', () => {
     minutes(0.1)
     const [version] = await service.versions(user, id)
     await service.restoreVersion(user, id, version!.id, third.hash)
-    const [newest] = await service.versions(user, id)
-    expect(await service.version(user, id, newest!.id)).toMatchObject({ body: 'three' })
+    expect((await service.versions(user, id))[0]).toMatchObject({ body: 'three' })
   })
 
   it('keeps colors and labels when restoring', async () => {
@@ -189,9 +189,9 @@ describe('older versions', () => {
       service.restoreVersion(user, id, versionId, hash)
     expect(await restore(version!.id, 'old')).toMatchObject({ status: 'conflict' })
     expect(await restore('../../notes')).toEqual({ status: 'not_found' })
-    expect(await service.version(user, newId(), version!.id)).toBeNull()
+    expect(await service.versions(user, newId())).toEqual([])
     await writeFile(join(dir, 'users', user, 'history', id, (await history())[0]!), 'damaged')
-    expect(await service.version(user, id, version!.id)).toMatchObject({ broken: true })
+    expect(await service.versions(user, id)).toMatchObject([{ broken: true, body: 'damaged' }])
     expect(await restore(version!.id)).toEqual({ status: 'broken' })
     expect(await readFile(file(), 'utf8')).toContain('two')
   })

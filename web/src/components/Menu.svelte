@@ -8,9 +8,8 @@
     notes: NotesStore
     /** Something was chosen. */
     onchoose: (view: View) => void
-    oneditlabels: () => void
   }
-  let { notes, onchoose, oneditlabels }: Props = $props()
+  let { notes, onchoose }: Props = $props()
 
   /** Only those that have something to show, and the one being shown right now. */
   const colors = $derived.by(() => {
@@ -37,7 +36,6 @@
       {#each notes.labels as label (label)}
         {@render item({ name: 'label', label }, 'label', label)}
       {/each}
-      <button class="edit" onclick={oneditlabels}>{t('editLabels')}</button>
     </div>
   {/if}
 
@@ -73,8 +71,7 @@
     min-height: 100%;
     padding: 12px;
   }
-  a,
-  button {
+  a {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -102,13 +99,6 @@
     flex-direction: column;
     gap: 2px;
     margin-top: 16px;
-  }
-  /* Under the names of labels, but not as one of them. */
-  .edit {
-    padding-block: 6px;
-    padding-left: 46px;
-    color: var(--text-muted);
-    font-size: 13px;
   }
   .colors {
     flex-direction: row;

@@ -53,15 +53,28 @@ test('an older version can be compared and restored with its image', async ({ pa
   await expect(editor(page).locator('img:not(.ProseMirror-separator)')).toHaveCount(1)
   await expect.poll(() => app.onlyBody()).toBe(`${old}\n`)
 
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => app.onlyBody()).toBe('- [ ] tent\n- [ ] map\n')
+  await expect(editor(page)).toContainText('map')
+  await openHistory(page)
+  await dialog.getByRole('listitem').getByRole('button').last().click()
+  await dialog.getByRole('button', { name: 'Restore this version' }).click()
+  await expect(dialog).toHaveCount(0)
+
   // The replaced text is now the newest version.
   await openHistory(page)
-  await expect(dialog.getByRole('listitem').getByRole('button')).toHaveCount(2)
+  // The choice from the first time is still there.
+  const compare = dialog.getByLabel('Compare with the current note')
+  await expect(compare).not.toBeChecked()
+  await compare.check()
+  await expect(dialog.getByRole('listitem').getByRole('button')).toHaveCount(4)
+  await expect(dialog.getByRole('listitem').first()).toHaveText(/^Today .*\+1\s*−2$/)
   await expect(dialog.locator('.added')).toHaveText(/\+\s*map/)
   // The one that was restored stands out.
   const versions = dialog.getByRole('listitem').getByRole('button')
   await expect(versions.nth(0)).not.toHaveCSS('font-weight', '700')
-  await expect(versions.nth(1)).toHaveCSS('font-weight', '700')
-  await versions.nth(1).click()
+  await expect(versions.last()).toHaveCSS('font-weight', '700')
+  await versions.last().click()
   await expect(dialog.getByRole('button', { name: 'Restore this version' })).toBeDisabled()
 })
 

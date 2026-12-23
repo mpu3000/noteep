@@ -180,14 +180,7 @@
 
 <!-- On a small screen it slides over the notes, the bar with its button stays visible. -->
 <aside id="menu" class={{ open: menuOpen }}>
-  <Menu
-    {notes}
-    onchoose={choose}
-    oneditlabels={() => {
-      menuOpen = false
-      editingLabels = true
-    }}
-  />
+  <Menu {notes} onchoose={choose} />
 </aside>
 {#if menuOpen}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -212,7 +205,21 @@
           </button>
         </div>
       {/if}
-      {#if heading}<h1>{heading}</h1>{/if}
+      {#if heading}
+        <div class="heading">
+          <h1>{heading}</h1>
+          {#if route.view.name === 'label' && notes.labels.includes(route.view.label)}
+            <button
+              class="icon"
+              aria-label={t('editLabels')}
+              title={t('editLabels')}
+              onclick={() => (editingLabels = true)}
+            >
+              <Icon name="edit" />
+            </button>
+          {/if}
+        </div>
+      {/if}
       {#if route.view.name === 'trash'}
         <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
       {/if}
@@ -241,6 +248,14 @@
   >
     <Icon name="add" />
   </button>
+  <button
+    class="add checklist"
+    aria-label={t('newChecklist')}
+    title={t('newChecklist')}
+    onclick={() => create(true)}
+  >
+    <Icon name="taskList" />
+  </button>
 {/if}
 
 <!-- A new note must not wait for the others, the first typed letters would get lost. -->
@@ -266,7 +281,8 @@
     background: var(--surface);
   }
   .name {
-    width: 248px;
+    /* With the padding and the gap as wide as the menu, so the search is above the middle of notes. */
+    width: 224px;
     font-size: 18px;
     font-weight: 700;
   }
@@ -278,20 +294,31 @@
     margin-left: -8px;
   }
   .status {
-    margin-left: auto;
+    position: absolute;
+    right: 16px;
   }
-  @media (max-width: 899px) {
-    .name {
-      display: none;
-    }
-    /* There is no room beside the search, a problem gets its own line. */
+  /* There is no room beside the search, a problem gets its own line. */
+  @media (max-width: 1299px) {
     .status {
-      position: absolute;
       top: 100%;
       right: 0;
       left: 0;
       padding: 0 16px;
       background: var(--surface);
+    }
+  }
+  @media (max-width: 899px) {
+    .name {
+      display: none;
+    }
+  }
+  @media (min-width: 900px) {
+    header {
+      padding-right: 0;
+    }
+    .status {
+      margin-left: 248px;
+      padding-left: 24px;
     }
   }
   aside {
@@ -375,15 +402,33 @@
       height: 56px;
       padding: 0;
     }
-    .add:hover {
+    .primary.add:hover {
       background: var(--text);
+    }
+    .checklist,
+    .checklist:hover {
+      right: 80px;
+      bottom: 20px;
+      width: 48px;
+      height: 48px;
+      border-color: var(--border-strong);
+      background: var(--surface);
     }
     .raised {
       --notice-bottom: 84px;
     }
   }
-  h1 {
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
     margin-bottom: 16px;
+    color: var(--text-muted);
+  }
+  h1 {
+    min-width: 0;
+    color: var(--text);
     font-size: 24px;
     overflow-wrap: anywhere;
   }

@@ -52,16 +52,11 @@ export interface SyncResponse {
 }
 
 /** An older version of a note. */
-export interface VersionInfo {
+export interface Version {
   /** The time when it was replaced. */
   id: string
   /** The time of its last edit. */
   updated: string
-  /** The same as the hash of a note with the same title and text. */
-  hash: string
-}
-
-export interface Version extends VersionInfo {
   title: string
   body: string
   /** The file was damaged. `body` holds its raw text and it cannot be restored. */

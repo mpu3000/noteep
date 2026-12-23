@@ -129,6 +129,7 @@
   "historySame": "Same as the current note",
   "historyBroken": "The file of this version is damaged, so it cannot be restored. This is its content.",
   "restoreVersion": "Restore this version",
-  "noticeVersionRestored": "Version restored. The text before it is kept in older versions.",
+  "noticeVersionRestored": "Version restored",
+  "todayAt": "Today {time}",
   "error_conflict": "The note has just changed on another device. Check it and try again."
 }

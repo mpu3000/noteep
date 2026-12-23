@@ -64,11 +64,12 @@
     flex: 1;
     align-items: center;
     min-width: 0;
-    max-width: 640px;
+    max-width: 560px;
+    margin-inline: auto;
     height: 40px;
     padding-left: 12px;
-    border: 1px solid var(--border-strong);
     border-radius: var(--radius);
+    background: var(--hover);
     color: var(--text-muted);
   }
   .search:focus-within {

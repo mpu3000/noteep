@@ -7,7 +7,6 @@ import {
   type SessionResponse,
   type SyncResponse,
   type Version,
-  type VersionInfo,
 } from '../../shared/types.ts'
 import { attachmentUrl, type AttachmentRef } from '../../shared/attachments.ts'
 import { t } from './i18n.ts'
@@ -69,9 +68,7 @@ export const api = {
   putNote: (id: string, body: PutNoteRequest, keepalive = false) =>
     request<Note>('PUT', `/notes/${id}`, body, keepalive),
   deleteNote: (id: string) => request<void>('DELETE', `/notes/${id}`),
-  versions: (id: string) => request<VersionInfo[]>('GET', `/notes/${id}/versions`),
-  version: (id: string, version: string) =>
-    request<Version>('GET', `/notes/${id}/versions/${version}`),
+  versions: (id: string) => request<Version[]>('GET', `/notes/${id}/versions`),
   restoreVersion: (id: string, version: string, baseHash: string) =>
     request<Note>('POST', `/notes/${id}/versions/${version}/restore`, { baseHash }),
   copyImage: ({ noteId, file }: AttachmentRef, to: AttachmentRef) =>

@@ -96,12 +96,6 @@ export const noteRoutes = (notes: NoteService) => {
     return c.json(await notes.versions(c.get('user').id, id))
   })
 
-  app.get('/notes/:id/versions/:version', async (c) => {
-    const { id, version } = c.req.param()
-    const found = isId(id) && (await notes.version(c.get('user').id, id, version))
-    return found ? c.json(found) : fail(c, 404, 'not_found')
-  })
-
   app.post('/notes/:id/versions/:version/restore', async (c) => {
     const { id, version } = c.req.param()
     if (!isId(id)) return fail(c, 404, 'not_found')

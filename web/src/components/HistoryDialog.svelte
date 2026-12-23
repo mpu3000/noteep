@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { Note, Version, VersionInfo } from '../../../shared/types.ts'
+  import type { Note, Version } from '../../../shared/types.ts'
   import { api, errorText } from '../api.ts'
   import { diffNotes } from '../diff.ts'
-  import { formatTime, t } from '../i18n.ts'
+  import { formatDayTime, t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
+  import { settings } from '../settings.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Icon from './Icon.svelte'
   import NoteBody from './NoteBody.svelte'
@@ -12,28 +13,30 @@
   let { notes, note, onclose }: { notes: NotesStore; note: Note; onclose: () => void } = $props()
 
   let dialog: HTMLDialogElement
-  let versions = $state.raw<VersionInfo[] | null>(null)
+  let versions = $state.raw<Version[] | null>(null)
   let selected = $state('')
-  let version = $state.raw<Version | null>(null)
-  let compare = $state(true)
   let busy = $state(false)
   let error = $state('')
 
-  const lines = $derived(version && !version.broken ? diffNotes(note, version) : [])
-  const isSame = $derived(lines.every((line) => line.change === 'same'))
+  const compared = $derived(
+    versions?.map((version) => {
+      const lines = version.broken ? [] : diffNotes(note, version)
+      const count = (change: string) => lines.filter((line) => line.change === change).length
+      const [added, removed] = [count('added'), count('removed')]
+      const isSame = !version.broken && added + removed === 0
+      return { version, lines, added, removed, isSame }
+    }),
+  )
+  const current = $derived(compared?.find(({ version }) => version.id === selected))
   const signs = { same: '', added: '+', removed: '−' }
 
-  const select = async (id: string) => {
-    selected = id
-    error = ''
+  /** The text before restoring is the newest version. */
+  const undo = async (id: string) => {
     try {
-      const loaded = await api.version(note.id, id)
-      // Another one may have been chosen meanwhile.
-      if (selected === id) version = loaded
+      const [before] = await api.versions(id)
+      if (before) await notes.restoreVersion(id, before.id)
     } catch (reason) {
-      if (selected !== id) return
-      version = null
-      error = errorText(reason)
+      session.notify(errorText(reason))
     }
   }
 
@@ -42,7 +45,8 @@
     error = ''
     try {
       await notes.restoreVersion(note.id, selected)
-      session.notify(t('noticeVersionRestored'))
+      const { id } = note
+      session.notify(t('noticeVersionRestored'), { label: t('undo'), run: () => void undo(id) })
       onclose()
     } catch (reason) {
       error = errorText(reason)
@@ -57,7 +61,7 @@
       // What is being written now replaces a version only after it is saved.
       await notes.save(note.id)
       versions = await api.versions(note.id)
-      if (versions[0]) await select(versions[0].id)
+      selected = versions[0]?.id ?? ''
     } catch (reason) {
       error = errorText(reason)
     }
@@ -84,31 +88,41 @@
       </button>
     </div>
 
-    {#if versions?.length}
+    {#if compared?.length}
       <div class="columns">
         <ul class="versions">
-          {#each versions as { id, updated, hash } (id)}
+          {#each compared as { version: { id, updated }, added, removed, isSame } (id)}
             <li>
               <button
-                class={{ current: hash === note.hash }}
-                title={hash === note.hash ? t('historySame') : undefined}
+                class={{ current: isSame }}
+                title={isSame ? t('historySame') : undefined}
                 aria-current={id === selected}
-                onclick={() => select(id)}
+                onclick={() => {
+                  selected = id
+                  error = ''
+                }}
               >
-                {formatTime(updated)}
+                <span>{formatDayTime(updated)}</span>
+                <span class="counts">
+                  {#if added}<span>+{added}</span>{/if}
+                  {#if removed}<span>−{removed}</span>{/if}
+                </span>
               </button>
             </li>
           {/each}
         </ul>
         <div class="version">
-          {#if version?.broken}
+          {#if current?.version.broken}
             <p>{t('historyBroken')}</p>
-            <pre>{version.body}</pre>
-          {:else if version}
-            <label><input type="checkbox" bind:checked={compare} /> {t('historyCompare')}</label>
-            {#if compare}
+            <pre>{current.version.body}</pre>
+          {:else if current}
+            <label>
+              <input type="checkbox" bind:checked={settings.compareVersions} />
+              {t('historyCompare')}
+            </label>
+            {#if settings.compareVersions}
               <div class="lines">
-                {#each lines as line, index (index)}
+                {#each current.lines as line, index (index)}
                   <div class={['line', line.change]}>
                     <span class="sign">{signs[line.change]}</span>
                     <div class={`depth-${Math.min(line.depth, 4)}`}>
@@ -119,8 +133,8 @@
                 {/each}
               </div>
             {:else}
-              {#if version.title}<h3>{version.title}</h3>{/if}
-              <NoteBody body={version.body} images />
+              {#if current.version.title}<h3>{current.version.title}</h3>{/if}
+              <NoteBody body={current.version.body} images />
             {/if}
           {/if}
         </div>
@@ -130,13 +144,9 @@
     {/if}
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    {#if version && !version.broken}
+    {#if current && !current.version.broken}
       <div class="bottom">
-        <button
-          class="primary"
-          disabled={busy || isSame || version.id !== selected}
-          onclick={restore}
-        >
+        <button class="primary" disabled={busy || current.isSame} onclick={restore}>
           {t('restoreVersion')}
         </button>
       </div>
@@ -182,7 +192,7 @@
   .columns {
     display: grid;
     flex: 1;
-    grid-template-columns: 200px 1fr;
+    grid-template-columns: 240px 1fr;
     min-height: 0;
   }
   .versions {
@@ -193,9 +203,19 @@
     overflow-y: auto;
   }
   .versions button {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
     width: 100%;
     padding: 8px 12px;
     text-align: left;
+  }
+  .counts {
+    display: flex;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: 14px;
+    white-space: nowrap;
   }
   .versions button[aria-current='true'] {
     background: var(--pressed);
