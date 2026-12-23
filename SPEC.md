@@ -260,7 +260,7 @@ Každý uživatel má vlastní účet a vidí jen svoje poznámky. 2FA přes TOT
 - Při prvním spuštění appka nabídne vytvoření admin účtu. Další registrace jsou ve výchozím stavu vypnuté.
 - Admin v nastavení zakládá uživatele (jméno + dočasné heslo, které je nutné při prvním přihlášení změnit), resetuje hesla, vypíná 2FA a maže účty. Dočasné heslo vygeneruje server a ukáže ho jen jednou. Svůj vlastní účet admin takto měnit nemůže, na ten potřebuje současné heslo. Soubory smazaného uživatele se nemažou, ale přesunou do /data/deleted/\<user-id>/.
 - Přihlašování uživatelským jménem a heslem. E-mail není potřeba.
-- Uživatel si může změnit heslo, zapnout nebo vypnout 2FA a odhlásit ostatní zařízení. Změna hesla i 2FA vyžaduje současné heslo, odhlásí ostatní zařízení a zruší důvěryhodná.
+- Uživatel si může změnit heslo, zapnout nebo vypnout 2FA a odhlásit ostatní zařízení. Změna hesla i 2FA vyžaduje současné heslo, odhlásí ostatní zařízení a zruší důvěryhodná. Vypnutí 2FA chce navíc kód z aplikace nebo záložní kód.
 - Zapomenuté heslo admina řeší příkaz na serveru: `docker compose exec noteep reset-password <jméno>` vypíše nové heslo, vypne 2FA a odhlásí všechna zařízení.
 - Posledního admina nejde smazat.
 

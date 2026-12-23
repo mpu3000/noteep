@@ -183,6 +183,11 @@ test('2FA works with a code from the app and with a backup code', async ({
   await expect(page.getByText('Backup codes left: 9')).toBeVisible()
   await page.getByRole('button', { name: 'Turn off two-factor sign-in' }).click()
   await dialog.getByLabel('Current password').fill(PASSWORD)
+  // This one was used on the other device.
+  await dialog.getByLabel('Code from the app').fill(backupCodes[0]!)
+  await dialog.getByRole('button', { name: 'Turn off' }).click()
+  await expect(dialog.getByText('This code is not right')).toBeVisible()
+  await dialog.getByLabel('Code from the app').fill(backupCodes[1]!)
   await dialog.getByRole('button', { name: 'Turn off' }).click()
   await expect(page.getByText('Signing in needs only the password.')).toBeVisible()
   await other.reload()

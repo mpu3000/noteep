@@ -163,6 +163,7 @@
   "twoFactorOpen": "Open an authenticator app on this device",
   "twoFactorKey": "Or type this key into the app:",
   "twoFactorCode": "Code from the app",
+  "twoFactorOrBackup": "Or one of your backup codes",
   "twoFactorSignsOut": "Other devices will be signed out.",
   "backupCodes": "Backup codes",
   "backupCodesText": "Two-factor sign-in is on. If you lose your phone, each of these codes lets you in once. Keep them somewhere safe, they will not be shown again.",

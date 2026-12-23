@@ -12,9 +12,16 @@ export const accountRoutes = (deps: AuthDeps & { db: AppDb }) => {
   const { config, db, users, sessions, twoFactor, limiter, onAccountsChanged } = deps
   const app = new Hono<AppEnv>()
 
-  /** Returns an answer to send when the password is wrong. A stolen session must not be enough. */
-  const checkPassword = async (c: Context<AppEnv>, password: unknown) => {
-    const { username } = c.get('user')
+  /**
+   * Returns an answer to send when the password is wrong. A stolen session must not be enough.
+   * With `second` a 2FA code is needed too, under the same limit of attempts.
+   */
+  const checkPassword = async (
+    c: Context<AppEnv>,
+    password: unknown,
+    second?: { code: unknown },
+  ) => {
+    const { id, username } = c.get('user')
     const ip = clientIp(c, config)
     const takeBack = limiter.attempt(username, ip)
     if (!takeBack) return fail(c, 429, 'too_many_attempts')
@@ -22,6 +29,10 @@ export const accountRoutes = (deps: AuthDeps & { db: AppDb }) => {
     if (typeof password !== 'string' || !(await verifyPassword(hash, password))) {
       log.warn(`Wrong current password from ${ip}`)
       return fail(c, 403, 'wrong_password')
+    }
+    if (second && !(typeof second.code === 'string' && twoFactor.use(id, second.code))) {
+      log.warn(`Wrong 2FA code from ${ip}`)
+      return fail(c, 403, 'bad_code')
     }
     takeBack()
     return null
@@ -95,8 +106,9 @@ export const accountRoutes = (deps: AuthDeps & { db: AppDb }) => {
   })
 
   app.delete('/two-factor', async (c) => {
-    const { password } = (await readJson(c)) ?? {}
-    const refused = await checkPassword(c, password)
+    const { password, code } = (await readJson(c)) ?? {}
+    if (!twoFactor.isOn(c.get('user').id)) return fail(c, 400, 'bad_request')
+    const refused = await checkPassword(c, password, { code })
     if (refused) return refused
     db.transaction(() => {
       turnOffTwoFactor(db, c.get('user').id)

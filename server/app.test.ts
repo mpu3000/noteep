@@ -191,7 +191,8 @@ describe('own account', () => {
   it('limits guesses of the current password together with sign-ins', async () => {
     const Cookie = await setup()
     for (let i = 0; i < 5; i++) {
-      await send('DELETE', '/api/account/two-factor', { password: `wrong ${i}` }, { Cookie })
+      const wrong = { currentPassword: `wrong ${i}`, newPassword: NEW }
+      await send('POST', '/api/account/password', wrong, { Cookie })
     }
     const body = { currentPassword: PASSWORD, newPassword: NEW }
     expect((await send('POST', '/api/account/password', body, { Cookie })).status).toBe(429)
@@ -275,6 +276,15 @@ describe('own account', () => {
       expect((await login({ code: codeOf(secret) })).status).toBe(429)
     })
 
+    it('limits guesses of the code when turning off', async () => {
+      const Cookie = await setup()
+      const { secret } = await turnOn(Cookie)
+      const off = (code: string) =>
+        send('DELETE', '/api/account/two-factor', { password: PASSWORD, code }, { Cookie })
+      for (let i = 0; i < 5; i++) expect((await off(codeOf(secret, 10 + i))).status).toBe(403)
+      expect((await off(codeOf(secret))).status).toBe(429)
+    })
+
     it('trusts a device until the next security change', async () => {
       const Cookie = await setup()
       const { secret, backupCodes } = await turnOn(Cookie)
@@ -291,13 +301,24 @@ describe('own account', () => {
       expect(await errorOf(await login({}, device))).toEqual([401, 'code_required'])
     })
 
-    it('turns off with the password', async () => {
+    it('turns off only with the password and a code', async () => {
       const Cookie = await setup()
-      await turnOn(Cookie)
-      const off = (password: string) =>
-        send('DELETE', '/api/account/two-factor', { password }, { Cookie })
-      expect((await off('wrong password')).status).toBe(403)
-      expect((await off(PASSWORD)).status).toBe(204)
+      const { secret, backupCodes } = await turnOn(Cookie)
+      const off = (body: object) => send('DELETE', '/api/account/two-factor', body, { Cookie })
+      const code = codeOf(secret)
+      expect(await errorOf(await off({ password: 'wrong password', code }))).toEqual([
+        403,
+        'wrong_password',
+      ])
+      expect(await errorOf(await off({ password: PASSWORD }))).toEqual([403, 'bad_code'])
+      expect(await errorOf(await off({ password: PASSWORD, code: codeOf(secret, 9) }))).toEqual([
+        403,
+        'bad_code',
+      ])
+      expect(await errorOf(await login())).toEqual([401, 'code_required'])
+      // The wrong password above did not use the code up.
+      expect((await off({ password: PASSWORD, code })).status).toBe(204)
+      expect((await off({ password: PASSWORD, code: backupCodes[0] })).status).toBe(400)
       expect((await login()).status).toBe(200)
       const left = db.prepare('SELECT count(*) FROM backup_codes').pluck().get()
       expect(left).toBe(0)

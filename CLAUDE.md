@@ -55,7 +55,7 @@ and imports with the `.ts` extension.
 - File paths are built only from ids checked by `isId`.
 - Every check of a password or a 2FA code goes through the one shared `LoginLimiter`.
 - A change of the password or 2FA asks for the current password, signs out other devices and cancels
-  trusted ones. An account with a temporary password can only change it.
+  trusted ones. Turning 2FA off needs a code as well. An account with a temporary password can only change it.
 - Files of a deleted user move to `/data/deleted/`, they are never removed.
 - Notes are rendered from parsed nodes, never with `{@html}`.
 - The Content-Security-Policy stays strict: no inline scripts or styles, nothing from other domains.

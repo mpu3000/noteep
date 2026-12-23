@@ -7,11 +7,12 @@
 
   let { onchange, onclose }: { onchange: () => void; onclose: () => void } = $props()
 
+  let code = $state('')
   let password = $state('')
 
   const turnOff = async () => {
     try {
-      await api.turnOffTwoFactor(password)
+      await api.turnOffTwoFactor({ code, password })
       session.notify(t('noticeTwoFactorOff'))
       onchange()
       onclose()
@@ -23,6 +24,16 @@
 </script>
 
 <FormDialog title={t('turnOffTwoFactor')} submitLabel={t('turnOff')} onsubmit={turnOff} {onclose}>
+  <Field
+    label={t('twoFactorCode')}
+    hint={t('twoFactorOrBackup')}
+    name="code"
+    autocomplete="one-time-code"
+    autocapitalize="none"
+    spellcheck="false"
+    required
+    bind:value={code}
+  />
   <Field
     label={t('currentPassword')}
     type="password"

@@ -74,8 +74,8 @@ export const api = {
   newTwoFactor: () => request<NewTwoFactorResponse>('POST', '/account/two-factor/new'),
   turnOnTwoFactor: (body: { secret: string; code: string; password: string }) =>
     request<{ backupCodes: string[] }>('POST', '/account/two-factor', body),
-  turnOffTwoFactor: (password: string) =>
-    request<void>('DELETE', '/account/two-factor', { password }),
+  turnOffTwoFactor: (body: { code: string; password: string }) =>
+    request<void>('DELETE', '/account/two-factor', body),
   users: () => request<AccountSummary[]>('GET', '/users'),
   createUser: (username: string) => request<{ password: string }>('POST', '/users', { username }),
   resetPassword: (id: string) => request<{ password: string }>('POST', `/users/${id}/password`),
