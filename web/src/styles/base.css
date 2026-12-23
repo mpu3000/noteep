@@ -183,7 +183,9 @@ button.icon {
   font-variant-ligatures: none;
 }
 
-.ProseMirror .is-editor-empty:first-child::before {
+/* Also under photos when there is nothing else. */
+.ProseMirror .is-editor-empty:first-child::before,
+.ProseMirror:not(:has(> :not(img, :last-child))) > img + p.is-empty:last-child::before {
   float: left;
   height: 0;
   color: var(--text-muted);

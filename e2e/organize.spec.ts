@@ -205,7 +205,14 @@ test('pinned notes can be put in order', async ({ page, app, browser }) => {
   await page.mouse.up()
   await order('three', 'two', 'one', 'other')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  // The card has to slide back first.
+  await expect(page.locator('[data-sliding]')).toHaveCount(0)
+  const place = (await card(page, 'three').boundingBox())!
   await drag('one', 'three')
+  // The others make room before it is dropped.
+  await expect
+    .poll(async () => (await card(page, 'three').boundingBox())!.x)
+    .toBeGreaterThan(place.x + place.width)
   await page.mouse.up()
   await order('one', 'three', 'two', 'other')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -256,6 +263,43 @@ test('pinned notes can be put in order', async ({ page, app, browser }) => {
   await expect.poll(() => file(app, 'three')).not.toContain('pin_order')
   await act(page, 'three', 'Pin')
   await expect(page.getByRole('article').first()).toHaveText('three')
+})
+
+test('a label can be taken off in an open note', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'milk')
+  await act(page, 'milk', 'Labels')
+  for (const label of ['Home', 'Shop']) {
+    await page.getByRole('textbox', { name: 'New label' }).fill(label)
+    await page.keyboard.press('Enter')
+  }
+  await page.keyboard.press('Escape')
+  await card(page, 'milk').click({ position: { x: 20, y: 10 } })
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Remove the label Home' }).click()
+  await expect(dialog.getByRole('listitem')).toHaveText(['Shop'])
+  await expect.poll(() => file(app, 'milk')).toContain('labels: [Shop]')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
+
+test('only one card at a time shows its actions', async ({ page, app }) => {
+  await setup(page, app)
+  await page.setViewportSize({ width: 600, height: 700 })
+  for (const name of ['four', 'three', 'two', 'one']) await write(page, name)
+  const visible = () =>
+    page
+      .locator('article > .actions')
+      .evaluateAll((all) => all.filter((item) => getComputedStyle(item).opacity === '1').length)
+  // The focus returns to the card that was open, the other one is right above it.
+  await card(page, 'three').click()
+  await page.keyboard.press('Escape')
+  await card(page, 'one').hover()
+  await expect.poll(visible).toBe(1)
+  await card(page, 'one').getByRole('button', { name: 'Color' }).click()
+  await page.mouse.move(5, 690)
+  await expect.poll(visible).toBe(1)
+  await expect(card(page, 'one').locator('> .actions')).toHaveCSS('opacity', '1')
 })
 
 test('a label can have an icon, which stays when it is renamed', async ({ page, app }) => {

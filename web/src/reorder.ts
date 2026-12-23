@@ -1,4 +1,5 @@
 import { tick } from 'svelte'
+import { gridOf } from './masonry.ts'
 
 const MOUSE_DISTANCE = 6
 /** A finger that moves sooner is scrolling. */
@@ -8,44 +9,54 @@ const SCROLL_EDGE = 60
 const SCROLL_STEP = 10
 const HEADER = 56
 
-type Side = 'left' | 'right' | 'top' | 'bottom'
+const SLIDE_MS = 200
+/** Pixels by which another place has to be closer, so that cards do not jump there and back. */
+const STICKINESS = 12
 
 /**
- * Lets children be dragged to another place, with a mouse or after a long press with a finger, or
- * moved by Shift and arrows. It only reports where, the owner of the data changes the order.
+ * Lets children of a `masonry` container be dragged to another place, with a mouse or after a long
+ * press with a finger, or moved by Shift and arrows. The others make room while it moves. At the end
+ * it only reports the new place, the owner of the data changes the order.
  */
 export const reorder =
   (onmove: (from: number, to: number, after: boolean) => void) =>
   (container: HTMLElement): (() => void) => {
     let item: HTMLElement | null = null
     let dragging = false
-    let start = { x: 0, y: 0, scroll: 0 }
+    let start = { x: 0, y: 0 }
     let point = { x: 0, y: 0 }
-    let target: { element: HTMLElement; side: Side } | null = null
+    /** Where on the card it is held. */
+    let grip = { x: 0, y: 0 }
+    let order: HTMLElement[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
     let frame = 0
 
     const items = () => [...container.children] as HTMLElement[]
 
-    const setTarget = (next: typeof target) => {
-      if (next?.element === target?.element && next?.side === target?.side) return
-      delete target?.element.dataset.drop
-      target = next
-      if (next) next.element.dataset.drop = next.side
-    }
-
     const follow = () => {
-      const { x, y } = point
-      item!.style.transform = `translate(${x - start.x}px, ${y - start.y + scrollY - start.scroll}px)`
-      const element = items().find((other) => {
-        const { left, right, top, bottom } = other.getBoundingClientRect()
-        return other !== item && x >= left && x <= right && y >= top && y <= bottom
+      const grid = gridOf(container)
+      // Notes can come and go meanwhile, for example from another device.
+      const isCurrent = order.length === container.children.length
+      if (!grid || !isCurrent || order.some((element) => element.parentElement !== container)) {
+        return finish()
+      }
+      const box = container.getBoundingClientRect()
+      const left = point.x - grip.x - box.left
+      const top = point.y - grip.y - box.top
+      const others = order.filter((element) => element !== item)
+      const current = order.indexOf(item!)
+      // Tries every place and takes the one closest to where the card is held.
+      const distances = order.map((_, index) => {
+        const slot = grid.slots(others.toSpliced(index, 0, item!))[index]!
+        return Math.hypot(slot.left - left, slot.top - top) - (index === current ? STICKINESS : 0)
       })
-      if (!element) return
-      const { left, top, width, height } = element.getBoundingClientRect()
-      const oneColumn = width > container.clientWidth * 0.6
-      if (oneColumn) setTarget({ element, side: y < top + height / 2 ? 'top' : 'bottom' })
-      else setTarget({ element, side: x < left + width / 2 ? 'left' : 'right' })
+      const best = distances.indexOf(Math.min(...distances))
+      if (best !== current) {
+        order = others.toSpliced(best, 0, item!)
+        grid.arrange(order)
+      }
+      const slot = grid.slots(order)[best]!
+      item!.style.transform = `translate(${left - slot.left}px, ${top - slot.top}px)`
     }
 
     const scroll = () => {
@@ -58,27 +69,54 @@ export const reorder =
 
     const begin = () => {
       dragging = true
+      order = items()
       container.dataset.dragging = ''
+      container.dataset.sliding = ''
       item!.dataset.dragged = ''
       frame = requestAnimationFrame(scroll)
     }
 
-    const end = () => {
+    /** Stops listening. Whatever was dragged slides to its place. */
+    const finish = () => {
       clearTimeout(timer)
       cancelAnimationFrame(frame)
       removeEventListener('pointermove', onpointermove)
       removeEventListener('pointerup', onpointerup)
-      removeEventListener('pointercancel', end)
+      removeEventListener('pointercancel', finish)
       removeEventListener('keydown', onescape, true)
-      setTarget(null)
-      if (item) {
-        item.style.transform = ''
-        delete item.dataset.dragged
-      }
-      delete container.dataset.dragging
+      const card = item
+      const wasDragging = dragging
       item = null
       dragging = false
+      if (!card || !wasDragging) return
+      delete container.dataset.dragging
+      const from = card.getBoundingClientRect()
+      // The order in the document changes first, until then the cards stay as they are.
+      void tick().then(() => {
+        gridOf(container)?.arrange(null)
+        card.style.transform = ''
+        const to = card.getBoundingClientRect()
+        const shift = `translate(${from.left - to.left}px, ${from.top - to.top}px)`
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+        card.animate([{ transform: shift }, { transform: 'none' }], {
+          duration: still ? 0 : SLIDE_MS,
+          easing: 'ease-out',
+        })
+        setTimeout(() => {
+          // It may have been picked up again.
+          if (item !== card || !dragging) delete card.dataset.dragged
+          if (!dragging) delete container.dataset.sliding
+        }, SLIDE_MS)
+      })
     }
+
+    /** The end of dragging is not a click, the card must not open. */
+    const ignore = (event: MouseEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    const ignoreClick = () => addEventListener('click', ignore, true)
+    const allowClick = () => removeEventListener('click', ignore, true)
 
     const onpointermove = (event: PointerEvent) => {
       point = { x: event.clientX, y: event.clientY }
@@ -88,7 +126,7 @@ export const reorder =
           if (distance < MOUSE_DISTANCE) return
           begin()
         } else {
-          if (distance > TOUCH_TOLERANCE) end()
+          if (distance > TOUCH_TOLERANCE) finish()
           return
         }
       }
@@ -96,43 +134,41 @@ export const reorder =
     }
 
     const onpointerup = () => {
-      const [from, to] = [item, target]
-      const moved = dragging
-      const list = items()
-      end()
-      if (!moved) return
-      // The card must not open.
-      const ignore = (event: MouseEvent) => {
-        event.preventDefault()
-        event.stopPropagation()
+      if (dragging) {
+        ignoreClick()
+        setTimeout(allowClick)
+        const list = items()
+        const from = list.indexOf(item!)
+        const place = order.indexOf(item!)
+        const neighbor = order[place - 1] ?? order[place + 1]!
+        if (place !== from) onmove(from, list.indexOf(neighbor), place > 0)
       }
-      addEventListener('click', ignore, { capture: true, once: true })
-      setTimeout(() => removeEventListener('click', ignore, true))
-      if (!to) return
-      const after = to.side === 'right' || to.side === 'bottom'
-      onmove(list.indexOf(from!), list.indexOf(to.element), after)
+      finish()
     }
 
     const onescape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !dragging) return
       event.preventDefault()
       event.stopPropagation()
-      end()
+      ignoreClick()
+      addEventListener('pointerup', () => setTimeout(allowClick), { once: true })
+      finish()
     }
 
     const onpointerdown = (event: PointerEvent) => {
       // A second finger means zooming.
-      if (item) return end()
+      if (item) return finish()
       const place = event.target as HTMLElement
       if (event.button !== 0 || place.closest('a, input, .actions')) return
       item = items().find((element) => element.contains(place)) ?? null
       if (!item) return
-      point = { x: event.clientX, y: event.clientY }
-      start = { ...point, scroll: scrollY }
+      const { left, top } = item.getBoundingClientRect()
+      start = point = { x: event.clientX, y: event.clientY }
+      grip = { x: point.x - left, y: point.y - top }
       if (event.pointerType !== 'mouse') timer = setTimeout(begin, LONG_PRESS_MS)
       addEventListener('pointermove', onpointermove)
       addEventListener('pointerup', onpointerup)
-      addEventListener('pointercancel', end)
+      addEventListener('pointercancel', finish)
       addEventListener('keydown', onescape, true)
     }
 
@@ -162,7 +198,7 @@ export const reorder =
     container.addEventListener('contextmenu', oncontextmenu)
     container.addEventListener('keydown', onkeydown)
     return () => {
-      end()
+      finish()
       container.removeEventListener('pointerdown', onpointerdown)
       container.removeEventListener('touchmove', ontouchmove)
       container.removeEventListener('contextmenu', oncontextmenu)

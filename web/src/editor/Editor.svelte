@@ -32,6 +32,7 @@
     oncopy: (noteId: string, from: AttachmentRef) => Promise<AttachmentRef | null>
     /** An image was uploaded after the editor had been closed. */
     onlate: (noteId: string, images: AttachmentRef[]) => void
+    onremovelabel?: ((label: string) => void) | undefined
     /** Next to the tools. */
     close: Snippet
     /** Between the tools and the text. */
@@ -46,6 +47,7 @@
     onupload,
     oncopy,
     onlate,
+    onremovelabel,
     close,
     heading,
   }: Props = $props()
@@ -68,6 +70,13 @@
   let opened = $state.raw<OpenedImage | null>(null)
   let files = $state<FileList>()
   const copying = new Set<string>()
+
+  /** Under a photo at the end there has to be a line for typing. An empty one is never saved. */
+  const open = (body: string): Doc => {
+    const { type, content } = parseMarkdown(body)
+    const line = content.at(-1)?.type === 'image' ? [{ type: 'paragraph' as const }] : []
+    return { type, content: [...content, ...line] }
+  }
 
   const insertFiles = async (list: File[], pos: number) => {
     const view = editor!.view
@@ -96,7 +105,7 @@
       element,
       extensions: extensions({ onOpen: (image) => (opened = image), onFiles: insertFiles }),
       editable: untrack(() => editable),
-      content: parseMarkdown(body),
+      content: open(body),
       injectCSS: false,
       editorProps: { attributes: { class: 'note-text', 'aria-label': t('bodyPlaceholder') } },
       onUpdate: ({ editor }) => {
@@ -112,6 +121,10 @@
         }
       },
     })
+    // A photo at the start would look selected and typing would go next to it.
+    if (created.state.doc.firstChild?.type.name === 'image') {
+      created.commands.setTextSelection(created.state.doc.content.size)
+    }
     editor = created
     return () => {
       sinkCheckedItems(created.view)
@@ -123,7 +136,7 @@
     // The note was changed on another device while it is open here.
     if (editor && normalizeBody(body) !== normalizeBody(current)) {
       current = body
-      editor.commands.setContent(parseMarkdown(body), { emitUpdate: false })
+      editor.commands.setContent(open(body), { emitUpdate: false })
     }
   })
 
@@ -269,7 +282,7 @@
 
 <div class="editor" bind:this={element}></div>
 
-<div class="labels"><Labels {labels} /></div>
+<div class="labels"><Labels {labels} onremove={editable ? onremovelabel : undefined} /></div>
 
 {#if opened}
   <ImageViewer src={opened.src} removable={editable} onclose={closeImage} />
@@ -277,6 +290,9 @@
 
 <style>
   .editor {
+    /* The text fills the whole place, so a click below it works too. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-height: 120px;
     overflow-y: auto;

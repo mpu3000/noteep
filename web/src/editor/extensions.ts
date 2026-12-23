@@ -41,7 +41,8 @@ export const extensions = (images: ImageOptions): Extensions => [
     nested: true,
     a11y: { checkboxLabel: (node) => node.textContent || t('taskList') },
   }),
-  Placeholder.configure({ placeholder: t('bodyPlaceholder') }),
+  // Styles show it only when there is no text yet.
+  Placeholder.configure({ placeholder: t('bodyPlaceholder'), showOnlyCurrent: false }),
   ChecklistSink,
   StoredImage.configure(images),
 ]

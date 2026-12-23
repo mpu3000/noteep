@@ -259,5 +259,6 @@
   "icon_pet": "Pets",
   "icon_plant": "Plants",
   "icon_tool": "Tools",
-  "icon_code": "Code"
+  "icon_code": "Code",
+  "takeOffLabel": "Remove the label {label}"
 }

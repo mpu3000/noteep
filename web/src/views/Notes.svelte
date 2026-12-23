@@ -500,18 +500,13 @@
   .grid > :global([data-dragged] .actions) {
     display: none;
   }
-  /* The place where the dragged note would go. */
-  .grid > :global([data-drop='left']) {
-    box-shadow: -4px 0 0 var(--focus);
-  }
-  .grid > :global([data-drop='right']) {
-    box-shadow: 4px 0 0 var(--focus);
-  }
-  .grid > :global([data-drop='top']) {
-    box-shadow: 0 -4px 0 var(--focus);
-  }
-  .grid > :global([data-drop='bottom']) {
-    box-shadow: 0 4px 0 var(--focus);
+  /* The others make room for it. */
+  @media (prefers-reduced-motion: no-preference) {
+    .grid:global([data-sliding]) > :global(:not([data-dragged])) {
+      transition:
+        left 200ms ease-out,
+        top 200ms ease-out;
+    }
   }
   .empty {
     padding: 48px 0;

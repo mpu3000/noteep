@@ -52,6 +52,9 @@
   const editable = $derived(!note?.broken && !note?.trashedAt)
   const change = () => notes.edit(id, { title, body }, initialMeta)
 
+  const removeLabel = (label: string) =>
+    notes.update(id, { labels: note!.labels.filter((other) => other !== label) })
+
   const addImage = async (noteId: string, source: File | AttachmentRef) => {
     try {
       return await notes.addImage(noteId, source)
@@ -127,6 +130,7 @@
         {close}
         {heading}
         labels={note?.labels ?? initialMeta?.labels ?? []}
+        onremovelabel={note ? removeLabel : undefined}
         onupload={addImage}
         oncopy={addImage}
         onlate={(noteId, images) => notes.appendImages(noteId, images)}

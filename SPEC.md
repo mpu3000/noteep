@@ -26,6 +26,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Obrázky jdou vložit kamkoli do textu: vložením ze schránky, přetažením nebo tlačítkem. Na mobilu to tlačítko nabídne i fotoaparát. Když kliknu na fotku otevře se na fullscreen.
 - Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu.
 - Otevřená poznámka má formátování nahoře nad textem. Dole je historie a akce s poznámkou (připnout, barva, štítky, archiv, koš).
+- Štítek jde z otevřené poznámky odebrat křížkem.
 - Poznámka se ukládá automaticky (debounce zhruba 1 s), tlačítko Uložit není.
 - Otevřená poznámka ukazuje, že se ukládá, a čas posledního uložení. Mimo ni je vidět jen problém s uložením.
 - Dokud server uložení nepotvrdí, zůstává rozepsaný text i v prohlížeči. Přežije zavření záložky, výpadek serveru i vypršení session.
@@ -39,7 +40,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje.
 - Na telefonu je jedna karta na řádek, v nastavení jde zapnout dvě. Novou poznámku tam zakládá plovoucí tlačítko.
-- Řazení podle poslední úpravy, nejnovější nahoře. Připnuté poznámky jde přetahovat (na dotykovém zařízení po delším podržení, z klávesnice Shift a šipky). Po prvním přetažení drží své místo i po úpravě, nově připnutá je první.
+- Řazení podle poslední úpravy, nejnovější nahoře. Připnuté poznámky jde přetahovat (na dotykovém zařízení po delším podržení, z klávesnice Shift a šipky). Okolní karty při tažení rovnou uhýbají. Po prvním přetažení drží své místo i po úpravě, nově připnutá je první.
 - Na počítači se po odrolování objeví stejná plovoucí tlačítka pro novou poznámku a checklist jako na telefonu.
 - Víc obrázků v poznámce ukáže kartička jako mřížku nejvýš čtyř, u dalších je jejich počet („+2“).
 

@@ -84,9 +84,39 @@ test('a card shows four images and the number of others', async ({ page, app }) 
   await close(page)
   await expect(page.getByRole('article').locator('img')).toHaveCount(4)
   await expect(page.getByRole('article').getByText('+2')).toBeVisible()
+  // Without a text there is nothing under the photos.
+  const bottom = async (selector: string) =>
+    page
+      .locator(selector)
+      .last()
+      .evaluate((element) => element.getBoundingClientRect().bottom)
+  expect((await bottom('article')) - (await bottom('article img'))).toBeLessThan(3)
   const { x, y } = (await page.getByRole('article').locator('img').first().boundingBox())!
   await page.mouse.click(x + 40, y + 40)
   await expect(images(page)).toHaveCount(6)
+})
+
+test('a text can be added to a note with only a photo', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.getByLabel('Add image').setInputFiles(await picture('red'))
+  await expect(images(page)).toHaveCount(1)
+  await saved(page)
+  await close(page)
+  const before = await app.onlyBody()
+  await page.reload()
+  await page.getByRole('article').click()
+  const line = editor(page).locator('p')
+  await expect(line).toHaveCount(1)
+  await expect(editor(page).locator('.ProseMirror-selectednode')).toHaveCount(0)
+  // Opening changes nothing.
+  await close(page)
+  expect(await app.onlyBody()).toBe(before)
+  await page.getByRole('article').click()
+  await line.click()
+  await page.keyboard.type('a text')
+  await saved(page)
+  await expect.poll(() => app.onlyBody()).toBe(`${before.trimEnd()}\n\na text\n`)
 })
 
 test('a card shows a phone screenshot with a blank middle', async ({ page, app }) => {

@@ -41,6 +41,10 @@
   const start = $derived(previewStart(note.title, text, cut(0), words))
   const preview = $derived(cut(start))
   const skippedTasks = $derived(start && taskItems(parseMarkdown(text.slice(0, start))).length)
+  /** A note can be only photos. */
+  const hasContent = $derived(
+    images.length === 0 || note.title !== '' || text.trim() !== '' || note.labels.length > 0,
+  )
   const name = $derived(
     note.title || text.slice(0, 60) || t(images.length > 0 ? 'image' : 'emptyNote'),
   )
@@ -75,28 +79,30 @@
       {/if}
     </div>
   {/if}
-  <div class="content">
-    {#if note.title}<h2><Highlight parts={splitByMatches([note.title], words)[0]!} /></h2>{/if}
-    {#if note.broken}
-      <p class="warning"><Icon name="warning" /> {t('brokenNote')}</p>
-      <p class="file">{note.id}.md</p>
-    {:else if text}
-      <div class="body">
-        {#if start > 0}<p>…</p>{/if}
-        <NoteBody
-          body={preview}
-          {words}
-          ontoggle={note.trashedAt
-            ? undefined
-            : (index, text) => notes.toggleTask(note.id, skippedTasks + index, text)}
-        />
-        {#if start + preview.length < text.length}<p>…</p>{/if}
-      </div>
-    {:else if !note.title && images.length === 0}
-      <p class="empty">{t('emptyNote')}</p>
-    {/if}
-    <Labels labels={note.labels} links={!note.trashedAt} />
-  </div>
+  {#if hasContent}
+    <div class="content">
+      {#if note.title}<h2><Highlight parts={splitByMatches([note.title], words)[0]!} /></h2>{/if}
+      {#if note.broken}
+        <p class="warning"><Icon name="warning" /> {t('brokenNote')}</p>
+        <p class="file">{note.id}.md</p>
+      {:else if text.trim()}
+        <div class="body">
+          {#if start > 0}<p>…</p>{/if}
+          <NoteBody
+            body={preview}
+            {words}
+            ontoggle={note.trashedAt
+              ? undefined
+              : (index, text) => notes.toggleTask(note.id, skippedTasks + index, text)}
+          />
+          {#if start + preview.length < text.length}<p>…</p>{/if}
+        </div>
+      {:else if !note.title && images.length === 0}
+        <p class="empty">{t('emptyNote')}</p>
+      {/if}
+      <Labels labels={note.labels} links={!note.trashedAt} quiet />
+    </div>
+  {/if}
   {#if !note.broken}<div class="actions"><NoteActions {notes} {note} /></div>{/if}
 </article>
 
@@ -128,9 +134,13 @@
     object-position: top;
   }
   .images {
-    border-bottom: 1px solid var(--border);
-    border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+    border-radius: inherit;
     overflow: hidden;
+  }
+  .images:has(+ .content) {
+    border-bottom: 1px solid var(--border);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
   }
   /* Two in a row. When there are three, the first one is wide. */
   .several {
@@ -226,15 +236,23 @@
       opacity: 0;
       pointer-events: none;
     }
-    article:is(:hover, :focus-within, :has(:global(:popover-open))) {
+    /*
+     * Only one card shows them, otherwise they would cover each other: the one with an open menu,
+     * then the one under the mouse, then the one reached by keyboard.
+     */
+    article:has(:global(:popover-open)),
+    :global(.grid:not(:has(> article :popover-open))) > article:hover,
+    :global(.grid:not(:has(> article:hover, > article :popover-open)))
+      > article:has(:global(:focus-visible)) {
       z-index: 1;
       border-color: var(--border-strong);
       border-bottom-color: transparent;
       border-radius: var(--radius) var(--radius) 0 0;
-    }
-    article:is(:hover, :focus-within, :has(:global(:popover-open))) .actions {
-      opacity: 1;
-      pointer-events: auto;
+
+      .actions {
+        opacity: 1;
+        pointer-events: auto;
+      }
     }
   }
 </style>
