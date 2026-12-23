@@ -70,6 +70,18 @@ test('images between paragraphs survive a restart', async ({ page, app }) => {
     .toBe(600)
 })
 
+test('a card shows the full image when its thumbnail is missing', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.getByLabel('Add image').setInputFiles(await picture('red'))
+  await expect(images(page)).toHaveCount(1)
+  await saved(page)
+  await page.route('**/thumb_*', (route) => route.fulfill({ status: 404 }))
+  await close(page)
+  const image = page.getByRole('article').locator('img')
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600)
+})
+
 test('an image can be pasted and dropped into the middle of a text', async ({ page, app }) => {
   await setup(page, app)
   await page.keyboard.press('c')

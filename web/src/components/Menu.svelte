@@ -26,8 +26,6 @@
 
 <nav aria-label={t('menu')}>
   {@render item({ name: 'notes' }, 'notes', t('viewNotes'))}
-  {@render item({ name: 'archive' }, 'archive', t('viewArchive'))}
-  {@render item({ name: 'trash' }, 'trash', t('viewTrash'))}
 
   <h2>{t('labels')}</h2>
   {#each notes.labels as label (label)}
@@ -55,13 +53,19 @@
     {/each}
   </div>
 
+  <div class="places">
+    {@render item({ name: 'archive' }, 'archive', t('viewArchive'))}
+    {@render item({ name: 'trash' }, 'trash', t('viewTrash'))}
+  </div>
   <div class="last">{@render item({ name: 'settings' }, 'settings', t('viewSettings'))}</div>
 </nav>
 
 <style>
   nav {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 2px;
+    min-height: 100%;
     padding: 12px;
   }
   a,
@@ -70,6 +74,7 @@
     align-items: center;
     gap: 14px;
     padding: 9px 12px;
+    border: 0;
     border-radius: var(--radius);
     color: inherit;
     text-align: left;
@@ -106,7 +111,11 @@
     border: 1px solid var(--border-strong);
     background: var(--surface) !important;
   }
-  .last {
+  .places {
     margin-top: 16px;
+  }
+  .last {
+    margin-top: auto;
+    padding-top: 16px;
   }
 </style>

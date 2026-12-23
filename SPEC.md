@@ -37,10 +37,11 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Levé menu
 
-- Poznámky, Archiv a Koš
+- Poznámky
 - Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat.
 - Barvy: kliknutí na barvu filtruje. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
-- Nastavení
+- Archiv a Koš
+- Nastavení, úplně dole
 - Na mobilu se menu skrývá za hamburger.
 
 ### Archiv a koš

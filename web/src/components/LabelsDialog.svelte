@@ -18,13 +18,19 @@
     route.go(to ? { name: 'label', label: to } : { name: 'notes' })
   }
 
-  const rename = (event: SubmitEvent, from: string) => {
-    event.preventDefault()
-    const input = (event.currentTarget as HTMLFormElement).elements.namedItem('name')
+  const rename = (input: HTMLInputElement, from: string) => {
     const others = notes.labels.filter((label) => label !== from)
-    const to = cleanLabel((input as HTMLInputElement).value, others)
-    if (to && to !== from) change(from, to)
-    else (input as HTMLInputElement).value = from
+    const to = cleanLabel(input.value, others)
+    // Joined labels cannot be told apart again.
+    const isAllowed = !others.includes(to) || confirm(t('mergeLabelConfirm', { from, to }))
+    if (to && to !== from && isAllowed) change(from, to)
+    else input.value = from
+  }
+
+  /** Leaving a field saves it, so closing the window must leave it too. */
+  const close = () => {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    dialog.close()
   }
 
   const remove = (label: string) => {
@@ -37,41 +43,41 @@
   bind:this={dialog}
   aria-label={t('editLabels')}
   {onclose}
+  oncancel={(event) => {
+    event.preventDefault()
+    close()
+  }}
   onclick={(event) => {
-    if (event.target === dialog) dialog.close()
+    if (event.target === dialog) close()
   }}
 >
   <div class="content">
     <div class="top">
       <h2>{t('editLabels')}</h2>
-      <button
-        class="icon"
-        aria-label={t('close')}
-        title={t('close')}
-        onclick={() => dialog.close()}
-      >
+      <button class="icon" aria-label={t('close')} title={t('close')} onclick={close}>
         <Icon name="close" />
       </button>
     </div>
     {#each notes.labels as label (label)}
-      <form onsubmit={(event) => rename(event, label)}>
+      <div class="label">
         <input
-          name="name"
           value={label}
           aria-label={t('renameLabel', { label })}
           maxlength={MAX_LABEL_LENGTH}
+          onchange={(event) => rename(event.currentTarget, label)}
+          onkeydown={(event) => {
+            if (event.key === 'Enter' && !event.isComposing) event.currentTarget.blur()
+          }}
         />
-        <button>{t('rename')}</button>
         <button
           class="icon"
-          type="button"
           aria-label={t('deleteLabel', { label })}
           title={t('deleteLabel', { label })}
           onclick={() => remove(label)}
         >
           <Icon name="trash" />
         </button>
-      </form>
+      </div>
     {:else}
       <p>{t('noLabels')}</p>
     {/each}
@@ -98,7 +104,7 @@
     padding: 12px 12px 20px 20px;
   }
   .top,
-  form {
+  .label {
     display: flex;
     align-items: center;
     gap: 4px;

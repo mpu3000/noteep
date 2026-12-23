@@ -56,7 +56,6 @@ test('labels can be created, filtered, renamed and deleted', async ({ page, app 
 
   await page.getByRole('button', { name: 'Edit labels' }).click()
   await page.getByRole('textbox').fill('Groceries')
-  await page.getByRole('button', { name: 'Rename' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Groceries')
   await expect(page.getByRole('article')).toHaveCount(2)
@@ -68,6 +67,53 @@ test('labels can be created, filtered, renamed and deleted', async ({ page, app 
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('article')).toHaveCount(3)
   await expect.poll(() => file(app, 'bread')).not.toContain('Groceries')
+})
+
+test('joining two labels needs a confirmation', async ({ page, app }) => {
+  await setup(page, app)
+  for (const label of ['Home', 'Work']) {
+    await write(page, `note ${label}`)
+    await act(page, `note ${label}`, 'Labels')
+    await page.getByRole('textbox', { name: 'New label' }).fill(label)
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
+  }
+  await page.getByRole('button', { name: 'Edit labels' }).click()
+  const field = page.getByRole('textbox', { name: 'Rename the label Work' })
+  await field.fill('home')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveValue('Work')
+  await field.fill('home')
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Work' })).toHaveCount(0)
+  await expect.poll(() => file(app, 'note Work')).toContain('Home')
+})
+
+test('saving is quiet, a problem is not', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('text')
+  const status = page.getByRole('dialog').getByText(/^(Saved|Saving…)$/)
+  await expect(status).toHaveText('Saved')
+  await expect(status).toHaveCount(0)
+  await app.stop()
+  await page.keyboard.type(' more')
+  await expect(page.getByRole('dialog').getByText('Not saved yet, trying again')).toBeVisible()
+  await app.start()
+  await saved(page)
+})
+
+test('the new note button is in the middle of a wide screen', async ({ page, app }) => {
+  await page.setViewportSize({ width: 2560, height: 900 })
+  await setup(page, app)
+  const middle = await page.getByRole('button', { name: 'Take a note…' }).evaluate((button) => {
+    const { left, right } = button.getBoundingClientRect()
+    const page = document.querySelector('main')!.getBoundingClientRect()
+    return (left + right - page.left - page.right) / 2
+  })
+  expect(Math.abs(middle)).toBeLessThan(1)
 })
 
 test('a color shows on the card and filters', async ({ page, app }) => {

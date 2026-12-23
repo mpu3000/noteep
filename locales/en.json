@@ -80,7 +80,6 @@
   "newLabel": "New label",
   "noLabels": "No labels yet. Add the first one to a note.",
   "renameLabel": "Rename the label {label}",
-  "rename": "Rename",
   "deleteLabel": "Delete the label {label}",
   "deleteLabelConfirm": "Remove the label {label} from all notes? The notes stay.",
   "addImage": "Add image",
@@ -108,5 +107,6 @@
   "color_brown": "Brown",
   "color_gray": "Gray",
   "error_unsupported_image": "This file cannot be used. Supported formats are JPEG, PNG, WebP and GIF.",
-  "error_too_large": "The file is too large, the limit is 20 MB."
+  "error_too_large": "The file is too large, the limit is 20 MB.",
+  "mergeLabelConfirm": "The label {to} already exists. Join {from} with it? This cannot be undone."
 }

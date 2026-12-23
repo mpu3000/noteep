@@ -14,6 +14,8 @@
   const MAX_LENGTH = 800
 
   const image = $derived(note.broken ? undefined : findAttachments(note.body)[0])
+  /** File whose thumbnail cannot be loaded, the full image is shown instead. */
+  let thumbnailFailed = $state('')
   const text = $derived(note.body.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*(\n+|$)/gm, ''))
   const preview = $derived.by(() => {
     const start = text.split('\n').slice(0, MAX_LINES).join('\n')
@@ -26,7 +28,14 @@
 
 <article data-color={note.color}>
   <button class="open" aria-label={t('openNote', { title: name })} onclick={onopen}></button>
-  {#if image}<img src={attachmentUrl(image, true)} alt="" loading="lazy" />{/if}
+  {#if image}
+    <img
+      src={attachmentUrl(image, thumbnailFailed !== image.file)}
+      alt=""
+      loading="lazy"
+      onerror={() => (thumbnailFailed = image.file)}
+    />
+  {/if}
   <div class="content">
     {#if note.title}<h2>{note.title}</h2>{/if}
     {#if note.broken}
@@ -41,8 +50,8 @@
       <p class="empty">{t('emptyNote')}</p>
     {/if}
     <Labels labels={note.labels} />
-    {#if !note.broken}<div class="actions"><NoteActions {notes} {note} /></div>{/if}
   </div>
+  {#if !note.broken}<div class="actions"><NoteActions {notes} {note} /></div>{/if}
 </article>
 
 <style>
@@ -74,7 +83,7 @@
   .content {
     display: grid;
     gap: 8px;
-    padding: 14px 16px 4px;
+    padding: 14px 16px;
   }
   h2 {
     font-size: 16px;
@@ -100,16 +109,33 @@
   }
   .actions {
     position: relative;
-    width: fit-content;
-    margin: 2px 0 0 -8px;
+    margin-top: -10px;
+    padding: 0 8px 4px;
   }
+  /* With a mouse the buttons hang below the card, so they take no space until they are needed. */
   @media (hover: hover) {
     .actions {
+      position: absolute;
+      top: 100%;
+      right: -1px;
+      left: -1px;
+      margin: 0;
+      border: 1px solid var(--border-strong);
+      border-top: 0;
+      border-radius: 0 0 var(--radius) var(--radius);
+      background: var(--surface);
       opacity: 0;
+      pointer-events: none;
     }
-    article:hover .actions,
-    article:focus-within .actions {
+    article:is(:hover, :focus-within, :has(:global(:popover-open))) {
+      z-index: 1;
+      border-color: var(--border-strong);
+      border-bottom-color: transparent;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    article:is(:hover, :focus-within, :has(:global(:popover-open))) .actions {
       opacity: 1;
+      pointer-events: auto;
     }
   }
 </style>

@@ -122,7 +122,7 @@
     <Icon name="menu" />
   </button>
   <span class="name">noteep</span>
-  <SaveStatus status={notes.status} />
+  <SaveStatus status={notes.status} onlyProblems />
 </header>
 
 <aside>
@@ -149,27 +149,29 @@
 </dialog>
 
 <main>
-  {#if route.view.name === 'settings'}
-    <Settings />
-  {:else}
-    {#if canCreate}<button class="new" onclick={create}>{t('takeNote')}</button>{/if}
-    {#if heading}<h1>{heading}</h1>{/if}
-    {#if route.view.name === 'trash'}
-      <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
-    {/if}
-    {#each shown as section (section.title)}
-      <section>
-        {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
-        <div class="grid" {@attach masonry}>
-          {#each section.notes as note (note.id)}
-            <NoteCard {notes} {note} onopen={() => route.open(note.id)} />
-          {/each}
-        </div>
-      </section>
+  <div class="page">
+    {#if route.view.name === 'settings'}
+      <Settings />
     {:else}
-      <p class="empty">{t(emptyText)}</p>
-    {/each}
-  {/if}
+      {#if canCreate}<button class="new" onclick={create}>{t('takeNote')}</button>{/if}
+      {#if heading}<h1>{heading}</h1>{/if}
+      {#if route.view.name === 'trash'}
+        <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
+      {/if}
+      {#each shown as section (section.title)}
+        <section>
+          {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
+          <div class="grid" {@attach masonry}>
+            {#each section.notes as note (note.id)}
+              <NoteCard {notes} {note} onopen={() => route.open(note.id)} />
+            {/each}
+          </div>
+        </section>
+      {:else}
+        <p class="empty">{t(emptyText)}</p>
+      {/each}
+    {/if}
+  </div>
 </main>
 
 <!-- A new note must not wait for the others, the first typed letters would get lost. -->
@@ -228,9 +230,11 @@
     background: rgb(0 0 0 / 45%);
   }
   main {
+    padding: 24px 16px 80px;
+  }
+  .page {
     max-width: 1600px;
     margin: 0 auto;
-    padding: 24px 16px 64px;
   }
   @media (min-width: 900px) {
     .hamburger {
