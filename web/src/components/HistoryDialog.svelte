@@ -87,9 +87,14 @@
     {#if versions?.length}
       <div class="columns">
         <ul class="versions">
-          {#each versions as { id, updated } (id)}
+          {#each versions as { id, updated, hash } (id)}
             <li>
-              <button aria-current={id === selected} onclick={() => select(id)}>
+              <button
+                class={{ current: hash === note.hash }}
+                title={hash === note.hash ? t('historySame') : undefined}
+                aria-current={id === selected}
+                onclick={() => select(id)}
+              >
                 {formatTime(updated)}
               </button>
             </li>
@@ -102,7 +107,6 @@
           {:else if version}
             <label><input type="checkbox" bind:checked={compare} /> {t('historyCompare')}</label>
             {#if compare}
-              <p class="hint">{t(isSame ? 'historySame' : 'historyLegend')}</p>
               <div class="lines">
                 {#each lines as line, index (index)}
                   <div class={['line', line.change]}>
@@ -195,7 +199,10 @@
   }
   .versions button[aria-current='true'] {
     background: var(--pressed);
-    font-weight: 600;
+  }
+  /* The one the note was restored from. */
+  .versions .current {
+    font-weight: 700;
   }
   .version {
     display: flex;
@@ -216,10 +223,6 @@
   }
   .version :global(img) {
     cursor: default;
-  }
-  .hint {
-    color: var(--text-muted);
-    font-size: 14px;
   }
   .line {
     display: grid;

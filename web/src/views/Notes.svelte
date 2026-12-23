@@ -13,7 +13,7 @@
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
-  import { search } from '../search.ts'
+  import { search, searchWords } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import { settings } from '../settings.svelte.ts'
   import Settings from './Settings.svelte'
@@ -24,6 +24,7 @@
   let menuOpen = $state(false)
   let editingLabels = $state(false)
   let query = $state('')
+  const words = $derived(searchWords(query))
   const isSearching = $derived(query.trim() !== '')
 
   interface Section {
@@ -107,7 +108,10 @@
     notes.releasePlaces()
   })
 
-  const create = () => {
+  /** The new note starts as a checklist. */
+  let checklist = $state(false)
+  const create = (asChecklist = false) => {
+    checklist = asChecklist
     // A new note would not be among the results.
     query = ''
     route.open(newId())
@@ -162,7 +166,9 @@
   >
     <Icon name="menu" />
   </button>
-  <span class="name">noteep</span>
+  <div class="name">
+    <a href={hrefTo({ name: 'notes' })} onclick={() => choose({ name: 'notes' })}>noteep</a>
+  </div>
   <SearchField
     bind:query
     place={route.view.name === 'settings' ? '' : heading}
@@ -193,9 +199,19 @@
     {#if route.view.name === 'settings'}
       <Settings />
     {:else}
-      {#if canCreate && !isSearching}<button class="new" onclick={create}>
-          {t('takeNote')}
-        </button>{/if}
+      {#if canCreate && !isSearching}
+        <div class="new">
+          <button class="text" onclick={() => create()}>{t('takeNote')}</button>
+          <button
+            class="icon"
+            aria-label={t('newChecklist')}
+            title={t('newChecklist')}
+            onclick={() => create(true)}
+          >
+            <Icon name="taskList" />
+          </button>
+        </div>
+      {/if}
       {#if heading}<h1>{heading}</h1>{/if}
       {#if route.view.name === 'trash'}
         <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
@@ -205,7 +221,7 @@
           {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
           <div class="grid" {@attach masonry(settings.twoOnPhone)}>
             {#each section.notes as note (note.id)}
-              <NoteCard {notes} {note} onopen={() => open(note.id)} />
+              <NoteCard {notes} {note} {words} onopen={() => open(note.id)} />
             {/each}
           </div>
         </section>
@@ -217,14 +233,19 @@
 </main>
 
 {#if canCreate && !menuOpen}
-  <button class="primary add" aria-label={t('takeNote')} title={t('takeNote')} onclick={create}>
+  <button
+    class="primary add"
+    aria-label={t('takeNote')}
+    title={t('takeNote')}
+    onclick={() => create()}
+  >
     <Icon name="add" />
   </button>
 {/if}
 
 <!-- A new note must not wait for the others, the first typed letters would get lost. -->
 {#if route.noteId && (notes.loaded || route.openedHere)}
-  <NoteDialog {notes} id={route.noteId} {initialMeta} onclose={() => route.close()} />
+  <NoteDialog {notes} id={route.noteId} {initialMeta} {checklist} onclose={() => route.close()} />
 {/if}
 
 {#if editingLabels}<LabelsDialog {notes} onclose={() => (editingLabels = false)} />{/if}
@@ -248,6 +269,10 @@
     width: 248px;
     font-size: 18px;
     font-weight: 700;
+  }
+  .name a {
+    color: inherit;
+    text-decoration: none;
   }
   .hamburger {
     margin-left: -8px;
@@ -313,16 +338,23 @@
     }
   }
   .new {
-    display: block;
-    width: 100%;
+    display: flex;
+    align-items: center;
     max-width: 560px;
     margin: 0 auto 32px;
-    padding: 12px 16px;
+    padding-right: 6px;
     border: 1px solid var(--border-strong);
-    background: var(--surface);
+    border-radius: var(--radius);
     color: var(--text-muted);
+  }
+  .new .text {
+    flex: 1;
+    padding: 12px 16px;
     text-align: left;
     cursor: text;
+  }
+  .new .text:hover {
+    background: none;
   }
   .add {
     display: none;

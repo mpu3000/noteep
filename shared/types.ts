@@ -57,6 +57,8 @@ export interface VersionInfo {
   id: string
   /** The time of its last edit. */
   updated: string
+  /** The same as the hash of a note with the same title and text. */
+  hash: string
 }
 
 export interface Version extends VersionInfo {

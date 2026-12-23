@@ -2,13 +2,24 @@
   import { attachmentUrl, findAttachments } from '../../../shared/attachments.ts'
   import type { Note } from '../../../shared/types.ts'
   import { t } from '../i18n.ts'
+  import { parseMarkdown } from '../editor/markdown.ts'
+  import { taskItems } from '../editor/tasks.ts'
+  import { previewStart, splitByMatches } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
+  import Highlight from './Highlight.svelte'
   import Icon from './Icon.svelte'
   import Labels from './Labels.svelte'
   import NoteActions from './NoteActions.svelte'
   import NoteBody from './NoteBody.svelte'
 
-  let { notes, note, onopen }: { notes: NotesStore; note: Note; onopen: () => void } = $props()
+  interface Props {
+    notes: NotesStore
+    note: Note
+    /** Words of the search, highlighted on the card. */
+    words: string[]
+    onopen: () => void
+  }
+  let { notes, note, words, onopen }: Props = $props()
 
   const MAX_LINES = 20
   const MAX_LENGTH = 800
@@ -17,12 +28,16 @@
   /** File whose thumbnail is missing or narrower than the card, the full image is shown instead. */
   let withoutThumbnail = $state('')
   const text = $derived(note.body.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*(\n+|$)/gm, ''))
-  const preview = $derived.by(() => {
-    const start = text.split('\n').slice(0, MAX_LINES).join('\n')
+  const cut = (from: number) => {
+    const start = text.slice(from).split('\n').slice(0, MAX_LINES).join('\n')
     if (start.length <= MAX_LENGTH) return start
     // Cut between words, so that a link is not split into halves.
     return start.slice(0, MAX_LENGTH).replace(/\s\S*$/, '')
-  })
+  }
+  /** A long note is shown from the place where something was found. */
+  const start = $derived(previewStart(note.title, text, cut(0), words))
+  const preview = $derived(cut(start))
+  const skippedTasks = $derived(start && taskItems(parseMarkdown(text.slice(0, start))).length)
   const name = $derived(note.title || text.slice(0, 60) || t(image ? 'image' : 'emptyNote'))
 </script>
 
@@ -41,19 +56,21 @@
     />
   {/if}
   <div class="content">
-    {#if note.title}<h2>{note.title}</h2>{/if}
+    {#if note.title}<h2><Highlight parts={splitByMatches([note.title], words)[0]!} /></h2>{/if}
     {#if note.broken}
       <p class="warning"><Icon name="warning" /> {t('brokenNote')}</p>
       <p class="file">{note.id}.md</p>
     {:else if text}
       <div class="body">
+        {#if start > 0}<p>…</p>{/if}
         <NoteBody
           body={preview}
+          {words}
           ontoggle={note.trashedAt
             ? undefined
-            : (index, text) => notes.toggleTask(note.id, index, text)}
+            : (index, text) => notes.toggleTask(note.id, skippedTasks + index, text)}
         />
-        {#if preview.length < text.length}<p>…</p>{/if}
+        {#if start + preview.length < text.length}<p>…</p>{/if}
       </div>
     {:else if !note.title && !image}
       <p class="empty">{t('emptyNote')}</p>

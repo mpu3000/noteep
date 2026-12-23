@@ -136,6 +136,13 @@
   /** Focuses at once. The built-in command waits for a frame and fast typing would get lost. */
   export const focus = () => editor?.view.focus()
 
+  /** Prepares the first item. Until something is written, there is nothing to save. */
+  export const startChecklist = () => {
+    const list = parseMarkdown('- [ ] ')
+    editor!.chain().setContent(list, { emitUpdate: false }).setTextSelection(3).run()
+    focus()
+  }
+
   const chain = () => {
     focus()
     return editor!.chain()

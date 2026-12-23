@@ -32,34 +32,33 @@
 <nav aria-label={t('menu')}>
   {@render item({ name: 'notes' }, 'notes', t('viewNotes'))}
 
-  <h2>{t('labels')}</h2>
-  {#each notes.labels as label (label)}
-    {@render item({ name: 'label', label }, 'label', label)}
-  {/each}
-  <button onclick={oneditlabels}>
-    <Icon name="edit" />
-    <span>{t('editLabels')}</span>
-  </button>
+  {#if notes.labels.length > 0}
+    <div class="group" role="group" aria-label={t('labels')}>
+      {#each notes.labels as label (label)}
+        {@render item({ name: 'label', label }, 'label', label)}
+      {/each}
+      <button class="edit" onclick={oneditlabels}>{t('editLabels')}</button>
+    </div>
+  {/if}
 
   {#if colors.length > 0}
-    <h2>{t('colors')}</h2>
+    <div class="group colors" role="group" aria-label={t('colors')}>
+      {#each colors as color (color)}
+        <a
+          class="color"
+          href={hrefTo({ name: 'color', color })}
+          aria-label={t(`color_${color}`)}
+          title={t(`color_${color}`)}
+          aria-current={isCurrent({ name: 'color', color })}
+          onclick={() => onchoose({ name: 'color', color })}
+        >
+          <span data-color={color}></span>
+        </a>
+      {/each}
+    </div>
   {/if}
-  <div class="colors">
-    {#each colors as color (color)}
-      <a
-        class="color"
-        href={hrefTo({ name: 'color', color })}
-        aria-label={t(`color_${color}`)}
-        title={t(`color_${color}`)}
-        aria-current={isCurrent({ name: 'color', color })}
-        onclick={() => onchoose({ name: 'color', color })}
-      >
-        <span data-color={color}></span>
-      </a>
-    {/each}
-  </div>
 
-  <div class="places">
+  <div class="group">
     {@render item({ name: 'archive' }, 'archive', t('viewArchive'))}
     {@render item({ name: 'trash' }, 'trash', t('viewTrash'))}
   </div>
@@ -98,14 +97,22 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  h2 {
-    padding: 16px 12px 6px;
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 16px;
+  }
+  /* Under the names of labels, but not as one of them. */
+  .edit {
+    padding-block: 6px;
+    padding-left: 46px;
     color: var(--text-muted);
     font-size: 13px;
-    font-weight: 600;
   }
   .colors {
-    display: flex;
+    flex-direction: row;
+    gap: 0;
     flex-wrap: wrap;
     padding: 0 7px;
   }
@@ -130,9 +137,6 @@
     .colors {
       padding: 0 3px;
     }
-  }
-  .places {
-    margin-top: 16px;
   }
   .last {
     margin-top: auto;

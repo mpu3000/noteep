@@ -112,7 +112,8 @@ test('the new note button is in the middle of a wide screen', async ({ page, app
   await page.setViewportSize({ width: 2560, height: 900 })
   await setup(page, app)
   const middle = await page.getByRole('button', { name: 'Take a note…' }).evaluate((button) => {
-    const { left, right } = button.getBoundingClientRect()
+    // The whole field, with the button for a checklist.
+    const { left, right } = button.parentElement!.getBoundingClientRect()
     const page = document.querySelector('main')!.getBoundingClientRect()
     return (left + right - page.left - page.right) / 2
   })
@@ -130,6 +131,13 @@ test('a color shows on the card and filters', async ({ page, app }) => {
   await menu(page, 'Teal')
   await expect(page.getByRole('article')).toHaveCount(1)
   await expect.poll(() => file(app, 'colored')).toContain('color: teal')
+  // The same color again removes it.
+  await act(page, 'colored', 'Color')
+  await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Teal' }).click()
+  await expect.poll(() => file(app, 'colored')).toContain('color: default')
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'noteep' }).click()
+  await expect(page.getByRole('article')).toHaveCount(2)
   // The menu offers only colors in use.
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Red' })).toHaveCount(0)
 })
@@ -267,7 +275,7 @@ test('archiving and deleting can be undone', async ({ page, app }) => {
 test('a checklist can be checked on the card, which stays in place', async ({ page, app }) => {
   await setup(page, app)
   await page.keyboard.press('c')
-  await page.getByRole('button', { name: 'Checklist' }).click()
+  await page.getByRole('button', { name: 'Checklist', exact: true }).click()
   await page.keyboard.type('milk')
   await page.keyboard.press('Enter')
   await page.keyboard.type('bread')
@@ -346,4 +354,23 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Undo' }).tap()
     await expect(page.getByRole('article')).toHaveCount(2)
   })
+})
+
+test('a new note can start as a checklist', async ({ page, app }) => {
+  await setup(page, app)
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await expect(editor(page).getByRole('checkbox')).toHaveCount(1)
+  await close(page)
+  // Nothing was written, so nothing is saved.
+  await expect(page.getByText('No notes yet')).toBeVisible()
+  expect((await app.files()).size).toBe(0)
+
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await page.keyboard.type('milk\nbread')
+  await expect.poll(() => app.onlyBody()).toBe('- [ ] milk\n- [ ] bread\n')
+  await close(page)
+
+  // Other new notes are not affected.
+  await page.keyboard.press('c')
+  await expect(editor(page).getByRole('checkbox')).toHaveCount(0)
 })

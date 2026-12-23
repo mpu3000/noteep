@@ -44,7 +44,9 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 - Poznámky
 - Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat.
-- Barvy: kliknutí na barvu filtruje. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
+- Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist.
+- Štítky a barvy v menu nemají mezinadpisy. Úprava štítků je nenápadný text pod nimi.
+- Barvy: kliknutí na barvu filtruje. Druhé kliknutí na barvu poznámky ji zase odbarví. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
 - Archiv a Koš
 - Nastavení, úplně dole
 - Na mobilu se menu skrývá za hamburger.
@@ -61,11 +63,12 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Hledání nerozlišuje diakritiku ani velikost písmen („zitra“ najde „zítra“).
 - Jde kombinovat s filtrem štítku nebo barvy, s archivem i košem. Hledání ve všech poznámkách ukáže i archivované, ve vlastní sekci. Koš se prohledává jen, když je otevřený.
 - Víc slov znamená, že poznámka musí obsahovat všechna, na pořadí nezáleží.
+- Nalezená slova jsou na kartičkách zvýrazněná. Dlouhá poznámka ukáže část, kde se slovo našlo. V otevřené poznámce se nezvýrazňuje nic.
 - Hledá se jen v prohlížeči, nad poznámkami, které má klient stejně načtené. Server žádné hledání nemá, takže je jen jedna implementace, funguje i offline a hledané výrazy nikam neodcházejí.
 
 ### Historie úprav
 
-- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit. Otevírá se kliknutím na čas uložení v otevřené poznámce.
+- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit. Otevírá se kliknutím na čas uložení v otevřené poznámce. Verze se stejným textem, jako má poznámka teď (typicky ta obnovená), je v seznamu tučně.
 - Obnovení vrátí nadpis, text a obrázky. Barva, štítky a připnutí zůstanou. Nahrazený text se vždy uloží jako další verze, takže jde vrátit i samotné obnovení.
 - Nová verze vznikne nejvýš jednou za minutu úprav, ne při každém auto-save. Ukládá se vždy stav před úpravou.
 - Uchovává se posledních 20 verzí a k tomu poslední verze z každého z 5 předchozích dnů úpravy (obojí lze nastavit proměnnou prostředí).

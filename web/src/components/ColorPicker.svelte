@@ -13,7 +13,7 @@
       aria-label={t(`color_${color}`)}
       title={t(`color_${color}`)}
       aria-pressed={color === value}
-      onclick={() => onchange(color)}
+      onclick={() => onchange(color === value ? 'default' : color)}
     >
       {#if color === value}<Icon name="check" />{/if}
     </button>

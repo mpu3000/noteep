@@ -13,6 +13,9 @@
   --danger: light-dark(#a3211a, #ffb4ab);
   --added: light-dark(#d9f0d6, #1f4a26);
   --removed: light-dark(#fbdcd8, #5c2622);
+  /* What was found. Strong enough to be seen on a yellow note too. */
+  --mark: light-dark(#ffcf33, #f0c63c);
+  --mark-text: #1d2125;
   --focus: light-dark(#0b57a4, #9cc8f7);
   --radius: 6px;
 }

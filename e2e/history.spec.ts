@@ -57,6 +57,12 @@ test('an older version can be compared and restored with its image', async ({ pa
   await openHistory(page)
   await expect(dialog.getByRole('listitem').getByRole('button')).toHaveCount(2)
   await expect(dialog.locator('.added')).toHaveText(/\+\s*map/)
+  // The one that was restored stands out.
+  const versions = dialog.getByRole('listitem').getByRole('button')
+  await expect(versions.nth(0)).not.toHaveCSS('font-weight', '700')
+  await expect(versions.nth(1)).toHaveCSS('font-weight', '700')
+  await versions.nth(1).click()
+  await expect(dialog.getByRole('button', { name: 'Restore this version' })).toBeDisabled()
 })
 
 test('closing versions keeps the note open and unsaved text is saved first', async ({

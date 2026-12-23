@@ -101,7 +101,7 @@ export class NoteService {
     const versions: VersionInfo[] = []
     for (const time of await this.#store.snapshots(userId, noteId)) {
       const note = await this.#store.readSnapshot(userId, noteId, time)
-      if (note) versions.push({ id: time.toISOString(), updated: note.updated })
+      if (note) versions.push({ id: time.toISOString(), updated: note.updated, hash: note.hash })
     }
     return versions
   }
@@ -111,8 +111,8 @@ export class NoteService {
     const time = times.find((time) => time.toISOString() === versionId)
     const note = time && (await this.#store.readSnapshot(userId, noteId, time))
     if (!note) return null
-    const { updated, title, body, broken } = note
-    return { id: versionId, updated, title, body, broken }
+    const { updated, hash, title, body, broken } = note
+    return { id: versionId, updated, hash, title, body, broken }
   }
 
   /** Brings back the title and the text of an older version. The current ones go to history. */

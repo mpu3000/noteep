@@ -103,3 +103,29 @@ test('on a phone the search is in the header and a problem still shows', async (
   await app.start()
   await saved(page)
 })
+
+test('found words are highlighted on cards, not in the open note', async ({ page, app }) => {
+  await prepare(page, app)
+  const lines = Array.from({ length: 40 }, (_, i) => `- [ ] item ${i}`).join('\n')
+  await page.request.put(`${app.url}/api/notes/${newId()}`, {
+    data: { content: { title: 'Long', body: `${lines}\n- [ ] sýr niva`, baseHash: null } },
+    headers: { Origin: app.url },
+  })
+  await page.reload()
+  await expect(page.locator('mark')).toHaveCount(0)
+  await field(page).fill('syr')
+  await expect(page.locator('mark')).toHaveText(['sýr', 'sýr', 'sýr', 'Sýr'], { ignoreCase: true })
+
+  // A long note shows the place with the word and its checkbox still works.
+  const long = cards(page).filter({ hasText: 'Long' })
+  await expect(long).toContainText('sýr niva')
+  await expect(long).not.toContainText('item 0')
+  await long.getByRole('checkbox', { name: 'sýr niva' }).check()
+  await saved(page)
+  const files = [...(await app.files()).values()].join()
+  expect(files).toContain('- [x] sýr niva')
+
+  await long.getByRole('button', { name: 'Long' }).click()
+  await expect(page.getByRole('dialog')).toContainText('sýr niva')
+  await expect(page.getByRole('dialog').locator('mark')).toHaveCount(0)
+})

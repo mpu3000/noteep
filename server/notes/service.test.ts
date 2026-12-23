@@ -147,7 +147,7 @@ describe('older versions', () => {
     minutes(10)
     const versions = await service.versions(user, id)
     expect(versions).toEqual([
-      { id: '2026-12-18T12:10:00.000Z', updated: '2026-12-18T12:00:00.000Z' },
+      { id: '2026-12-18T12:10:00.000Z', updated: '2026-12-18T12:00:00.000Z', hash: first.hash },
     ])
     expect(await service.version(user, id, versions[0]!.id)).toMatchObject({
       title: 'First',

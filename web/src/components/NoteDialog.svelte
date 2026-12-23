@@ -19,9 +19,11 @@
     id: string
     /** For a new note only. */
     initialMeta: Partial<NoteMeta> | undefined
+    /** A new note starts as a checklist. */
+    checklist: boolean
     onclose: () => void
   }
-  let { notes, id, initialMeta, onclose }: Props = $props()
+  let { notes, id, initialMeta, checklist, onclose }: Props = $props()
 
   const note = $derived(notes.get(id))
   const isNew = untrack(() => !note)
@@ -62,8 +64,9 @@
   onMount(() => {
     dialog.showModal()
     // Reading a note must not open the keyboard on a phone.
-    if (isNew) editor?.focus()
-    else dialog.focus()
+    if (!isNew) dialog.focus()
+    else if (checklist) editor?.startChecklist()
+    else editor?.focus()
     // Runs after the editor has handed over its last change.
     return () => queueMicrotask(() => void notes.save(id))
   })
