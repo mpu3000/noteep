@@ -2,7 +2,7 @@ import { isId } from '../../shared/ids.ts'
 import { COLORS, type Color } from '../../shared/types.ts'
 
 export type View =
-  | { name: 'notes' | 'archive' | 'trash' | 'settings' }
+  | { name: 'notes' | 'conflicts' | 'archive' | 'trash' | 'settings' }
   | { name: 'label'; label: string }
   | { name: 'color'; color: Color }
 
@@ -15,7 +15,9 @@ export const hrefTo = (view: View): string => {
 
 const parseView = (path: string): View => {
   const [name, value = ''] = path.replace(/^#\/?/, '').split('/')
-  if (name === 'archive' || name === 'trash' || name === 'settings') return { name }
+  if (name === 'conflicts' || name === 'archive' || name === 'trash' || name === 'settings') {
+    return { name }
+  }
   if (name === 'color' && COLORS.includes(value as Color)) {
     return { name, color: value as Color }
   }
@@ -54,12 +56,6 @@ class Route {
   open(id: string) {
     this.openedHere = true
     location.hash = `${hrefTo(this.view)}?note=${id}`
-    this.noteId = id
-  }
-
-  /** Switches the open note without a new step in history. */
-  replace(id: string) {
-    history.replaceState(null, '', `${hrefTo(this.view)}?note=${id}`)
     this.noteId = id
   }
 

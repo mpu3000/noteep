@@ -63,19 +63,37 @@ export interface Note extends NoteMeta {
   revision: number
   /** Fingerprint of title and body. The client sends it back as `baseHash`. */
   hash: string
+  /** Id of a version from another device that could not be merged. The user has to decide. */
+  conflict: string | null
   /** The file could not be read. `body` holds its raw text and the note is read-only. */
   broken: boolean
 }
 
 export interface PutNoteRequest {
   /** `baseHash` is the hash of the version the edit started from, null for a new note. */
-  content?: { title: string; body: string; baseHash: string | null }
+  content?: {
+    title: string
+    body: string
+    baseHash: string | null
+    /**
+     * The text the edit started from. When it is sent, a newer version on the server does not refuse
+     * the edit, both are merged. Null when it is not known, then the user has to choose.
+     */
+    base?: { title: string; body: string } | null
+  }
   meta?: Partial<NoteMeta>
   /** Used only when the note does not exist yet. */
   created?: string
   /** For imported notes, otherwise the edit happens now. */
   updated?: string
+  /** Id of this edit. When its answer gets lost, the client learns from `edits` that it was saved. */
+  edit?: string
+  /** Sent with a note the server has lost, so that its versions keep going up. */
+  revision?: number
 }
+
+/** What to do with the two versions of a note in conflict. */
+export type Resolution = 'this' | 'other' | 'both'
 
 export interface SyncResponse {
   cursor: string
@@ -130,6 +148,8 @@ export interface NewTwoFactorResponse {
 export interface SessionResponse {
   needsSetup: boolean
   user: User | null
+  /** The user signed this device out from another one, so it has to delete its copy of notes. */
+  signedOut: boolean
 }
 
 export type ErrorCode =
@@ -160,6 +180,8 @@ export interface ErrorResponse {
   error: ErrorCode
   /** Current server version, sent with `conflict`. */
   note?: Note
+  /** The last edits that this version has, newest last. Forgotten when the server restarts. */
+  edits?: string[]
 }
 
 export const MAX_TITLE_LENGTH = 1000
@@ -169,4 +191,6 @@ export const MAX_LABELS = 100
 export const MAX_COLOR_NAME_LENGTH = 40
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 export const TRASH_DAYS = 30
+/** Id of the user whose data the page shows. */
+export const USER_HEADER = 'X-Noteep-User'
 export const MIN_PASSWORD_LENGTH = 10

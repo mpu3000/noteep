@@ -85,6 +85,7 @@ describe('accounts', () => {
     expect(await (await send('GET', '/api/auth/session')).json()).toEqual({
       needsSetup: true,
       user: null,
+      signedOut: false,
     })
     const responses = await Promise.all(
       ['one', 'two'].map((username) =>
@@ -207,6 +208,14 @@ describe('own account', () => {
     const other = cookieOf(await login())
     await send('POST', '/api/account/sign-out-others', undefined, { Cookie })
     expect([await works(Cookie), await works(other)]).toEqual([true, false])
+    // Such a device deletes its copy of notes, unlike one whose session has only expired.
+    const signedOut = async (Cookie: string) =>
+      (await (await send('GET', '/api/auth/session', undefined, { Cookie })).json()).signedOut
+    expect(await signedOut(other)).toBe(true)
+    expect(await signedOut(Cookie)).toBe(false)
+    expect(await signedOut('noteep_session=unknown')).toBe(false)
+    await send('POST', '/api/auth/logout', undefined, { Cookie })
+    expect(await signedOut(Cookie)).toBe(false)
   })
 
   describe('2FA', () => {
@@ -509,6 +518,16 @@ describe('protection', () => {
     expect((await send('GET', '/api/anything')).status).toBe(401)
   })
 
+  it('refuses a page of another user than the one signed in', async () => {
+    const Cookie = await setup()
+    await addUser('eva')
+    const as = async (username: string) =>
+      (await send('GET', '/api/sync', undefined, { Cookie, 'X-Noteep-User': idOf(username) }))
+        .status
+    expect(await as('admin')).toBe(200)
+    expect(await as('eva')).toBe(401)
+  })
+
   it('sends security headers and forbids caching of data', async () => {
     const response = await send('GET', '/api/auth/session')
     expect(response.headers.get('Content-Security-Policy')).toContain("default-src 'none'")
@@ -707,6 +726,38 @@ describe('older versions', () => {
     expect((await restore(Cookie, 5)).status).toBe(400)
     expect((await restore(Cookie, first.hash)).status).toBe(409)
     expect(await (await restore(Cookie)).json()).toMatchObject({ body: 'one', revision: 3 })
+  })
+})
+
+describe('conflicts', () => {
+  it('are decided only by the owner of the note', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const path = `/api/notes/${newId()}`
+    const first = await (await send('PUT', path, content('one'), { Cookie })).json()
+    await send('PUT', path, content('two', first.hash), { Cookie })
+    const base = { title: '', body: 'one' }
+    const body = { content: { title: '', body: 'three', baseHash: null, base } }
+    const note = await (await send('PUT', path, body, { Cookie })).json()
+    expect(note).toMatchObject({ body: 'two', conflict: expect.any(String) })
+    const wrong = { content: { ...body.content, base: { title: '' } } }
+    expect((await send('PUT', path, wrong, { Cookie })).status).toBe(400)
+
+    const load = (Cookie: string) => send('GET', `${path}/conflict`, undefined, { Cookie })
+    expect(await (await load(Cookie)).json()).toMatchObject({ body: 'three' })
+    expect((await load(other)).status).toBe(404)
+    expect((await send('GET', `${path}/conflict`)).status).toBe(401)
+
+    const resolve = (Cookie: string, change = {}) => {
+      const choice = { id: note.conflict, keep: 'other', baseHash: note.hash, ...change }
+      return send('POST', `${path}/conflict`, choice, { Cookie })
+    }
+    expect((await resolve(other)).status).toBe(404)
+    expect((await resolve(Cookie, { id: '../../x' })).status).toBe(400)
+    expect((await resolve(Cookie, { keep: 'none' })).status).toBe(400)
+    expect((await resolve(Cookie, { baseHash: first.hash })).status).toBe(409)
+    expect(await (await resolve(Cookie)).json()).toMatchObject({ body: 'three', conflict: null })
+    expect((await load(Cookie)).status).toBe(404)
   })
 })
 

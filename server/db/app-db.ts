@@ -61,6 +61,10 @@ const MIGRATIONS = [
      icon TEXT NOT NULL,
      PRIMARY KEY (user_id, label)
    ) STRICT, WITHOUT ROWID;`,
+  `CREATE TABLE signed_out_sessions (
+     token_hash TEXT PRIMARY KEY,
+     signed_out_at INTEGER NOT NULL
+   ) STRICT, WITHOUT ROWID;`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')

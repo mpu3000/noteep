@@ -17,6 +17,7 @@ const note = (title: string, body: string): Note => ({
   updated: '',
   revision: 1,
   hash: '',
+  conflict: null,
   broken: false,
 })
 const finds = (query: string, title: string, body = '') =>

@@ -52,6 +52,9 @@
       return [{ title: 'viewTrash', notes: trashed }]
     }
     const existing = found.filter((note) => !note.trashedAt)
+    if (view.name === 'conflicts') {
+      return [{ title: 'viewConflicts', notes: existing.filter((note) => note.conflict) }]
+    }
     const archived = existing.filter((note) => note.archived)
     if (view.name === 'archive') return [{ title: 'viewArchive', notes: archived }]
     if (view.name === 'notes' && !isSearching) return split(existing)
@@ -78,6 +81,7 @@
 
   const heading = $derived.by(() => {
     const { view } = route
+    if (view.name === 'conflicts') return t('viewConflicts')
     if (view.name === 'archive') return t('viewArchive')
     if (view.name === 'trash') return t('viewTrash')
     if (view.name === 'label') return view.label
@@ -88,12 +92,15 @@
     if (!notes.loaded) return 'loading'
     if (isSearching) return 'emptySearch'
     const { name } = route.view
+    if (name === 'conflicts') return 'emptyConflicts'
     if (name === 'archive') return 'emptyArchive'
     if (name === 'trash') return 'emptyTrash'
     return name === 'notes' ? 'emptyNotes' : 'emptyFilter'
   })
 
-  const canCreate = $derived(!['archive', 'trash', 'settings'].includes(route.view.name))
+  const canCreate = $derived(
+    !['conflicts', 'archive', 'trash', 'settings'].includes(route.view.name),
+  )
   /** A note created in a filtered view belongs to it. */
   const initialMeta = $derived.by((): Partial<NoteMeta> | undefined => {
     const { view } = route
@@ -188,7 +195,7 @@
     onfocus={() => (menuOpen = false)}
     oninput={startSearch}
   />
-  <div class="status"><SaveStatus status={notes.status} /></div>
+  <div class="status"><SaveStatus status={notes.status} waiting={notes.waiting} /></div>
 </header>
 
 <!-- On a small screen it slides over the notes, the bar with its button stays visible. -->

@@ -4,14 +4,20 @@
 
   interface Props {
     status: SaveStatus
+    /** Number of changes the server does not have yet. */
+    waiting: number
     /** Time of the last edit of the open note. Without it only problems are shown. */
     savedAt?: string
   }
-  let { status, savedAt }: Props = $props()
+  let { status, waiting, savedAt }: Props = $props()
 
   const isProblem = $derived(status === 'retrying' || status === 'rejected')
   const text = $derived.by(() => {
-    if (status === 'retrying') return t('statusRetrying')
+    const count = String(waiting)
+    if (status === 'offline') {
+      return waiting > 0 ? t('statusOfflineWaiting', { count }) : t('statusOffline')
+    }
+    if (status === 'retrying') return t('statusRetrying', { count })
     if (status === 'rejected') return t('statusRejected')
     if (!savedAt) return ''
     return status === 'saving' ? t('statusSaving') : t('statusSaved', { time: formatTime(savedAt) })

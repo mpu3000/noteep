@@ -8,6 +8,7 @@
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
+  import ConflictDialog from './ConflictDialog.svelte'
   import HistoryDialog from './HistoryDialog.svelte'
   import Icon from './Icon.svelte'
   import NoteActions from './NoteActions.svelte'
@@ -32,9 +33,10 @@
   let dialog: HTMLDialogElement
   let editor = $state<Editor>()
   let historyOpen = $state(false)
+  let conflictOpen = $state(false)
 
   $effect(() => {
-    // Changed on another device, or moved to a conflict copy.
+    // Changed on another device.
     const outside = note?.title
     if (outside !== undefined && normalizeTitle(outside) !== normalizeTitle(untrack(() => title))) {
       title = outside
@@ -47,6 +49,11 @@
   $effect(() => {
     // Deleted for good on another device.
     if (!isNew && !note) onclose()
+  })
+
+  $effect(() => {
+    void note?.body
+    notes.keepImages(id)
   })
 
   const editable = $derived(!note?.broken && !note?.trashedAt)
@@ -82,6 +89,13 @@
 {/snippet}
 
 {#snippet heading()}
+  {#if note?.conflict && editable}
+    <div class="conflict" role="status">
+      <Icon name="warning" />
+      <span>{t('conflictBanner')}</span>
+      <button onclick={() => (conflictOpen = true)}>{t('conflictCompare')}</button>
+    </div>
+  {/if}
   <input
     class="title"
     placeholder={t('titlePlaceholder')}
@@ -145,10 +159,10 @@
         {#if note && !note.broken && !note.trashedAt}
           <button class="history" title={t('history')} onclick={() => (historyOpen = true)}>
             <Icon name="history" />
-            <SaveStatus status={notes.status} savedAt={note.updated} />
+            <SaveStatus status={notes.status} waiting={notes.waiting} savedAt={note.updated} />
           </button>
         {:else}
-          <SaveStatus status={notes.status} savedAt={note?.updated} />
+          <SaveStatus status={notes.status} waiting={notes.waiting} savedAt={note?.updated} />
         {/if}
       </div>
       {#if note && !note.broken}<NoteActions {notes} {note} onmoved={onclose} />{/if}
@@ -159,6 +173,9 @@
 
 {#if historyOpen && note}
   <HistoryDialog {notes} {note} onclose={() => (historyOpen = false)} />
+{/if}
+{#if conflictOpen && note?.conflict}
+  <ConflictDialog {notes} {note} onclose={() => (conflictOpen = false)} />
 {/if}
 
 <style>
@@ -211,6 +228,21 @@
     color: var(--text-muted);
     line-height: 1.2;
     text-align: left;
+  }
+  .conflict {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 6px 20px;
+    background: var(--warning);
+  }
+  .conflict span {
+    flex: 1;
+    font-weight: 600;
+  }
+  .conflict button {
+    border-color: var(--border-strong);
   }
   .title {
     flex: none;

@@ -1,12 +1,13 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { SessionResponse, User } from '../../shared/types.ts'
+import { USER_HEADER } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 import { clientIp, fail, isHttps, readJson, type AppEnv } from '../http/context.ts'
 import { log } from '../log.ts'
 import { hashPassword, isValidPassword, verifyPassword } from './passwords.ts'
 import type { LoginLimiter } from './rate-limit.ts'
-import { SESSION_DAYS, TRUST_DAYS, type Sessions } from './sessions.ts'
+import { COOKIE_DAYS, TRUST_DAYS, type Sessions } from './sessions.ts'
 import type { TwoFactor } from './two-factor.ts'
 import { isValidUsername, normalizeUsername, type Users } from './users.ts'
 
@@ -28,7 +29,7 @@ const currentSession = (c: Context, sessions: Sessions) => {
   const token = getCookie(c, SESSION_COOKIE)
   const session = token ? sessions.find(token) : null
   if (!token || !session) return null
-  if (session.renewed) sendCookie(c, SESSION_COOKIE, token, SESSION_DAYS, session.secure)
+  if (session.renewed) sendCookie(c, SESSION_COOKIE, token, COOKIE_DAYS, session.secure)
   return { token, user: session.user }
 }
 
@@ -36,7 +37,9 @@ export const requireUser =
   (sessions: Sessions): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
     const session = currentSession(c, sessions)
-    if (!session) return fail(c, 401, 'unauthorized')
+    // Someone else may have signed in on another tab. This page must not mix up their data.
+    const expected = c.req.header(USER_HEADER)
+    if (!session || (expected && expected !== session.user.id)) return fail(c, 401, 'unauthorized')
     if (session.user.mustChangePassword && c.req.path !== CHANGE_PASSWORD_PATH) {
       return fail(c, 403, 'password_change_required')
     }
@@ -62,16 +65,19 @@ export const authRoutes = (deps: AuthDeps) => {
 
   const signIn = (c: Context, user: User) => {
     const secure = isHttps(c, config)
-    sendCookie(c, SESSION_COOKIE, sessions.create(user.id, secure), SESSION_DAYS, secure)
-    return c.json<SessionResponse>({ needsSetup: false, user })
+    sendCookie(c, SESSION_COOKIE, sessions.create(user.id, secure), COOKIE_DAYS, secure)
+    return c.json<SessionResponse>({ needsSetup: false, user, signedOut: false })
   }
 
-  app.get('/session', (c) =>
-    c.json<SessionResponse>({
+  app.get('/session', (c) => {
+    const user = currentSession(c, sessions)?.user ?? null
+    const token = getCookie(c, SESSION_COOKIE)
+    return c.json<SessionResponse>({
       needsSetup: users.isEmpty(),
-      user: currentSession(c, sessions)?.user ?? null,
-    }),
-  )
+      user,
+      signedOut: !user && token !== undefined && sessions.wasSignedOut(token),
+    })
+  })
 
   app.post('/setup', async (c) => {
     if (!users.isEmpty()) return fail(c, 409, 'setup_done')

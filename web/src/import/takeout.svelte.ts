@@ -9,7 +9,7 @@ import {
 import { attachmentPath, type AttachmentRef } from '../../../shared/attachments.ts'
 import { normalizeBody } from '../../../shared/normalize.ts'
 import type { Note } from '../../../shared/types.ts'
-import { api, ApiError, errorText } from '../api.ts'
+import { ApiError, errorText } from '../api.ts'
 import { t } from '../i18n.ts'
 import { cleanLabel } from '../labels.ts'
 import { limit } from '../store/limit.ts'
@@ -264,7 +264,7 @@ export class TakeoutImport {
         this.#report(note, t('importUnreadableFile', { name, reason }))
         continue
       }
-      const refused = await this.#send(() => api.uploadImage(ref, data))
+      const refused = await this.#send(() => this.#store.api.uploadImage(ref, data))
       if (refused) this.#report(note, t('importUnsupportedFile', { name }))
       else refs.push(ref)
       if (this.#stopped) return
@@ -278,7 +278,8 @@ export class TakeoutImport {
       const { updated, hash } = existing
       const content = { title, body, baseHash: hash }
       // An edit made meanwhile stays, the server refuses this one as a conflict.
-      if (!(await this.#send(() => api.putNote(id, { content, updated })))) this.completed += 1
+      if (!(await this.#send(() => this.#store.api.putNote(id, { content, updated }))))
+        this.completed += 1
       return
     }
     const labels: string[] = []
@@ -289,7 +290,7 @@ export class TakeoutImport {
     }
     const { color, pinned, archived, created, updated } = note
     const refused = await this.#send(() =>
-      api.putNote(id, {
+      this.#store.api.putNote(id, {
         content: { title, body, baseHash: null },
         meta: { color, pinned, archived, labels },
         created: new Date(created).toISOString(),

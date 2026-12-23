@@ -68,8 +68,19 @@ describe('put', () => {
     const result = await service.put(user, id, {
       content: { title: 'T', body: 'other', baseHash: first.hash },
     })
-    expect(result).toEqual({ status: 'conflict', note: second })
+    expect(result).toEqual({ status: 'conflict', note: second, edits: [] })
     expect(await readFile(file(), 'utf8')).toContain('two')
+  })
+
+  it('tells which edits the current version has', async () => {
+    const [mine, refused] = [newId(), newId()]
+    const put = (body: string, baseHash: string | null, edit?: string) =>
+      service.put(user, id, { content: { title: 'T', body, baseHash }, edit })
+    await put('one', null, mine)
+    await put('refused', null, refused)
+    const { hash } = service.list(user)[0]!
+    await put('one two', hash)
+    expect(await put('one three', hash)).toMatchObject({ status: 'conflict', edits: [mine] })
   })
 
   it('accepts a repeated request after a lost response', async () => {
@@ -373,5 +384,125 @@ describe('deleting for good', () => {
     daysLater(60)
     await clean()
     expect(await attachments.exists(user, ref)).toBe(true)
+  })
+})
+
+describe('merging', () => {
+  const conflicts = async () => (await history()).filter((name) => name.startsWith('conflict-'))
+  const merge = async (body: string, base: string | null, title = 'T') => {
+    const result = await service.put(user, id, {
+      content: {
+        title,
+        body,
+        baseHash: 'old',
+        base: base === null ? null : { title: 'T', body: base },
+      },
+    })
+    if (result.status !== 'ok') throw new Error(result.status)
+    return result.note
+  }
+  const resolve = (note: Note, keep: 'this' | 'other' | 'both') =>
+    service.resolveConflict(user, id, { id: note.conflict!, keep, baseHash: note.hash })
+  /** `ours` is on the server, `theirs` comes from a device that has seen only `base`. */
+  const clash = async (base = 'a\nb', ours = 'a\nours', theirs = 'a\ntheirs') => {
+    const first = await save(base, null)
+    await save(ours, first.hash)
+    return merge(theirs, base)
+  }
+
+  it('joins edits of different lines and keeps both originals in history', async () => {
+    const note = await clash('- [ ] a\n- [ ] b', '- [x] a\n- [ ] b', '- [ ] a\n- [x] b')
+    expect(note).toMatchObject({ body: '- [x] a\n- [x] b', conflict: null, revision: 3 })
+    expect(await conflicts()).toEqual([])
+    const versions = await service.versions(user, id)
+    expect(versions[0]).toMatchObject({ body: '- [x] a\n- [ ] b' })
+  })
+
+  it('marks edits of the same line and loses neither', async () => {
+    const note = await clash()
+    expect(note).toMatchObject({ body: 'a\nours', conflict: now.toISOString() })
+    expect(await service.conflict(user, id)).toMatchObject({ body: 'a\ntheirs' })
+    expect(await readFile(file(), 'utf8')).toContain(`conflict: ${now.toISOString()}`)
+    // It survives a restart and an edit.
+    service = await start()
+    expect(service.sync(user, undefined).notes[0]!.conflict).toBe(note.conflict)
+    expect((await save('a\nours!', note.hash)).conflict).toBe(note.conflict)
+  })
+
+  it('does not store the same version twice when the answer got lost', async () => {
+    const note = await clash()
+    now = new Date('2026-12-18T12:05:00Z')
+    expect(await merge('a\ntheirs', 'a\nb')).toEqual(note)
+    expect(await conflicts()).toHaveLength(1)
+  })
+
+  it.each([
+    ['this', 'a\nours', 'a\ntheirs'],
+    ['other', 'a\ntheirs', 'a\nours'],
+    ['both', 'a\nours\n\ntheirs', 'a\ntheirs'],
+  ] as const)('keeps %s and puts the rest to history', async (keep, body, older) => {
+    const note = await clash()
+    expect(await resolve(note, keep)).toMatchObject({
+      status: 'ok',
+      note: { body, conflict: null },
+    })
+    expect(await conflicts()).toEqual([])
+    expect((await service.versions(user, id)).map((version) => version.body)).toContain(older)
+    expect(await readFile(file(), 'utf8')).not.toContain('conflict')
+  })
+
+  it('goes through more conflicts one by one', async () => {
+    const first = await clash()
+    now = new Date('2026-12-18T12:05:00Z')
+    const second = await merge('a\nthird', 'a\nb')
+    expect(second.conflict).toBe(first.conflict)
+    const result = await resolve(second, 'this')
+    expect(result).toMatchObject({ note: { conflict: now.toISOString() } })
+    expect(await service.conflict(user, id)).toMatchObject({ body: 'a\nthird' })
+  })
+
+  it('decides nothing about a text the user has not seen', async () => {
+    const note = await clash()
+    await save('a\nnewer', note.hash)
+    expect(await resolve(note, 'other')).toMatchObject({
+      status: 'conflict',
+      note: { body: 'a\nnewer', conflict: note.conflict },
+    })
+    expect(await conflicts()).toHaveLength(1)
+  })
+
+  it('can be closed when the other version was deleted from the disk', async () => {
+    const note = await clash()
+    await rm(join(dir, 'users', user, 'history', id), { recursive: true })
+    expect(await service.conflict(user, id)).toBeNull()
+    expect(await resolve(note, 'other')).toEqual({ status: 'not_found' })
+    expect(await resolve(note, 'this')).toMatchObject({ status: 'ok', note: { conflict: null } })
+  })
+
+  it('leaves the choice to the user when the original is not known', async () => {
+    await save('ours', null)
+    expect(await merge('theirs', null)).toMatchObject({ body: 'ours', conflict: now.toISOString() })
+  })
+
+  it('brings a deleted note back when another device edited it', async () => {
+    const first = await save('a\nb', null)
+    await save('a\nours', first.hash)
+    await service.put(user, id, { meta: { trashedAt: now.toISOString() } })
+    expect(await merge('a\ntheirs', 'a\nb')).toMatchObject({ trashedAt: null })
+  })
+
+  it('keeps images that only the other version mentions', async () => {
+    const ref = { noteId: id, file: newAttachmentFile() }
+    const image = { full: Buffer.from('x'), thumbnail: Buffer.from('x') }
+    await attachments.write(user, ref, image)
+    await clash('a', 'ours', `![](${attachmentPath(ref)})`)
+    expect(await service.unreferenced(user, [ref])).toEqual([])
+  })
+
+  it('continues the numbering of a note the server has lost', async () => {
+    const content = { title: 'T', body: 'x', baseHash: null, base: null }
+    expect(await service.put(user, id, { content, revision: 8 })).toMatchObject({
+      note: { revision: 9 },
+    })
   })
 })

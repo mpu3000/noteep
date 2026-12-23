@@ -1,12 +1,16 @@
-import type { User } from '../../shared/types.ts'
-import { api, ApiError, errorText } from './api.ts'
+import type { SessionResponse, User } from '../../shared/types.ts'
+import { api, ApiError, errorText, setApiUser } from './api.ts'
 import { confirmation } from './confirm.svelte.ts'
 import { t } from './i18n.ts'
 import type { TakeoutImport } from './import/takeout.svelte.ts'
 import { route } from './route.svelte.ts'
+import { lastUser } from './store/last-user.ts'
+import { LocalCopy } from './store/local-copy.ts'
 import { NotesStore } from './store/notes.svelte.ts'
 
 const NOTICE_MS = 10_000
+/** With a copy of notes here, the app does not wait for the server any longer. */
+const START_TIMEOUT_MS = 2000
 
 type View = 'loading' | 'unreachable' | 'setup' | 'login' | 'newPassword' | 'notes'
 
@@ -32,34 +36,51 @@ class Session {
 
   async load() {
     this.view = 'loading'
-    try {
-      const { needsSetup, user } = await api.session()
-      if (user) this.signIn(user)
-      else this.view = needsSetup ? 'setup' : 'login'
-    } catch {
-      this.view = 'unreachable'
-    }
+    const known = lastUser.get()
+    const answer = api.session().catch(() => null)
+    const timeout = new Promise<null>((resolve) => setTimeout(resolve, START_TIMEOUT_MS, null))
+    const session = await (known ? Promise.race([answer, timeout]) : answer)
+    if (session?.user) this.signIn(session.user)
+    else if (session) await this.#showLogin(session)
+    // The first request for notes finds out whether the user is still signed in.
+    else if (known) this.signIn(known)
+    else this.view = 'unreachable'
+  }
+
+  async #showLogin({ needsSetup, signedOut }: SessionResponse) {
+    this.view = needsSetup ? 'setup' : 'login'
+    if (!signedOut) return
+    // Signed out from another device, so the notes must not stay on this one.
+    const known = lastUser.get()
+    lastUser.clear()
+    const { notes } = this
+    this.notes = null
+    if (notes) await notes.removeCopy()
+    else if (known) await new LocalCopy(known.id).removeNotes()
   }
 
   signIn(user: User) {
+    setApiUser(user.id)
     if (user.mustChangePassword) {
       this.user = user
       this.view = 'newPassword'
       return
     }
     if (this.notes?.user.id !== user.id) {
+      // The next person must not see where this one was.
+      if (this.notes) route.go({ name: 'notes' })
       this.notes = new NotesStore(user, {
-        onConflict: (from, to) => {
-          if (route.noteId === from) route.replace(to)
-          this.notify(t('conflictNotice'))
-        },
-        onSignedOut: () => this.#expire(),
+        onRefusedImage: (error) => this.notify(`${t('uploadFailed')} ${errorText(error)}`),
+        onSignedOut: () => void this.#expire(),
       })
     }
     this.#stop?.()
     this.#stop = this.notes!.start()
     this.expired = false
     this.view = 'notes'
+    lastUser.set(user)
+    // Without this a browser may delete the notes when it needs space.
+    void navigator.storage?.persist?.()
   }
 
   async signOut() {
@@ -73,7 +94,8 @@ class Session {
       return
     }
     this.#stop?.()
-    this.notes?.forget()
+    lastUser.clear()
+    await this.notes?.forget()
     this.notes = null
     this.notify('')
     // The next person must not see where this one was.
@@ -83,7 +105,7 @@ class Session {
 
   /** Text for an error of a request that needs an account. Shows the sign-in when there is none. */
   explain(error: unknown): string {
-    if (error instanceof ApiError && error.code === 'unauthorized') this.#expire()
+    if (error instanceof ApiError && error.code === 'unauthorized') void this.#expire()
     return errorText(error)
   }
 
@@ -95,12 +117,18 @@ class Session {
     this.#noticeTimer = setTimeout(() => (this.notice = ''), NOTICE_MS)
   }
 
-  #expire() {
+  async #expire() {
     this.#stop?.()
     confirmation.answer(false)
     this.importJob = null
     this.expired = true
     this.view = 'login'
+    const session = await api.session().catch(() => null)
+    // The user may have signed in again meanwhile.
+    if (!session || !this.expired) return
+    // Someone signed in on another tab.
+    if (session.user) this.signIn(session.user)
+    else await this.#showLogin(session)
   }
 }
 

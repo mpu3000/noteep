@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test'
-import { close, editor, expect, saved, setup, signIn, test } from './app.ts'
+import type { Browser, Page } from '@playwright/test'
+import { close, editor, expect, saved, setup, signIn, test, type App } from './app.ts'
 
 const signOut = async (page: Page) => {
   if (!page.url().includes('#/settings')) {
@@ -17,7 +17,7 @@ test('text written while the server is down is saved later, even from a closed t
   await app.stop()
   await page.keyboard.press('c')
   await page.keyboard.type('written during an outage')
-  await expect(page.getByText('Not saved yet, trying again').first()).toBeVisible()
+  await expect(page.getByText('Offline, waiting to be sent (1)').first()).toBeVisible()
   await page.close()
 
   await app.start()
@@ -52,34 +52,130 @@ test('typing goes on after the session ends and the user signs in again', async 
   await expect.poll(() => app.onlyBody()).toBe('first second\n')
 })
 
-test('edits of one note on two devices are both kept', async ({ page, app, browser }) => {
+test('a tab left open never mixes notes with who signed in on another tab', async ({
+  page,
+  app,
+  context,
+}) => {
   await setup(page, app)
   await page.keyboard.press('c')
-  await page.keyboard.type('base')
+  await page.keyboard.type('only mine')
   await saved(page)
+  await page.keyboard.press('Escape')
 
+  const post = async (path: string, data: object) => {
+    const headers = { Origin: app.url }
+    const response = await context.request.post(`${app.url}/api${path}`, { data, headers })
+    expect(response.ok()).toBe(true)
+    return response
+  }
+  const { password } = await (await post('/users', { username: 'eva' })).json()
+  await post('/auth/login', { username: 'eva', password })
+  await post('/account/password', { newPassword: 'another long password' })
+
+  await page.evaluate(() => dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Take a note' })).toBeVisible()
+  const answer = await context.request.get(`${app.url}/api/sync`)
+  expect((await answer.json()).notes).toEqual([])
+})
+
+/** The same note open on two devices. The first one has saved its edit, the other has not seen it. */
+const onTwoDevices = async (page: Page, app: App, browser: Browser, first: string) => {
   const other = await browser.newPage()
   await other.goto(app.url)
   await signIn(other)
   await other.getByRole('button', { name: /^Open note/ }).click()
-  await editor(other).press('Control+End')
+  await expect(editor(other)).toBeVisible()
+  await page.keyboard.type(first)
+  await saved(page)
+  return other
+}
 
-  // Both start from the same version, the first one wins the original note.
-  await page.keyboard.type(' from the first')
-  await expect.poll(() => app.onlyBody()).toBe('base from the first\n')
-  await other.keyboard.type(' from the second')
-  await expect(other.getByText('Your version was saved as a separate copy.')).toBeVisible()
-  await other.keyboard.type(' and more')
-  await expect(editor(other)).toHaveText('base from the second and more')
-  await close(other)
-
-  await expect
-    .poll(async () =>
-      [...(await app.files()).values()].map((file) => file.trim().split('\n').at(-1)).sort(),
-    )
-    .toEqual(['base from the first', 'base from the second and more'])
+test('edits of different lines on two devices are merged', async ({ page, app, browser }) => {
+  await setup(page, app)
+  await page.getByRole('button', { name: 'New checklist' }).first().click()
+  await page.keyboard.type('bread')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('milk')
+  await saved(page)
+  const other = await onTwoDevices(page, app, browser, ' and butter')
+  await editor(other).locator('p', { hasText: 'bread' }).click()
+  await other.keyboard.press('End')
+  await other.keyboard.type(' rolls')
+  await saved(other)
+  await expect(editor(other).locator('li p')).toHaveText(['bread rolls', 'milk and butter'])
+  expect(await app.onlyBody()).toBe('- [ ] bread rolls\n- [ ] milk and butter\n')
+  await expect(other.getByText('This note has a conflict')).toHaveCount(0)
   await other.close()
 })
+
+test('text typed while two versions are being merged stays', async ({ page, app, browser }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('one')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('two')
+  await saved(page)
+  const other = await onTwoDevices(page, app, browser, ' changed')
+  await other.route('**/api/notes/*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await route.continue()
+  })
+  await editor(other).locator('p', { hasText: 'one' }).click()
+  await other.keyboard.press('End')
+  await other.keyboard.type(' is typed slowly, over many saves', { delay: 110 })
+  await saved(other)
+  await expect
+    .poll(() => app.onlyBody())
+    .toBe('one is typed slowly, over many saves\n\ntwo changed\n')
+  await other.close()
+})
+
+for (const [choice, result] of [
+  ['Keep this', 'base from the first'],
+  ['Use other', 'base from the second'],
+  ['Keep both', 'base from the first\n\nbase from the second'],
+] as const) {
+  test(`edits of one line on two devices wait for a decision: ${choice}`, async ({
+    page,
+    app,
+    browser,
+  }) => {
+    await setup(page, app)
+    await page.keyboard.press('c')
+    await page.keyboard.type('base')
+    await saved(page)
+    const other = await onTwoDevices(page, app, browser, ' from the first')
+    await editor(other).press('Control+End')
+    await other.keyboard.type(' from the second')
+    const dialog = other.getByRole('dialog', { name: 'Note', exact: true })
+    await expect(dialog.getByText('This note has a conflict')).toBeVisible()
+    await saved(other)
+    await expect(editor(other)).toHaveText('base from the first')
+
+    // Everything points to it until it is decided, on the first device as well.
+    await close(other)
+    await expect(other.getByRole('article')).toContainText('This note has a conflict')
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('dialog').getByText('This note has a conflict')).toBeVisible()
+    await other.getByRole('link', { name: 'Conflicts 1' }).click()
+    await other.getByRole('button', { name: /^Open note/ }).click()
+
+    await other.getByRole('button', { name: 'Compare' }).click()
+    const compare = other.getByRole('dialog', { name: 'Two versions of this note' })
+    await expect(compare.getByRole('region', { name: 'This version' })).toContainText('the first')
+    await expect(compare.getByRole('region', { name: 'Other version' })).toContainText('the second')
+    await compare.getByRole('button', { name: choice }).click()
+    await expect(compare).toHaveCount(0)
+    await expect(dialog.getByText('This note has a conflict')).toHaveCount(0)
+    expect(await app.onlyBody()).toBe(`${result}\n`)
+    await close(other)
+    await expect(other.getByRole('link', { name: /Conflicts/ })).toHaveCount(0)
+    await expect(other.getByText('No conflicts')).toBeVisible()
+    await other.close()
+  })
+}
 
 test('an open note takes over a change from another device', async ({ page, app, browser }) => {
   await setup(page, app)
@@ -97,11 +193,14 @@ test('an open note takes over a change from another device', async ({ page, app,
 
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(editor(page)).toHaveText('base changed')
+  // The cursor stays where it was.
+  await page.keyboard.type('!')
+  await expect(editor(page)).toHaveText('base! changed')
   // Receiving a change is not an edit.
   await expect.poll(() => app.files().then((files) => files.size)).toBe(1)
 })
 
-test('a lost answer does not create a conflict copy', async ({ page, app }) => {
+test('a lost answer does not create a conflict', async ({ page, app }) => {
   await setup(page, app)
   await page.keyboard.press('c')
   await page.keyboard.type('one')
@@ -116,7 +215,7 @@ test('a lost answer does not create a conflict copy', async ({ page, app }) => {
     { times: 1 },
   )
   await page.keyboard.type(' two')
-  await expect(page.getByText('Not saved yet, trying again').first()).toBeVisible()
+  await expect(page.getByText('Offline, waiting to be sent (1)').first()).toBeVisible()
   await page.keyboard.type(' three')
   await saved(page)
   await expect.poll(() => app.onlyBody()).toBe('one two three\n')

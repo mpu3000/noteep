@@ -44,6 +44,10 @@ class Settings {
     write(THEME_KEY, theme === 'system' ? null : theme)
     if (theme === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = theme
+    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+      const dark = theme === 'system' ? meta.media.includes('dark') : theme === 'dark'
+      meta.content = dark ? '#1b1d1f' : '#ffffff'
+    }
   }
 
   /** Two narrow cards in a row on a phone instead of one. */
