@@ -1,0 +1,10 @@
+# User data. Never commit it, the repository is meant to be public.
+/data/
+
+node_modules/
+/dist/
+/test-results/
+/playwright-report/
+.env
+*.log
+.DS_Store
