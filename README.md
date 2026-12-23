@@ -3,9 +3,10 @@
 Simple self-hosted notes in the style of Google Keep. One container, several users, and every note
 is a readable Markdown file on your disk.
 
-> **Status:** early development, phase 3 of 6. Working now: one admin account, notes with bold,
-> italic, links, lists, checklists and images, labels, colors, pinning, archive, trash, search, older
-> versions and dark mode. More users, 2FA, import and offline mode come in the next phases. See [SPEC.md](SPEC.md) (in Czech).
+> **Status:** early development, phase 4 of 6. Working now: several users with optional 2FA, notes
+> with bold, italic, links, lists, checklists and images, labels, colors, pinning, archive, trash,
+> search, older versions and dark mode. Import and offline mode come in the next phases. See
+> [SPEC.md](SPEC.md) (in Czech).
 
 ## Install
 
@@ -57,12 +58,28 @@ port to `"127.0.0.1:8091:8091"`, or remove `ports` when Caddy shares the Docker 
 Offline mode (planned) will work only over HTTPS or on `localhost`, never on an address like
 `http://192.168.1.10:8091`. That is a rule of the browsers.
 
+## Users
+
+Nobody can register on their own. The administrator adds people in Settings and gives each of them a
+temporary password, which has to be changed at the first sign-in. Everyone sees only their own notes,
+but the person who runs the server can read the files of all users.
+
+In Settings the administrator can also reset a password, turn off 2FA for someone who lost their
+phone and backup codes, and delete an account. Files of a deleted user are not lost, they move to
+`data/deleted/<user id>/`. Remove that folder by hand when nobody needs it.
+
+Two-factor sign-in (2FA) is optional and each user turns it on in Settings. It works with any
+authenticator app that supports TOTP, such as Google Authenticator, Aegis or 1Password. The clock of
+the server has to be right, codes change every 30 seconds.
+
 ## Your data
 
 ```
 data/
-  app.db                          accounts and sessions
+  app.db                          accounts, sessions and 2FA
   app.backup.db                   safe copy of app.db, refreshed daily
+  secret.key                      key to the 2FA secrets in app.db
+  deleted/<user id>/              files of deleted users
   users/<user id>/
     notes/<note id>.md            notes
     history/<note id>/<time>.md   older versions
@@ -87,7 +104,8 @@ them.
 
 ### Backup
 
-Copy the whole `data` folder, it can be done while noteep is running. Keep the copy **on another
+Copy the whole `data` folder, it can be done while noteep is running. It includes `secret.key`:
+without it nobody with 2FA can sign in until their 2FA is turned off. Keep the copy **on another
 machine**: noteep protects your notes from its own mistakes, not from a broken disk.
 
 ### Restore
@@ -119,7 +137,7 @@ new one.
 docker compose exec noteep reset-password <username>
 ```
 
-It prints a new password and signs out all devices.
+It prints a new password, turns off 2FA and signs out all devices.
 
 ## Development
 

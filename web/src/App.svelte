@@ -4,6 +4,7 @@
   import { t } from './i18n.ts'
   import { session } from './session.svelte.ts'
   import Auth from './views/Auth.svelte'
+  import NewPassword from './views/NewPassword.svelte'
   import Notes from './views/Notes.svelte'
 
   void session.load()
@@ -15,6 +16,8 @@
   {#key session.view}
     <Auth mode={session.view} />
   {/key}
+{:else if session.view === 'newPassword' && session.user}
+  <NewPassword user={session.user} />
 {:else if session.view === 'unreachable'}
   <main class="message">
     <p>{t('loadFailed')}</p>

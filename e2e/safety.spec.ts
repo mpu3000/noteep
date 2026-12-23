@@ -5,7 +5,7 @@ const signOut = async (page: Page) => {
   if (!page.url().includes('#/settings')) {
     await page.getByRole('link', { name: 'Settings' }).click()
   }
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
 }
 
 test('text written while the server is down is saved later, even from a closed tab', async ({
@@ -191,7 +191,7 @@ test('signing out with unsaved text asks first', async ({ page, app }) => {
   await expect(question).toHaveCount(0)
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain('unsaved')
   await signOut(page)
-  await question.getByRole('button', { name: 'Sign out' }).click()
+  await question.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
 })

@@ -258,9 +258,9 @@ Každý uživatel má vlastní účet a vidí jen svoje poznámky. 2FA přes TOT
 ### Účty
 
 - Při prvním spuštění appka nabídne vytvoření admin účtu. Další registrace jsou ve výchozím stavu vypnuté.
-- Admin v nastavení zakládá uživatele (jméno + dočasné heslo, které je nutné při prvním přihlášení změnit), resetuje hesla, vypíná 2FA a maže účty. Soubory smazaného uživatele se nemažou, ale přesunou do /data/deleted/\<user-id>/.
+- Admin v nastavení zakládá uživatele (jméno + dočasné heslo, které je nutné při prvním přihlášení změnit), resetuje hesla, vypíná 2FA a maže účty. Dočasné heslo vygeneruje server a ukáže ho jen jednou. Svůj vlastní účet admin takto měnit nemůže, na ten potřebuje současné heslo. Soubory smazaného uživatele se nemažou, ale přesunou do /data/deleted/\<user-id>/.
 - Přihlašování uživatelským jménem a heslem. E-mail není potřeba.
-- Uživatel si může změnit heslo, zapnout nebo vypnout 2FA a odhlásit ostatní zařízení. Změna hesla i 2FA vyžaduje současné heslo, odhlásí ostatní zařízení a zruší důvěryhodná.
+- Uživatel si může změnit heslo, zapnout nebo vypnout 2FA a odhlásit ostatní zařízení. Změna hesla i 2FA vyžaduje současné heslo, odhlásí ostatní zařízení a zruší důvěryhodná. Vypnutí 2FA chce navíc kód z aplikace nebo záložní kód.
 - Zapomenuté heslo admina řeší příkaz na serveru: `docker compose exec noteep reset-password <jméno>` vypíše nové heslo, vypne 2FA a odhlásí všechna zařízení.
 - Posledního admina nejde smazat.
 
@@ -306,10 +306,10 @@ Appka je hotová, když projdou všechny tyto scénáře. Každý má mít Playw
 - [x] Ruční úprava `.md` souboru na disku se po restartu projeví v appce.
 - [x] Markdown, který editor nepodporuje (nadpis, tabulka, kód), zůstane po otevření a úpravě poznámky v souboru zachovaný.
 - [x] Text napsaný při výpadku serveru se po jeho návratu uloží, i když se mezitím záložka zavřela.
-- [ ] Hledání „zitra“ najde poznámku s textem „Zítra“.
-- [ ] Dva uživatelé navzájem nevidí poznámky ani obrázky, ani při hádání URL.
-- [ ] Přihlášení s 2FA funguje s kódem z aplikace i se záložním kódem. Uživatel bez 2FA se přihlásí jen heslem.
-- [ ] Obnovení starší verze z historie vrátí text i obrázky.
+- [x] Hledání „zitra“ najde poznámku s textem „Zítra“.
+- [x] Dva uživatelé navzájem nevidí poznámky ani obrázky, ani při hádání URL.
+- [x] Přihlášení s 2FA funguje s kódem z aplikace i se záložním kódem. Uživatel bez 2FA se přihlásí jen heslem.
+- [x] Obnovení starší verze z historie vrátí text i obrázky.
 - [ ] Import reálného Takeout ZIPu přenese text, checklisty, štítky, barvy a obrázky.
 - [ ] Offline (DevTools → Offline): appka se otevře, jde vytvořit poznámku s obrázkem a hledat. Po návratu online se vše odešle.
 - [ ] Souběžné úpravy různých řádků téže poznámky na dvou zařízeních (jedno offline) se sloučí samy. Úpravy stejného řádku skončí výrazně označeným konfliktem, ne ztrátou textu.

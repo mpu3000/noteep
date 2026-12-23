@@ -41,7 +41,11 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'noteep-'))
   now = new Date('2026-12-18T12:00:00Z')
   db = openAppDb(dir)
-  db.prepare('INSERT INTO users VALUES (?, ?, ?, 0, 0)').run(user, 'user', 'x')
+  db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, 0)').run(
+    user,
+    'user',
+    'x',
+  )
   attachments = new AttachmentStore(dir)
   service = await start()
 })

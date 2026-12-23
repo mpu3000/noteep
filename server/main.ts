@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
 import { AttachmentStore } from './attachments/store.ts'
+import { SecretKey } from './auth/secret-key.ts'
 import { Users } from './auth/users.ts'
 import { cleanUp } from './cleanup.ts'
 import { backupAppDb, openAppDb } from './db/app-db.ts'
@@ -22,6 +23,7 @@ const main = async () => {
   const config = loadConfig()
   mkdirSync(config.dataDir, { recursive: true })
   const db = openAppDb(config.dataDir)
+  const secretKey = SecretKey.open(config.dataDir)
   const attachments = new AttachmentStore(config.dataDir)
   const store = new NoteStore(config.dataDir)
   const notes = new NoteService({ store, attachments, deleted: new DeletedNotes(db) }, config)
@@ -46,7 +48,15 @@ const main = async () => {
 
   const webDir = join(import.meta.dirname, '../dist')
   if (!existsSync(webDir)) log.warn('The web app is not built, only the API is available')
-  const app = createApp({ config, db, notes, attachments, onAccountsChanged: backup, webDir })
+  const app = createApp({
+    config,
+    db,
+    secretKey,
+    notes,
+    attachments,
+    onAccountsChanged: backup,
+    webDir,
+  })
   const server = serve({ fetch: app.fetch, port: config.port }, () =>
     log.info(`noteep is running on port ${config.port}`),
   )

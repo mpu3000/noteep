@@ -5,7 +5,7 @@ import type { ErrorCode, ErrorResponse, Note, User } from '../../shared/types.ts
 import type { Config } from '../config.ts'
 
 export interface AppEnv {
-  Variables: { user: User }
+  Variables: { user: User; sessionToken: string }
 }
 
 export const fail = (

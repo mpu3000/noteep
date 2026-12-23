@@ -121,9 +121,9 @@ export const setup = async (page: Page, app: App) => {
   await expect(page.getByRole('button', { name: 'Take a note…' })).toBeVisible()
 }
 
-export const signIn = async (page: Page) => {
-  await page.getByLabel('Username').fill('admin')
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+export const signIn = async (page: Page, username = 'admin', password = PASSWORD) => {
+  await page.getByLabel('Username').fill(username)
+  await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 

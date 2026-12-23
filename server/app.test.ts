@@ -1,14 +1,18 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
 import { newAttachmentFile } from '../shared/attachments.ts'
 import { newId } from '../shared/ids.ts'
 import { createApp } from './app.ts'
 import { AttachmentStore } from './attachments/store.ts'
 import { hashPassword } from './auth/passwords.ts'
+import { SecretKey } from './auth/secret-key.ts'
+import { Sessions } from './auth/sessions.ts'
+import { codeForStep, secretFromBase32, stepAt } from './auth/totp.ts'
+import { newTotpSecret, TwoFactor } from './auth/two-factor.ts'
 import { Users } from './auth/users.ts'
 import { loadConfig, type Config } from './config.ts'
 import { backupAppDb, openAppDb, type AppDb } from './db/app-db.ts'
@@ -29,7 +33,7 @@ const create = async (env: Record<string, string> = {}) => {
     config,
   )
   await notes.load()
-  return createApp({ config, db, notes, attachments })
+  return createApp({ config, db, secretKey: SecretKey.open(dir), notes, attachments })
 }
 
 beforeEach(async () => {
@@ -61,7 +65,7 @@ const setup = async () =>
   cookieOf(await send('POST', '/api/auth/setup', { username: 'Admin', password: PASSWORD }))
 
 const addUser = async (username: string) => {
-  db.prepare('INSERT INTO users VALUES (?, ?, ?, 0, 0)').run(
+  db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, 0)').run(
     newId(),
     username,
     await hashPassword(PASSWORD),
@@ -153,8 +157,324 @@ describe('accounts', () => {
   it('signs out everywhere when the password changes', async () => {
     const Cookie = await setup()
     const users = new Users(db)
-    users.setPassword(users.find('admin')!.user.id, await hashPassword('another password'))
+    const { id } = users.find('admin')!.user
+    users.setPassword(id, await hashPassword('another password'))
+    new Sessions(db).deleteAll(id)
     expect((await send('GET', '/api/sync', undefined, { Cookie })).status).toBe(401)
+  })
+})
+
+describe('own account', () => {
+  const NEW = 'a completely new one'
+  const login = (body: object = {}, headers: Record<string, string> = {}) =>
+    send('POST', '/api/auth/login', { username: 'admin', password: PASSWORD, ...body }, headers)
+  const errorOf = async (response: Response) => [response.status, (await response.json()).error]
+  const works = async (Cookie: string) =>
+    (await send('GET', '/api/sync', undefined, { Cookie })).status === 200
+
+  it('changes the password and signs out other devices', async () => {
+    const Cookie = await setup()
+    const other = cookieOf(await login())
+    const change = (currentPassword: unknown, newPassword: unknown) =>
+      send('POST', '/api/account/password', { currentPassword, newPassword }, { Cookie })
+    expect(await errorOf(await change('wrong password', NEW))).toEqual([403, 'wrong_password'])
+    expect(await errorOf(await change(undefined, NEW))).toEqual([403, 'wrong_password'])
+    expect(await errorOf(await change(PASSWORD, 'short'))).toEqual([400, 'invalid_password'])
+    expect(await errorOf(await change(PASSWORD, PASSWORD))).toEqual([400, 'same_password'])
+    expect(await works(other)).toBe(true)
+    expect((await change(PASSWORD, NEW)).status).toBe(204)
+    expect([await works(Cookie), await works(other)]).toEqual([true, false])
+    expect((await login()).status).toBe(401)
+    expect((await login({ password: NEW })).status).toBe(200)
+  })
+
+  it('limits guesses of the current password together with sign-ins', async () => {
+    const Cookie = await setup()
+    for (let i = 0; i < 5; i++) {
+      const wrong = { currentPassword: `wrong ${i}`, newPassword: NEW }
+      await send('POST', '/api/account/password', wrong, { Cookie })
+    }
+    const body = { currentPassword: PASSWORD, newPassword: NEW }
+    expect((await send('POST', '/api/account/password', body, { Cookie })).status).toBe(429)
+    expect((await login()).status).toBe(429)
+  })
+
+  it('signs out other devices', async () => {
+    const Cookie = await setup()
+    const other = cookieOf(await login())
+    await send('POST', '/api/account/sign-out-others', undefined, { Cookie })
+    expect([await works(Cookie), await works(other)]).toEqual([true, false])
+  })
+
+  describe('2FA', () => {
+    // The clock stands still, so that a code cannot expire in the middle of a test.
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: Date.now() }))
+    afterEach(() => void vi.useRealTimers())
+
+    /** Codes work only once, so each one comes from a different time. */
+    const codeOf = (secret: string, shift = 0) =>
+      codeForStep(secretFromBase32(secret)!, stepAt(Date.now()) + shift)
+    const turnOn = async (Cookie: string) => {
+      const start = await send('POST', '/api/account/two-factor/new', undefined, { Cookie })
+      const { secret, uri } = (await start.json()) as { secret: string; uri: string }
+      expect(uri).toBe(`otpauth://totp/noteep%3Aadmin?secret=${secret}&issuer=noteep`)
+      const body = { password: PASSWORD, secret, code: codeOf(secret, -1) }
+      const response = await send('POST', '/api/account/two-factor', body, { Cookie })
+      expect(response.status).toBe(200)
+      const { backupCodes } = (await response.json()) as { backupCodes: string[] }
+      return { secret, backupCodes }
+    }
+
+    it('needs the password and a right code to turn on', async () => {
+      const Cookie = await setup()
+      const other = cookieOf(await login())
+      const start = await send('POST', '/api/account/two-factor/new', undefined, { Cookie })
+      const { secret } = await start.json()
+      const send2fa = (body: object) =>
+        send('POST', '/api/account/two-factor', { secret, password: PASSWORD, ...body }, { Cookie })
+      expect(await errorOf(await send2fa({ code: codeOf(secret), password: 'x' }))).toEqual([
+        403,
+        'wrong_password',
+      ])
+      expect(await errorOf(await send2fa({ code: codeOf(secret, 5) }))).toEqual([400, 'bad_code'])
+      expect(await errorOf(await send2fa({ code: '1', secret: 'A' }))).toEqual([400, 'bad_code'])
+      expect((await login()).status).toBe(200)
+      expect(await works(other)).toBe(true)
+      expect((await send2fa({ code: codeOf(secret) })).status).toBe(200)
+      expect(await works(other)).toBe(false)
+      // A stolen session cannot replace the secret.
+      expect((await send2fa({ code: codeOf(secret, 1) })).status).toBe(400)
+    })
+
+    it('signs in with a code from the app, only once', async () => {
+      const { secret } = await turnOn(await setup())
+      expect(await errorOf(await login())).toEqual([401, 'code_required'])
+      expect(await errorOf(await login({ password: 'wrong password' }))).toEqual([
+        401,
+        'bad_credentials',
+      ])
+      expect(await errorOf(await login({ code: codeOf(secret, -1) }))).toEqual([401, 'bad_code'])
+      const code = codeOf(secret)
+      expect(await works(cookieOf(await login({ code })))).toBe(true)
+      expect(await errorOf(await login({ code }))).toEqual([401, 'bad_code'])
+    })
+
+    it('signs in with a backup code, only once and not for another user', async () => {
+      const Cookie = await setup()
+      const { backupCodes } = await turnOn(Cookie)
+      expect(new Set(backupCodes).size).toBe(10)
+      const code = backupCodes[0]!.toUpperCase().replace('-', ' ')
+      const both = await Promise.all([login({ code }), login({ code })])
+      expect(both.map((response) => response.status).sort()).toEqual([200, 401])
+      const account = await send('GET', '/api/account', undefined, { Cookie })
+      expect(await account.json()).toEqual({ twoFactor: true, backupCodesLeft: 9 })
+    })
+
+    it('limits guesses of the code', async () => {
+      const { secret } = await turnOn(await setup())
+      for (let i = 0; i < 5; i++) await login({ code: codeOf(secret, 10 + i) })
+      expect((await login({ code: codeOf(secret) })).status).toBe(429)
+    })
+
+    it('limits guesses of the code when turning off', async () => {
+      const Cookie = await setup()
+      const { secret } = await turnOn(Cookie)
+      const off = (code: string) =>
+        send('DELETE', '/api/account/two-factor', { password: PASSWORD, code }, { Cookie })
+      for (let i = 0; i < 5; i++) expect((await off(codeOf(secret, 10 + i))).status).toBe(403)
+      expect((await off(codeOf(secret))).status).toBe(429)
+    })
+
+    it('trusts a device until the next security change', async () => {
+      const Cookie = await setup()
+      const { secret, backupCodes } = await turnOn(Cookie)
+      const response = await login({ code: codeOf(secret), trustDevice: true })
+      const trusted = response.headers.getSetCookie().find((c) => c.includes('trusted'))!
+      expect(trusted).toMatch(/HttpOnly/)
+      const device = { Cookie: trusted.split(';')[0]! }
+      expect((await login({}, device)).status).toBe(200)
+      expect((await login({ password: 'wrong password' }, device)).status).toBe(401)
+      const forged = { Cookie: 'noteep_trusted=x' }
+      expect((await login({}, forged)).status).toBe(401)
+      expect((await login({ code: backupCodes[1] })).headers.getSetCookie()).toHaveLength(1)
+      await send('POST', '/api/account/sign-out-others', undefined, { Cookie })
+      expect(await errorOf(await login({}, device))).toEqual([401, 'code_required'])
+    })
+
+    it('turns off only with the password and a code', async () => {
+      const Cookie = await setup()
+      const { secret, backupCodes } = await turnOn(Cookie)
+      const off = (body: object) => send('DELETE', '/api/account/two-factor', body, { Cookie })
+      const code = codeOf(secret)
+      expect(await errorOf(await off({ password: 'wrong password', code }))).toEqual([
+        403,
+        'wrong_password',
+      ])
+      expect(await errorOf(await off({ password: PASSWORD }))).toEqual([403, 'bad_code'])
+      expect(await errorOf(await off({ password: PASSWORD, code: codeOf(secret, 9) }))).toEqual([
+        403,
+        'bad_code',
+      ])
+      expect(await errorOf(await login())).toEqual([401, 'code_required'])
+      // The wrong password above did not use the code up.
+      expect((await off({ password: PASSWORD, code })).status).toBe(204)
+      expect((await off({ password: PASSWORD, code: backupCodes[0] })).status).toBe(400)
+      expect((await login()).status).toBe(200)
+      const left = db.prepare('SELECT count(*) FROM backup_codes').pluck().get()
+      expect(left).toBe(0)
+    })
+
+    it('stays on when secret.key is lost', async () => {
+      const { secret, backupCodes } = await turnOn(await setup())
+      await rm(join(dir, 'secret.key'))
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      app = await create()
+      expect(logged.mock.calls.join()).toContain('secret.key does not belong')
+      logged.mockRestore()
+      expect((await login()).status).toBe(401)
+      expect((await login({ code: codeOf(secret) })).status).toBe(401)
+      expect((await login({ code: backupCodes[0] })).status).toBe(401)
+    })
+
+    it('keeps secrets out of the database', async () => {
+      const { secret, backupCodes } = await turnOn(await setup())
+      const file = await readFile(join(dir, 'app.db'), 'latin1')
+      const raw = secretFromBase32(secret)!
+      for (const text of [
+        secret,
+        raw.toString('latin1'),
+        raw.toString('base64'),
+        backupCodes[0]!,
+      ]) {
+        expect(file).not.toContain(text)
+      }
+    })
+  })
+})
+
+describe('accounts of others', () => {
+  const login = (username: string, password: string) =>
+    send('POST', '/api/auth/login', { username, password })
+  const createAccount = async (Cookie: string, username: string) => {
+    const response = await send('POST', '/api/users', { username }, { Cookie })
+    expect(response.status).toBe(200)
+    return ((await response.json()) as { password: string }).password
+  }
+  const idOf = (username: string) => new Users(db).find(username)!.user.id
+
+  it('are only for the admin', async () => {
+    const admin = await setup()
+    const Cookie = await addUser('other')
+    const requests: [string, string][] = [
+      ['GET', '/api/users'],
+      ['POST', '/api/users'],
+      ['POST', `/api/users/${idOf('admin')}/password`],
+      ['DELETE', `/api/users/${idOf('admin')}/two-factor`],
+      ['DELETE', `/api/users/${idOf('admin')}`],
+    ]
+    for (const [method, path] of requests) {
+      const body = method === 'GET' ? undefined : { username: 'x' }
+      expect((await send(method, path, body, { Cookie })).status).toBe(403)
+      expect((await send(method, path, body)).status).toBe(401)
+    }
+    const list = await send('GET', '/api/users', undefined, { Cookie: admin })
+    expect(await list.json()).toMatchObject([
+      { username: 'admin', isAdmin: true, twoFactor: false },
+      { username: 'other', isAdmin: false },
+    ])
+  })
+
+  it('start with a temporary password that only allows changing it', async () => {
+    const admin = await setup()
+    const password = await createAccount(admin, 'Eva')
+    const again = await send('POST', '/api/users', { username: 'eva' }, { Cookie: admin })
+    expect(await again.json()).toEqual({ error: 'username_taken' })
+    const invalid = await send('POST', '/api/users', { username: '../x' }, { Cookie: admin })
+    expect(invalid.status).toBe(400)
+
+    const response = await login('eva', password)
+    expect((await response.json()).user).toMatchObject({ isAdmin: false, mustChangePassword: true })
+    const Cookie = cookieOf(response)
+    for (const path of ['/api/sync', '/api/account', '/api/users', '/api/account/password/']) {
+      expect((await send('GET', path, undefined, { Cookie })).status).toBe(403)
+    }
+    const change = (newPassword: string) =>
+      send('POST', '/api/account/password', { newPassword }, { Cookie })
+    expect(await (await change(password)).json()).toEqual({ error: 'same_password' })
+    expect((await change('my own password')).status).toBe(204)
+    expect((await send('GET', '/api/sync', undefined, { Cookie })).status).toBe(200)
+    // The shortcut without the current password is gone.
+    expect((await change('another password')).status).toBe(403)
+  })
+
+  it('can get a new password and lose 2FA, which signs them out', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const reset = await send('POST', `/api/users/${idOf('other')}/password`, {}, { Cookie })
+    const { password } = await reset.json()
+    expect((await send('GET', '/api/sync', undefined, { Cookie: other })).status).toBe(401)
+    expect((await login('other', PASSWORD)).status).toBe(401)
+    const { user } = await (await login('other', password)).json()
+    expect(user.mustChangePassword).toBe(true)
+
+    const twoFactor = new TwoFactor(db, SecretKey.open(dir))
+    const secret = newTotpSecret()
+    const code = codeForStep(secretFromBase32(secret)!, stepAt(Date.now()))
+    expect(twoFactor.turnOn(user.id, secret, code)).toHaveLength(10)
+    expect((await login('other', password)).status).toBe(401)
+    await send('DELETE', `/api/users/${user.id}/two-factor`, undefined, { Cookie })
+    expect((await login('other', password)).status).toBe(200)
+  })
+
+  it('cannot be the own one', async () => {
+    const Cookie = await setup()
+    const path = `/api/users/${idOf('admin')}`
+    expect((await send('DELETE', path, undefined, { Cookie })).status).toBe(403)
+    expect((await send('POST', `${path}/password`, {}, { Cookie })).status).toBe(403)
+    expect((await send('DELETE', `${path}/two-factor`, {}, { Cookie })).status).toBe(403)
+  })
+
+  it('are deleted without their files', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const id = idOf('other')
+    const note = newId()
+    await send('PUT', `/api/notes/${note}`, content('keep me'), { Cookie: other })
+    const late = Array.from({ length: 20 }, () =>
+      send('PUT', `/api/notes/${newId()}`, content('late'), { Cookie: other }),
+    )
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await send('DELETE', `/api/users/${id}`, undefined, { Cookie })).status).toBe(204)
+    const statuses = (await Promise.all(late)).map((response) => response.status)
+    logged.mockRestore()
+    const files = await readdir(join(dir, 'deleted', id, 'notes'))
+    expect(files).toContain(`${note}.md`)
+    // Whatever was confirmed is there.
+    expect(files).toHaveLength(1 + statuses.filter((status) => status === 200).length)
+    expect(existsSync(join(dir, 'users', id))).toBe(false)
+    expect((await send('GET', '/api/sync', undefined, { Cookie: other })).status).toBe(401)
+    expect((await login('other', PASSWORD)).status).toBe(401)
+    expect((await send('DELETE', `/api/users/${id}`, undefined, { Cookie })).status).toBe(404)
+    // The same name gets a new, empty account.
+    await createAccount(Cookie, 'other')
+    expect(idOf('other')).not.toBe(id)
+  })
+
+  it('stay when the files cannot be moved', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const path = `/api/notes/${newId()}`
+    await send('PUT', path, content('one'), { Cookie: other })
+    await writeFile(join(dir, 'deleted'), 'a file in the way')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const response = await send('DELETE', `/api/users/${idOf('other')}`, undefined, { Cookie })
+    logged.mockRestore()
+    expect(response.status).toBe(500)
+    const list = await send('GET', '/api/sync', undefined, { Cookie: other })
+    const { notes } = await list.json()
+    expect(notes).toHaveLength(1)
+    const edit = await send('PUT', path, content('two', notes[0].hash), { Cookie: other })
+    expect(edit.status).toBe(200)
   })
 })
 

@@ -22,7 +22,9 @@ and imports with the `.ts` extension.
 - `server/notes/`: `format.ts` (file format), `store.ts` (all file access), `service.ts` (rules for
   edits), `history.ts`, `routes.ts`
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
-- `server/auth/`, `server/http/`, `server/db/`, `server/cli/`
+- `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
+  `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)
+- `server/http/`, `server/db/`, `server/cli/`
 - `web/src/store/notes.svelte.ts`: notes in the browser, saving, conflicts
 - `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor.
   `tasks.ts`: checklists on cards
@@ -51,6 +53,10 @@ and imports with the `.ts` extension.
 ## Rules that protect users
 
 - File paths are built only from ids checked by `isId`.
+- Every check of a password or a 2FA code goes through the one shared `LoginLimiter`.
+- A change of the password or 2FA asks for the current password, signs out other devices and cancels
+  trusted ones. Turning 2FA off needs a code as well. An account with a temporary password can only change it.
+- Files of a deleted user move to `/data/deleted/`, they are never removed.
 - Notes are rendered from parsed nodes, never with `{@html}`.
 - The Content-Security-Policy stays strict: no inline scripts or styles, nothing from other domains.
   The end-to-end tests fail on any violation.
