@@ -46,6 +46,7 @@ export class NoteService {
   /** Notes deleted for good since the start, by user and id, with their place in the order of changes. */
   readonly #recentlyDeleted = new Map<string, Map<string, number>>()
   readonly #locks = new Map<string, Promise<unknown>>()
+  readonly #removedUsers = new Set<string>()
   #seq = 0
 
   constructor({ store, attachments, deleted }: NoteServiceDeps, options: NoteServiceOptions) {
@@ -87,7 +88,7 @@ export class NoteService {
   }
 
   put(userId: string, noteId: string, request: PutNoteRequest): Promise<PutResult> {
-    return this.#locked(`${userId}/${noteId}`, () => this.#put(userId, noteId, request))
+    return this.#locked(userId, noteId, () => this.#put(userId, noteId, request))
   }
 
   /** Older versions, newest first. */
@@ -109,7 +110,7 @@ export class NoteService {
     versionId: string,
     baseHash: string,
   ): Promise<PutResult> {
-    return this.#locked(`${userId}/${noteId}`, async () => {
+    return this.#locked(userId, noteId, async () => {
       const versions = await this.versions(userId, noteId)
       const version = versions.find(({ id }) => id === versionId)
       if (!version || !this.#users.get(userId)?.has(noteId)) return { status: 'not_found' }
@@ -125,7 +126,7 @@ export class NoteService {
     noteId: string,
     { trashedBefore }: { trashedBefore?: Date } = {},
   ): Promise<'ok' | 'not_in_trash'> {
-    return this.#locked(`${userId}/${noteId}`, async () => {
+    return this.#locked(userId, noteId, async () => {
       const current = await this.#store.read(userId, noteId)
       const notes = this.#users.get(userId)
       if (!current && !notes?.has(noteId)) return 'ok'
@@ -169,6 +170,21 @@ export class NoteService {
       for (const { note } of this.#users.get(userId)?.values() ?? []) look(note.body)
     }
     return [...left.values()]
+  }
+
+  /** Stops all writes of a user, so that the files can be moved away, and forgets the notes. */
+  async removeUser(userId: string, moveFiles: () => void): Promise<void> {
+    this.#removedUsers.add(userId)
+    try {
+      const writes = [...this.#locks].filter(([key]) => key.startsWith(`${userId}/`))
+      await Promise.allSettled(writes.map(([, write]) => write))
+      moveFiles()
+    } catch (error) {
+      this.#removedUsers.delete(userId)
+      throw error
+    }
+    this.#users.delete(userId)
+    this.#recentlyDeleted.delete(userId)
   }
 
   /** Waits for writes in progress, so that shutdown never cuts one off. */
@@ -268,8 +284,13 @@ export class NoteService {
     notes.set(note.id, { note, seq: this.#seq })
   }
 
-  /** Runs tasks with the same key one after another. */
-  #locked<T>(key: string, task: () => Promise<T>): Promise<T> {
+  /** Runs changes of one note one after another. */
+  #locked<T>(userId: string, noteId: string, change: () => Promise<T>): Promise<T> {
+    const key = `${userId}/${noteId}`
+    const task = async () => {
+      if (this.#removedUsers.has(userId)) throw new Error('The account was deleted')
+      return change()
+    }
     const previous = this.#locks.get(key) ?? Promise.resolve()
     const run = previous.then(task, task)
     this.#locks.set(key, run)

@@ -3,8 +3,13 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { attachmentRoutes } from './attachments/routes.ts'
 import type { AttachmentStore } from './attachments/store.ts'
+import { accountRoutes } from './auth/account-routes.ts'
+import { LoginLimiter } from './auth/rate-limit.ts'
 import { authRoutes, requireUser } from './auth/routes.ts'
+import type { SecretKey } from './auth/secret-key.ts'
 import { Sessions } from './auth/sessions.ts'
+import { TwoFactor } from './auth/two-factor.ts'
+import { userRoutes } from './auth/user-routes.ts'
 import { Users } from './auth/users.ts'
 import type { Config } from './config.ts'
 import type { AppDb } from './db/app-db.ts'
@@ -18,6 +23,7 @@ import type { NoteService } from './notes/service.ts'
 export interface AppDeps {
   config: Config
   db: AppDb
+  secretKey: SecretKey
   notes: NoteService
   attachments: AttachmentStore
   /** Called after an account is created or changed. */
@@ -29,13 +35,18 @@ export interface AppDeps {
 export const createApp = ({
   config,
   db,
+  secretKey,
   notes,
   attachments,
-  onAccountsChanged,
+  onAccountsChanged = () => {},
   webDir,
 }: AppDeps) => {
   const users = new Users(db)
   const sessions = new Sessions(db)
+  const twoFactor = new TwoFactor(db, secretKey)
+  twoFactor.checkKey()
+  const limiter = new LoginLimiter()
+  const accounts = { config, db, users, sessions, twoFactor, limiter, notes, onAccountsChanged }
   const app = new Hono()
 
   app.use(securityHeaders(config))
@@ -54,9 +65,12 @@ export const createApp = ({
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store')
   })
   app.use('/api/*', originCheck(config))
-  app.use('/api/auth/*', bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }))
-  app.route('/api/auth', authRoutes(config, users, sessions, onAccountsChanged))
+  const small = bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') })
+  for (const path of ['auth', 'account', 'users']) app.use(`/api/${path}/*`, small)
+  app.route('/api/auth', authRoutes(accounts))
   app.use('/api/*', requireUser(sessions))
+  app.route('/api/account', accountRoutes(accounts))
+  app.route('/api/users', userRoutes(accounts))
   app.route('/api', noteRoutes(notes))
   app.route('/api', attachmentRoutes(attachments))
   app.all('/api/*', (c) => fail(c, 404, 'not_found'))

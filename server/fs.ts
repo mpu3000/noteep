@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { mkdir, open, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { isId } from '../shared/ids.ts'
 
 export const TEMP_PREFIX = '.tmp-'
 
@@ -45,4 +47,16 @@ export const writeFileSafely = async (path: string, data: string | Uint8Array): 
     throw error
   }
   await syncPath(dir)
+}
+
+/** Files of a deleted user are kept, only out of reach of the app. */
+export const moveUserToDeleted = (dataDir: string, userId: string): void => {
+  if (!isId(userId)) throw new Error('Invalid id in a file path')
+  const from = join(dataDir, 'users', userId)
+  if (!existsSync(from)) return
+  const dir = join(dataDir, 'deleted')
+  mkdirSync(dir, { recursive: true })
+  const to = join(dir, userId)
+  // Left by a crash in the middle of an earlier deletion.
+  renameSync(from, existsSync(to) ? `${to}-${Date.now()}` : to)
 }

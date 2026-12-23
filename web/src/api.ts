@@ -1,7 +1,10 @@
 import {
   MIN_PASSWORD_LENGTH,
+  type AccountResponse,
+  type AccountSummary,
   type ErrorCode,
   type ErrorResponse,
+  type NewTwoFactorResponse,
   type Note,
   type PutNoteRequest,
   type SessionResponse,
@@ -60,9 +63,24 @@ export const api = {
   session: () => request<SessionResponse>('GET', '/auth/session'),
   setup: (username: string, password: string) =>
     request<SessionResponse>('POST', '/auth/setup', { username, password }),
-  login: (username: string, password: string) =>
-    request<SessionResponse>('POST', '/auth/login', { username, password }),
+  login: (username: string, password: string, second?: { code: string; trustDevice: boolean }) =>
+    request<SessionResponse>('POST', '/auth/login', { username, password, ...second }),
   logout: () => request<void>('POST', '/auth/logout'),
+  account: () => request<AccountResponse>('GET', '/account'),
+  /** The current password is not needed instead of a temporary one. */
+  changePassword: (newPassword: string, currentPassword?: string) =>
+    request<void>('POST', '/account/password', { newPassword, currentPassword }),
+  signOutOthers: () => request<void>('POST', '/account/sign-out-others'),
+  newTwoFactor: () => request<NewTwoFactorResponse>('POST', '/account/two-factor/new'),
+  turnOnTwoFactor: (body: { secret: string; code: string; password: string }) =>
+    request<{ backupCodes: string[] }>('POST', '/account/two-factor', body),
+  turnOffTwoFactor: (password: string) =>
+    request<void>('DELETE', '/account/two-factor', { password }),
+  users: () => request<AccountSummary[]>('GET', '/users'),
+  createUser: (username: string) => request<{ password: string }>('POST', '/users', { username }),
+  resetPassword: (id: string) => request<{ password: string }>('POST', `/users/${id}/password`),
+  turnOffTwoFactorOf: (id: string) => request<void>('DELETE', `/users/${id}/two-factor`),
+  deleteUser: (id: string) => request<void>('DELETE', `/users/${id}`),
   sync: (cursor: string) =>
     request<SyncResponse>('GET', `/sync?since=${encodeURIComponent(cursor)}`),
   putNote: (id: string, body: PutNoteRequest, keepalive = false) =>
@@ -83,6 +101,14 @@ export const errorText = (error: unknown): string => {
       return t('error_bad_origin')
     case 'bad_credentials':
       return t('error_bad_credentials')
+    case 'bad_code':
+      return t('error_bad_code')
+    case 'wrong_password':
+      return t('error_wrong_password')
+    case 'same_password':
+      return t('error_same_password')
+    case 'username_taken':
+      return t('error_username_taken')
     case 'too_many_attempts':
       return t('error_too_many_attempts')
     case 'invalid_username':

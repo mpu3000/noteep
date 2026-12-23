@@ -1,143 +1,150 @@
 <script lang="ts">
-  import { MIN_PASSWORD_LENGTH } from '../../../shared/types.ts'
-  import { api, errorText } from '../api.ts'
+  import { api, ApiError, errorText } from '../api.ts'
+  import Field from '../components/Field.svelte'
+  import FormPage from '../components/FormPage.svelte'
+  import NewPasswordFields, { checkNewPassword } from '../components/NewPasswordFields.svelte'
   import { t } from '../i18n.ts'
-  import { SOURCE_URL } from '../source.ts'
   import { session } from '../session.svelte.ts'
 
   let { mode }: { mode: 'setup' | 'login' } = $props()
 
-  const isSetup = $derived(mode === 'setup')
   let username = $state('')
   let password = $state('')
-  let passwordAgain = $state('')
-  let error = $state('')
-  let busy = $state(false)
+  const newPassword = $state({ password: '', again: '' })
 
-  const submit = async (event: SubmitEvent) => {
-    event.preventDefault()
-    if (isSetup && password !== passwordAgain) {
-      error = t('passwordsDiffer')
-      return
-    }
-    error = ''
-    busy = true
+  /** The password was right and the account uses 2FA. */
+  let needsCode = $state(false)
+  let useBackup = $state(false)
+  let code = $state('')
+  let trustDevice = $state(false)
+
+  const setup = async () => {
+    const problem = checkNewPassword(newPassword)
+    if (problem) return problem
     try {
-      const { user } = await (isSetup ? api.setup : api.login)(username, password)
+      const { user } = await api.setup(username, newPassword.password)
       session.signIn(user!)
-    } catch (reason) {
-      error = errorText(reason)
-      busy = false
+      return ''
+    } catch (error) {
+      return errorText(error)
     }
+  }
+
+  const login = async () => {
+    try {
+      const second = needsCode ? { code, trustDevice } : undefined
+      const { user } = await api.login(username, password, second)
+      session.signIn(user!)
+      return ''
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'code_required') {
+        needsCode = true
+        return ''
+      }
+      code = ''
+      return errorText(error)
+    }
+  }
+
+  const back = () => {
+    needsCode = false
+    useBackup = false
+    code = ''
+    password = ''
   }
 </script>
 
-<main>
-  <form onsubmit={submit}>
-    <p class="name">noteep</p>
-    <h1>{t(isSetup ? 'setupTitle' : 'loginTitle')}</h1>
-    {#if isSetup}<p>{t('setupText')}</p>{/if}
-    {#if session.expired}<p>{t('loginExpired')}</p>{/if}
+{#snippet usernameField()}
+  <!-- svelte-ignore a11y_autofocus -->
+  <Field
+    label={t('username')}
+    name="username"
+    autocomplete="username"
+    autocapitalize="none"
+    spellcheck="false"
+    required
+    autofocus
+    bind:value={username}
+  />
+{/snippet}
 
-    <label>
-      {t('username')}
+{#if mode === 'setup'}
+  <FormPage title={t('setupTitle')} submitLabel={t('setupSubmit')} onsubmit={setup}>
+    <p>{t('setupText')}</p>
+    {@render usernameField()}
+    <NewPasswordFields
+      value={newPassword}
+      labels={{ password: t('password'), again: t('passwordAgain') }}
+    />
+  </FormPage>
+{:else if needsCode}
+  <FormPage title={t('loginCodeTitle')} submitLabel={t('loginSubmit')} onsubmit={login}>
+    <p>{t(useBackup ? 'loginBackupText' : 'loginCodeText')}</p>
+    {#key useBackup}
       <!-- svelte-ignore a11y_autofocus -->
-      <input
-        name="username"
-        autocomplete="username"
+      <Field
+        label={t(useBackup ? 'backupCode' : 'code')}
+        name="code"
+        autocomplete={useBackup ? 'off' : 'one-time-code'}
+        inputmode={useBackup ? 'text' : 'numeric'}
         autocapitalize="none"
         spellcheck="false"
         required
         autofocus
-        bind:value={username}
+        bind:value={code}
       />
+    {/key}
+    <label class="check">
+      <input type="checkbox" bind:checked={trustDevice} />
+      {t('trustDevice')}
     </label>
-    <label>
-      {t('password')}
-      <input
-        type="password"
-        name="password"
-        autocomplete={isSetup ? 'new-password' : 'current-password'}
-        required
-        minlength={isSetup ? MIN_PASSWORD_LENGTH : undefined}
-        maxlength="256"
-        aria-describedby={isSetup ? 'hint' : undefined}
-        bind:value={password}
-      />
-    </label>
-    {#if isSetup}
-      <p id="hint" class="hint">{t('setupHint', { min: MIN_PASSWORD_LENGTH })}</p>
-    {/if}
-    {#if isSetup}
-      <label>
-        {t('passwordAgain')}
-        <input
-          type="password"
-          name="password-again"
-          autocomplete="new-password"
-          required
-          bind:value={passwordAgain}
-        />
-      </label>
-    {/if}
-
-    <p class="error" role="alert">{error}</p>
-    <button class="primary" disabled={busy}>{t(isSetup ? 'setupSubmit' : 'loginSubmit')}</button>
-  </form>
-  <footer>
-    <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-      {t('sourceCode')}
-    </a>
-  </footer>
-</main>
+    {#snippet extra()}
+      <div class="buttons">
+        <button
+          type="button"
+          onclick={() => {
+            useBackup = !useBackup
+            code = ''
+          }}
+        >
+          {t(useBackup ? 'useAppCode' : 'useBackupCode')}
+        </button>
+        <button type="button" onclick={back}>{t('back')}</button>
+      </div>
+    {/snippet}
+  </FormPage>
+{:else}
+  <FormPage title={t('loginTitle')} submitLabel={t('loginSubmit')} onsubmit={login}>
+    {#if session.expired}<p>{t('loginExpired')}</p>{/if}
+    {@render usernameField()}
+    <Field
+      label={t('password')}
+      type="password"
+      name="password"
+      autocomplete="current-password"
+      required
+      bind:value={password}
+    />
+  </FormPage>
+{/if}
 
 <style>
-  main {
+  .check {
     display: flex;
-    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .check input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 4px 0 0;
+    accent-color: var(--text);
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    min-height: 100dvh;
-    padding: 12vh 16px 24px;
-  }
-  form {
-    display: grid;
-    gap: 16px;
-    width: 100%;
-    max-width: 340px;
-    margin: 0 auto;
-  }
-  .name {
-    font-weight: 700;
-  }
-  h1 {
-    font-size: 24px;
-    line-height: 1.25;
-  }
-  label {
-    display: grid;
-    gap: 4px;
-    font-size: 14px;
-  }
-  input {
-    padding: 9px 10px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    font-size: 16px;
-  }
-  .hint {
-    margin-top: -12px;
-    font-size: 14px;
-    color: var(--text-muted);
-  }
-  .error {
-    color: var(--danger);
-  }
-  .error:empty {
-    display: none;
-  }
-  footer {
-    margin-top: 48px;
-    text-align: center;
-    font-size: 14px;
+    margin: 0 -14px;
   }
 </style>

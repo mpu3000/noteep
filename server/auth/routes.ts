@@ -5,54 +5,72 @@ import type { Config } from '../config.ts'
 import { clientIp, fail, isHttps, readJson, type AppEnv } from '../http/context.ts'
 import { log } from '../log.ts'
 import { hashPassword, isValidPassword, verifyPassword } from './passwords.ts'
-import { LoginLimiter } from './rate-limit.ts'
-import { SESSION_DAYS, type Sessions } from './sessions.ts'
+import type { LoginLimiter } from './rate-limit.ts'
+import { SESSION_DAYS, TRUST_DAYS, type Sessions } from './sessions.ts'
+import type { TwoFactor } from './two-factor.ts'
 import { isValidUsername, normalizeUsername, type Users } from './users.ts'
 
-const COOKIE = 'noteep_session'
+const SESSION_COOKIE = 'noteep_session'
+const TRUST_COOKIE = 'noteep_trusted'
 
-const sendCookie = (c: Context, token: string, secure: boolean) =>
-  setCookie(c, COOKIE, token, {
+export const CHANGE_PASSWORD_PATH = '/api/account/password'
+
+const sendCookie = (c: Context, name: string, token: string, days: number, secure: boolean) =>
+  setCookie(c, name, token, {
     httpOnly: true,
     sameSite: 'Lax',
     secure,
     path: '/',
-    maxAge: SESSION_DAYS * 86_400,
+    maxAge: days * 86_400,
   })
 
-const currentUser = (c: Context, sessions: Sessions): User | null => {
-  const token = getCookie(c, COOKIE)
+const currentSession = (c: Context, sessions: Sessions) => {
+  const token = getCookie(c, SESSION_COOKIE)
   const session = token ? sessions.find(token) : null
-  if (token && session?.renewed) sendCookie(c, token, session.secure)
-  return session?.user ?? null
+  if (!token || !session) return null
+  if (session.renewed) sendCookie(c, SESSION_COOKIE, token, SESSION_DAYS, session.secure)
+  return { token, user: session.user }
 }
 
 export const requireUser =
   (sessions: Sessions): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
-    const user = currentUser(c, sessions)
-    if (!user) return fail(c, 401, 'unauthorized')
-    c.set('user', user)
+    const session = currentSession(c, sessions)
+    if (!session) return fail(c, 401, 'unauthorized')
+    if (session.user.mustChangePassword && c.req.path !== CHANGE_PASSWORD_PATH) {
+      return fail(c, 403, 'password_change_required')
+    }
+    c.set('user', session.user)
+    c.set('sessionToken', session.token)
     return next()
   }
 
-export const authRoutes = (
-  config: Config,
-  users: Users,
-  sessions: Sessions,
-  onAccountsChanged = () => {},
-) => {
+export interface AuthDeps {
+  config: Config
+  users: Users
+  sessions: Sessions
+  twoFactor: TwoFactor
+  /** Shared by everything that checks a password, so that the limits cannot be avoided. */
+  limiter: LoginLimiter
+  onAccountsChanged: () => void
+}
+
+/** Mounted without `requireUser`. */
+export const authRoutes = (deps: AuthDeps) => {
+  const { config, users, sessions, twoFactor, limiter, onAccountsChanged } = deps
   const app = new Hono()
-  const limiter = new LoginLimiter()
 
   const signIn = (c: Context, user: User) => {
     const secure = isHttps(c, config)
-    sendCookie(c, sessions.create(user.id, secure), secure)
+    sendCookie(c, SESSION_COOKIE, sessions.create(user.id, secure), SESSION_DAYS, secure)
     return c.json<SessionResponse>({ needsSetup: false, user })
   }
 
   app.get('/session', (c) =>
-    c.json<SessionResponse>({ needsSetup: users.isEmpty(), user: currentUser(c, sessions) }),
+    c.json<SessionResponse>({
+      needsSetup: users.isEmpty(),
+      user: currentSession(c, sessions)?.user ?? null,
+    }),
   )
 
   app.post('/setup', async (c) => {
@@ -71,8 +89,9 @@ export const authRoutes = (
     return signIn(c, user)
   })
 
+  // With 2FA the client first gets `code_required` and then sends everything again with a code.
   app.post('/login', async (c) => {
-    const { username, password } = (await readJson(c)) ?? {}
+    const { username, password, code, trustDevice } = (await readJson(c)) ?? {}
     if (typeof username !== 'string' || typeof password !== 'string') {
       return fail(c, 400, 'bad_request')
     }
@@ -83,19 +102,37 @@ export const authRoutes = (
       log.warn(`Sign-in blocked, too many attempts from ${ip}`)
       return fail(c, 429, 'too_many_attempts')
     }
+    const passwordHash = users.find(name)?.passwordHash
+    const matches = await verifyPassword(passwordHash, password)
+    // Read again, the account may have changed while the password was being checked.
     const found = users.find(name)
-    if (!(await verifyPassword(found?.passwordHash, password)) || !found) {
+    if (!matches || !found || found.passwordHash !== passwordHash) {
       log.warn(`Failed sign-in from ${ip}`)
       return fail(c, 401, 'bad_credentials')
     }
+    const { user } = found
+    const trusted = sessions.isTrusted(user.id, getCookie(c, TRUST_COOKIE) ?? '')
+    if (twoFactor.isOn(user.id) && !trusted) {
+      if (typeof code !== 'string') {
+        takeBack()
+        return fail(c, 401, 'code_required')
+      }
+      if (!twoFactor.use(user.id, code)) {
+        log.warn(`Wrong 2FA code from ${ip}`)
+        return fail(c, 401, 'bad_code')
+      }
+      if (trustDevice === true) {
+        sendCookie(c, TRUST_COOKIE, sessions.trust(user.id), TRUST_DAYS, isHttps(c, config))
+      }
+    }
     takeBack()
-    return signIn(c, found.user)
+    return signIn(c, user)
   })
 
   app.post('/logout', (c) => {
-    const token = getCookie(c, COOKIE)
+    const token = getCookie(c, SESSION_COOKIE)
     if (token) sessions.delete(token)
-    deleteCookie(c, COOKIE, { path: '/' })
+    deleteCookie(c, SESSION_COOKIE, { path: '/' })
     return c.body(null, 204)
   })
 

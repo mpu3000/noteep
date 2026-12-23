@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AccountSettings from '../components/AccountSettings.svelte'
+  import UserSettings from '../components/UserSettings.svelte'
   import { languages, t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import { settings, type Theme } from '../settings.svelte.ts'
@@ -36,12 +38,14 @@
     </select>
   </label>{/if}
 
-<div class="account">
-  <p>{t('signedInAs', { name: session.notes?.user.username ?? '' })}</p>
-  <button onclick={() => session.signOut()}>{t('logout')}</button>
-</div>
+{#if session.notes}
+  <AccountSettings user={session.notes.user} />
+  {#if session.notes.user.isAdmin}<UserSettings user={session.notes.user} />{/if}
+{/if}
 
-<p><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></p>
+<p class="source">
+  <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a>
+</p>
 
 <style>
   h1 {
@@ -77,15 +81,7 @@
     font: inherit;
     font-weight: 400;
   }
-  .account {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    margin: 32px 0;
-    overflow-wrap: anywhere;
-  }
-  .account button {
-    border-color: var(--border-strong);
+  .source {
+    margin-top: 40px;
   }
 </style>

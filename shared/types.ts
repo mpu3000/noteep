@@ -67,6 +67,26 @@ export interface User {
   id: string
   username: string
   isAdmin: boolean
+  /** Signed in with a temporary password. Nothing else works until it is changed. */
+  mustChangePassword: boolean
+}
+
+/** The user's own security settings. */
+export interface AccountResponse {
+  twoFactor: boolean
+  backupCodesLeft: number
+}
+
+/** One account as the admin sees it. */
+export interface AccountSummary extends User {
+  twoFactor: boolean
+}
+
+export interface NewTwoFactorResponse {
+  /** For typing into the app by hand. */
+  secret: string
+  /** For the QR code. */
+  uri: string
 }
 
 export interface SessionResponse {
@@ -79,6 +99,13 @@ export type ErrorCode =
   | 'bad_origin'
   | 'unauthorized'
   | 'bad_credentials'
+  | 'code_required'
+  | 'bad_code'
+  | 'wrong_password'
+  | 'same_password'
+  | 'password_change_required'
+  | 'forbidden'
+  | 'username_taken'
   | 'too_many_attempts'
   | 'invalid_username'
   | 'invalid_password'

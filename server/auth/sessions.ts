@@ -1,14 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { User } from '../../shared/types.ts'
 import type { AppDb } from '../db/app-db.ts'
+import { toUser } from './users.ts'
 
 const DAY_MS = 86_400_000
 export const SESSION_DAYS = 30
+export const TRUST_DAYS = 30
 
 interface SessionRow {
   id: string
   username: string
   is_admin: number
+  must_change_password: number
   secure: number
   expires_at: number
 }
@@ -48,7 +51,8 @@ export class Sessions {
     const tokenHash = hashToken(token)
     const row = this.#db
       .prepare<[string, number], SessionRow>(
-        `SELECT users.id, users.username, users.is_admin, sessions.secure, sessions.expires_at
+        `SELECT users.id, users.username, users.is_admin, users.must_change_password,
+                sessions.secure, sessions.expires_at
          FROM sessions JOIN users ON users.id = sessions.user_id
          WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
       )
@@ -62,7 +66,7 @@ export class Sessions {
         .run(now + SESSION_DAYS * DAY_MS, tokenHash)
     }
     return {
-      user: { id: row.id, username: row.username, isAdmin: row.is_admin === 1 },
+      user: toUser(row),
       secure: row.secure === 1,
       renewed,
     }
@@ -70,5 +74,36 @@ export class Sessions {
 
   delete(token: string): void {
     this.#db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
+  }
+
+  /** Signs the user out everywhere, except for `keepToken`. No device is trusted any more. */
+  deleteAll(userId: string, keepToken = ''): void {
+    this.#db.transaction(() => {
+      this.#db
+        .prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?')
+        .run(userId, hashToken(keepToken))
+      this.#db.prepare('DELETE FROM trusted_devices WHERE user_id = ?').run(userId)
+    })()
+  }
+
+  /** Remembers a device that does not have to send a 2FA code for a while. */
+  trust(userId: string): string {
+    const token = randomBytes(32).toString('base64url')
+    const now = Date.now()
+    this.#db.prepare('DELETE FROM trusted_devices WHERE expires_at < ?').run(now)
+    this.#db
+      .prepare('INSERT INTO trusted_devices VALUES (?, ?, ?)')
+      .run(hashToken(token), userId, now + TRUST_DAYS * DAY_MS)
+    return token
+  }
+
+  isTrusted(userId: string, token: string): boolean {
+    return (
+      this.#db
+        .prepare(
+          'SELECT 1 FROM trusted_devices WHERE token_hash = ? AND user_id = ? AND expires_at > ?',
+        )
+        .get(hashToken(token), userId, Date.now()) !== undefined
+    )
   }
 }

@@ -35,6 +35,20 @@ const MIGRATIONS = [
      since INTEGER NOT NULL,
      PRIMARY KEY (user_id, note_id, file)
    ) STRICT, WITHOUT ROWID;`,
+  `ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE users ADD COLUMN totp_secret TEXT;
+   ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE backup_codes (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     code_hash TEXT NOT NULL,
+     PRIMARY KEY (user_id, code_hash)
+   ) STRICT, WITHOUT ROWID;
+   CREATE TABLE trusted_devices (
+     token_hash TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     expires_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX trusted_devices_user ON trusted_devices(user_id);`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')
