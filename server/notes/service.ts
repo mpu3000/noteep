@@ -91,7 +91,10 @@ export class NoteService {
     log.info(`Loaded ${count} notes`)
   }
 
-  sync(userId: string, since: string | undefined): Omit<SyncResponse, 'colorNames' | 'labelIcons'> {
+  sync(
+    userId: string,
+    since: string | undefined,
+  ): Omit<SyncResponse, 'colorNames' | 'labelIcons' | 'twoOnPhone'> {
     const [epoch, seqText] = (since ?? '').split('.')
     const seq = Number(seqText)
     const reset = epoch !== this.#epoch || !Number.isInteger(seq)

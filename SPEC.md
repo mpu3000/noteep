@@ -39,7 +39,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo.
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje.
-- Na telefonu je jedna karta na řádek, v nastavení jde zapnout dvě. Novou poznámku tam zakládá plovoucí tlačítko.
+- Na telefonu je jedna karta na řádek, ikonou v horní liště jde přepnout na dvě. Volba patří uživateli a platí na všech jeho telefonech. Novou poznámku tam zakládá plovoucí tlačítko.
 - Řazení podle poslední úpravy, nejnovější nahoře. Připnuté poznámky jde přetahovat (na dotykovém zařízení po delším podržení, z klávesnice Shift a šipky). Okolní karty při tažení rovnou uhýbají. Po prvním přetažení drží své místo i po úpravě, nově připnutá je první.
 - Na počítači se po odrolování objeví stejná plovoucí tlačítka pro novou poznámku a checklist jako na telefonu.
 - Víc obrázků v poznámce ukáže kartička jako mřížku nejvýš čtyř, u dalších je jejich počet („+2“).
@@ -55,8 +55,14 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Štítku jde v úpravě štítků vybrat ikonu z pevné sady. Ukazuje se v menu, patří uživateli a platí na všech zařízeních.
 - Barvu jde pojmenovat tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
 - Archiv a Koš
-- Nastavení, úplně dole
-- Na mobilu se menu skrývá za hamburger.
+- Nastavení a pod ním úplně dole přihlášený uživatel. Klepnutí na něj nabídne vzhled, správu uživatelů (jen adminovi) a odhlášení.
+- Na mobilu se menu skrývá za hamburger. Otevře se i tahem prstu doprava kdekoli na obrazovce a tahem doleva se zavře. Samotný okraj nestačí, telefony ho používají pro krok zpět.
+
+### Nastavení
+
+- Pořadí: This device (vzhled, jazyk), Account (odhlášení), Security (heslo, 2FA, ostatní zařízení), Import and export, Server (jen admin). Dole je verze, čas sestavení a odkaz na zdrojový kód.
+- Správa uživatelů má vlastní stránku. Akce s účtem jsou v nabídce za třemi tečkami, mazání je poslední a červené.
+- Odhlášení ostatních zařízení chce potvrzení, protože z nich smaže poznámky.
 
 ### Archiv a koš
 

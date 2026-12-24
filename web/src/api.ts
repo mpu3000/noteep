@@ -101,6 +101,7 @@ const apiOf = (owner: Owner) => ({
     request<void>(owner, 'PUT', `/color-names/${color}`, { name }),
   setLabelIcon: (label: string, icon: LabelIcon) =>
     request<void>(owner, 'PUT', '/label-icons', { label, icon }),
+  setTwoOnPhone: (on: boolean) => request<void>(owner, 'PUT', '/two-on-phone', { on }),
   putNote: (id: string, body: PutNoteRequest, keepalive = false) =>
     request<Note>(owner, 'PUT', `/notes/${id}`, body, keepalive),
   deleteNote: (id: string) => request<void>(owner, 'DELETE', `/notes/${id}`),

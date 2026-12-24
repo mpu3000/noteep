@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AccountResponse, NewTwoFactorResponse, User } from '../../../shared/types.ts'
   import { api } from '../api.ts'
+  import { confirmation } from '../confirm.svelte.ts'
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import PasswordDialog from './PasswordDialog.svelte'
@@ -35,46 +36,53 @@
     if (!twoFactor) return t('twoFactorOff')
     return t(count < FEW_CODES ? 'twoFactorNewCodes' : 'twoFactorOn', { count })
   })
+  const signOutOthers = async () => {
+    if (!(await confirmation.ask(t('signOutOthersConfirm'), t('signOutOthers')))) return
+    void attempt(async () => {
+      await api.signOutOthers()
+      session.notify(t('noticeOthersSignedOut'))
+    })
+  }
+
   const close = () => {
     open = null
     newTwoFactor = null
   }
 </script>
 
-<h2>{t('account')}</h2>
+<section aria-labelledby="account">
+  <h2 id="account">{t('account')}</h2>
+  <SettingsRow title={t('signedInAs', { name: user.username })}>
+    <button onclick={() => session.signOut()}>{t('logout')}</button>
+  </SettingsRow>
+</section>
 
-<SettingsRow title={t('signedInAs', { name: user.username })}>
-  <button onclick={() => session.signOut()}>{t('logout')}</button>
-</SettingsRow>
-<SettingsRow title={t('password')}>
-  <button onclick={() => (open = 'password')}>{t('changePassword')}</button>
-</SettingsRow>
-<SettingsRow title={t('twoFactor')} text={twoFactorText}>
-  {#if account?.twoFactor}
-    <button aria-label={t('turnOffTwoFactor')} onclick={() => (open = 'twoFactorOff')}>
-      {t('turnOff')}
+<section aria-labelledby="security">
+  <h2 id="security">{t('security')}</h2>
+  <SettingsRow title={t('password')}>
+    <button aria-label={t('changePassword')} onclick={() => (open = 'password')}>
+      {t('change')}
     </button>
-  {:else if account}
-    <button
-      aria-label={t('turnOnTwoFactor')}
-      onclick={() => attempt(async () => void (newTwoFactor = await api.newTwoFactor()))}
-    >
-      {t('turnOn')}
-    </button>
-  {/if}
-</SettingsRow>
-<SettingsRow title={t('otherDevices')} text={t('otherDevicesText')}>
-  <button
-    onclick={() =>
-      attempt(async () => {
-        await api.signOutOthers()
-        session.notify(t('noticeOthersSignedOut'))
-      })}
-  >
-    {t('signOutOthers')}
-  </button>
-</SettingsRow>
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+  </SettingsRow>
+  <SettingsRow title={t('twoFactor')} text={twoFactorText}>
+    {#if account?.twoFactor}
+      <button aria-label={t('turnOffTwoFactor')} onclick={() => (open = 'twoFactorOff')}>
+        {t('turnOff')}
+      </button>
+    {:else if account}
+      <button
+        aria-label={t('turnOnTwoFactor')}
+        onclick={() => attempt(async () => void (newTwoFactor = await api.newTwoFactor()))}
+      >
+        {t('turnOn')}
+      </button>
+    {/if}
+  </SettingsRow>
+  <SettingsRow title={t('otherDevices')} text={t('otherDevicesText')}>
+    <button onclick={signOutOthers}>{t('signOutOthers')}</button>
+  </SettingsRow>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+</section>
 
 {#if open === 'password'}
   <PasswordDialog username={user.username} onclose={close} />
@@ -85,10 +93,6 @@
 {/if}
 
 <style>
-  h2 {
-    margin-top: 40px;
-    font-size: 18px;
-  }
   .error {
     margin-top: 12px;
     color: var(--danger);

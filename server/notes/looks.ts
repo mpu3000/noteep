@@ -1,7 +1,7 @@
 import type { Color, ColorNames, LabelIcon } from '../../shared/types.ts'
 import type { AppDb } from '../db/app-db.ts'
 
-/** Names of colors and icons of labels. They belong to the user, not to any note. */
+/** Names of colors, icons of labels and the layout of cards. They belong to the user, not to any note. */
 export class LookStore {
   readonly #db: AppDb
 
@@ -25,6 +25,20 @@ export class LookStore {
     } else {
       this.#db.prepare('DELETE FROM color_names WHERE user_id = ? AND color = ?').run(userId, color)
     }
+  }
+
+  /** Two narrow cards in a row on a phone instead of one. */
+  twoOnPhone(userId: string): boolean {
+    return (
+      this.#db
+        .prepare<[string], number>('SELECT two_on_phone FROM users WHERE id = ?')
+        .pluck()
+        .get(userId) === 1
+    )
+  }
+
+  setTwoOnPhone(userId: string, on: boolean): void {
+    this.#db.prepare('UPDATE users SET two_on_phone = ? WHERE id = ?').run(on ? 1 : 0, userId)
   }
 
   labelIcons(userId: string): [string, LabelIcon][] {

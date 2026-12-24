@@ -3,6 +3,7 @@
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Icon, { type IconName } from './Icon.svelte'
+  import UserMenu from './UserMenu.svelte'
 
   interface Props {
     notes: NotesStore
@@ -18,7 +19,8 @@
     return [...notes.colors, view.color]
   })
   const unnamed = $derived(colors.filter((color) => !notes.colorNames[color]))
-  const current = $derived(hrefTo(route.view))
+  /** Users are a part of the settings. */
+  const current = $derived(hrefTo(route.view.name === 'users' ? { name: 'settings' } : route.view))
   const isCurrent = (view: View) => (hrefTo(view) === current ? 'page' : undefined)
 </script>
 
@@ -78,7 +80,10 @@
     {@render item({ name: 'archive' }, 'archive', t('viewArchive'))}
     {@render item({ name: 'trash' }, 'trash', t('viewTrash'))}
   </div>
-  <div class="last">{@render item({ name: 'settings' }, 'settings', t('viewSettings'))}</div>
+  <div class="last">
+    {@render item({ name: 'settings' }, 'settings', t('viewSettings'))}
+    <UserMenu user={notes.user} onusers={() => onchoose({ name: 'users' })} />
+  </div>
 </nav>
 
 <style>
@@ -156,6 +161,9 @@
     }
   }
   .last {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     margin-top: auto;
     padding-top: 16px;
   }

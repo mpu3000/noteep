@@ -65,6 +65,7 @@ const MIGRATIONS = [
      token_hash TEXT PRIMARY KEY,
      signed_out_at INTEGER NOT NULL
    ) STRICT, WITHOUT ROWID;`,
+  `ALTER TABLE users ADD COLUMN two_on_phone INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')

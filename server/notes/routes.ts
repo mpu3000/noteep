@@ -116,6 +116,7 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
       ...notes.sync(id, c.req.query('since')),
       colorNames: looks.colorNames(id),
       labelIcons: looks.labelIcons(id),
+      twoOnPhone: looks.twoOnPhone(id),
     })
   })
 
@@ -147,6 +148,18 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
         return fail(c, 400, 'bad_request')
       }
       looks.setLabelIcon(c.get('user').id, clean, icon as LabelIcon)
+      notes.changes.notify(c.get('user').id)
+      return c.body(null, 204)
+    },
+  )
+
+  app.put(
+    '/two-on-phone',
+    bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }),
+    async (c) => {
+      const { on } = (await readJson(c)) ?? {}
+      if (typeof on !== 'boolean') return fail(c, 400, 'bad_request')
+      looks.setTwoOnPhone(c.get('user').id, on)
       notes.changes.notify(c.get('user').id)
       return c.body(null, 204)
     },

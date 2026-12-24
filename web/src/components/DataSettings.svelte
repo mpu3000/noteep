@@ -7,6 +7,9 @@
 
   let { notes }: { notes: NotesStore } = $props()
 
+  const TAKEOUT_URL = 'https://takeout.google.com'
+  const [beforeLink, afterLink] = t('importText').split('{link}')
+
   let input: HTMLInputElement
   let busy = $state(false)
   let error = $state('')
@@ -51,7 +54,12 @@
 
 <section aria-labelledby="data">
   <h2 id="data">{t('data')}</h2>
-  <SettingsRow title={t('importTitle')} text={t('importText')}>
+  {#snippet importText()}
+    {beforeLink}<a href={TAKEOUT_URL} target="_blank" rel="noopener noreferrer">
+      Google Takeout
+    </a>{afterLink}
+  {/snippet}
+  <SettingsRow title={t('importTitle')} text={importText}>
     <button disabled={busy} onclick={() => input.click()}>
       {t(busy ? 'importReading' : 'importChoose')}
     </button>
@@ -76,10 +84,6 @@
 </section>
 
 <style>
-  h2 {
-    margin-top: 40px;
-    font-size: 18px;
-  }
   .error {
     max-width: 620px;
     margin-top: 12px;

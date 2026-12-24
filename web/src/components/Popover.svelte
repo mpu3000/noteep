@@ -5,11 +5,17 @@
   interface Props {
     icon: IconName
     label: string
-    children: Snippet
+    /** Shown beside the icon, the button is then a whole row. */
+    text?: string
+    /** Keeps the right edges together, for a button at the end of a row. */
+    atEnd?: boolean
+    /** Gets a function that closes it. */
+    children: Snippet<[() => void]>
   }
-  let { icon, label, children }: Props = $props()
+  let { icon, label, text = '', atEnd = false, children }: Props = $props()
 
   const MARGIN = 8
+  const close = () => panel.hidePopover()
 
   let button: HTMLButtonElement
   let panel: HTMLElement
@@ -21,8 +27,9 @@
     const { offsetWidth: width, offsetHeight: height } = panel
     const below = anchor.bottom + 4
     const top = below + height + MARGIN <= innerHeight ? below : anchor.top - height - 4
+    const left = atEnd ? anchor.right - width : anchor.left
     panel.style.top = `${Math.max(MARGIN, top)}px`
-    panel.style.left = `${Math.max(MARGIN, Math.min(anchor.left, innerWidth - width - MARGIN))}px`
+    panel.style.left = `${Math.max(MARGIN, Math.min(left, innerWidth - width - MARGIN))}px`
   }
 
   onMount(() => {
@@ -47,14 +54,15 @@
   }}
 >
   <button
-    class="icon"
+    class={text ? 'row' : 'icon'}
     bind:this={button}
     aria-label={label}
-    title={label}
+    title={text ? undefined : label}
     aria-expanded={open}
     onclick={() => panel.togglePopover({ source: button })}
   >
     <Icon name={icon} />
+    {#if text}<span>{text}</span>{/if}
   </button>
   <div
     class="panel"
@@ -67,11 +75,45 @@
       open = event.newState === 'open'
     }}
   >
-    {#if open}{@render children()}{/if}
+    {#if open}{@render children(close)}{/if}
   </div>
 </div>
 
 <style>
+  /* Looks like the other places in the menu. */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 9px 12px;
+    border: 0;
+    text-align: left;
+  }
+  .row span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .panel :global(.item) {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-width: 200px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: var(--radius);
+    color: inherit;
+    text-align: left;
+    text-decoration: none;
+  }
+  .panel :global(.item:hover) {
+    background: var(--hover);
+  }
+  .panel :global(.item.danger) {
+    color: var(--danger);
+  }
   .panel {
     position: fixed;
     inset: auto;

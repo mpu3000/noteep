@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { close, editor, expect, saved, setup, test } from './app.ts'
+import { close, editor, expect, saved, setup, signIn, test } from './app.ts'
 
 const write = async (page: Page, text: string) => {
   await page.keyboard.press('c')
@@ -435,7 +435,7 @@ test('appearance can be switched and stays', async ({ page, app }) => {
     expect(page.locator('body')).toHaveCSS('background-color', color)
   await background('rgb(27, 29, 31)')
   await menu(page, 'Settings')
-  await page.getByLabel('Appearance').selectOption('Light')
+  await page.getByRole('radio', { name: 'Light' }).check()
   await background('rgb(255, 255, 255)')
   await page.reload()
   await background('rgb(255, 255, 255)')
@@ -549,7 +549,7 @@ test('the window of a note stays in place while the note grows', async ({ page, 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
 
-  test('cards have no buttons and can stand two in a row', async ({ page, app }) => {
+  test('cards have no buttons and can stand two in a row', async ({ page, app, browser }) => {
     await setup(page, app)
     for (const text of ['one', 'two']) {
       await page.getByRole('button', { name: 'Take a note…' }).tap()
@@ -564,18 +564,78 @@ test.describe('on a phone', () => {
         .getByRole('article')
         .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).offsetLeft))
     expect(new Set(await lefts()).size).toBe(1)
-    await page.goto(`${app.url}/#/settings`)
-    await page.getByLabel('Two cards in a row on a phone').check()
-    await page.goto(`${app.url}/#/`)
+    await page.getByRole('button', { name: 'Two cards in a row' }).tap()
     await expect.poll(async () => new Set(await lefts()).size).toBe(2)
     await page.reload()
     await expect.poll(async () => new Set(await lefts()).size).toBe(2)
+
+    // Another phone of the same user shows it too, at once.
+    const context = await browser.newContext({
+      baseURL: app.url,
+      viewport: { width: 390, height: 800 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    const other = await context.newPage()
+    await other.goto('/')
+    await signIn(other)
+    await expect(other.getByRole('button', { name: 'One card in a row' })).toBeVisible()
+    // Without a connection it changes here and is sent later.
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'One card in a row' }).tap()
+    await expect.poll(async () => new Set(await lefts()).size).toBe(1)
+    await page.context().setOffline(false)
+    await expect(other.getByRole('button', { name: 'Two cards in a row' })).toBeVisible()
+    await context.close()
+    await expect.poll(async () => new Set(await lefts()).size).toBe(1)
 
     await card(page, 'one').tap()
     await page.getByRole('dialog').getByRole('button', { name: 'Archive' }).tap()
     await expect(page.getByRole('article')).toHaveCount(1)
     await page.getByRole('button', { name: 'Undo' }).tap()
     await expect(page.getByRole('article')).toHaveCount(2)
+  })
+
+  test('the menu opens and closes by moving a finger', async ({ page, app }) => {
+    await setup(page, app)
+    await write(page, 'a note under the finger')
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      })
+    const swipe = async (from: [number, number], to: [number, number], pause = 0) => {
+      await touch('touchStart', ...from)
+      for (let step = 1; step <= 10; step++) {
+        const at = (axis: 0 | 1) => from[axis] + ((to[axis] - from[axis]) * step) / 10
+        await touch('touchMove', at(0), at(1))
+        await page.waitForTimeout(16)
+      }
+      await page.waitForTimeout(pause)
+      await touch('touchEnd')
+    }
+    const menu = page.getByRole('navigation')
+    const box = (await page.getByRole('article').boundingBox())!
+    const y = box.y + 10
+
+    await swipe([60, y], [320, y])
+    await expect(menu).toBeVisible()
+    // It is not a tap on the note.
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(menu).toBeInViewport({ ratio: 0.99 })
+    await swipe([280, 400], [40, 400])
+    await expect(menu).toHaveCount(0)
+
+    // Up and down is scrolling, and a short slow movement does not count.
+    await swipe([60, 600], [110, 300])
+    await swipe([60, y], [130, y], 200)
+    await expect(menu).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await card(page, 'a note').tap()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await swipe([60, 400], [320, 400])
+    await expect(menu).toHaveCount(0)
   })
 })
 

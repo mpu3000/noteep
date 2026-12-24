@@ -23,6 +23,15 @@ const row = (page: Page, name: string) =>
     .getByRole('region', { name: 'Users' })
     .locator('.row')
     .filter({ has: page.getByText(name, { exact: true }) })
+const act = async (page: Page, name: string, action: string) => {
+  await row(page, name)
+    .getByRole('button', { name: `Actions for ${name}` })
+    .click()
+  await page
+    .getByRole('group', { name: `Actions for ${name}` })
+    .getByRole('button', { name: action })
+    .click()
+}
 const temporaryPassword = async (page: Page) => {
   const dialog = page.getByRole('dialog', { name: 'Temporary password' })
   const password = await dialog.locator('.password').innerText()
@@ -53,6 +62,7 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   const src = (await cardImage.getAttribute('src'))!
 
   await openSettings(page)
+  await page.getByRole('link', { name: 'Manage' }).click()
   await page.getByLabel('New user').fill('Eva')
   await page.getByRole('button', { name: 'Add user' }).click()
   const first = await temporaryPassword(page)
@@ -73,9 +83,12 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   expect([await statusOf(page), await statusOf(eva)]).toEqual([200, 404])
   await openSettings(eva)
   await expect(eva.getByText('Signed in as eva')).toBeVisible()
-  await expect(eva.getByRole('heading', { name: 'Users' })).toBeHidden()
+  await expect(eva.getByRole('link', { name: 'Manage' })).toBeHidden()
+  await eva.goto(`${app.url}/#/users`)
+  await expect(eva.getByRole('heading', { name: 'Security' })).toBeVisible()
+  await expect(eva.getByLabel('New user')).toBeHidden()
 
-  await row(page, 'eva').getByRole('button', { name: 'Reset password' }).click()
+  await act(page, 'eva', 'Reset password')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reset password' }).click()
   const second = await temporaryPassword(page)
   // Signed out at once, without touching anything.
@@ -83,7 +96,7 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   await signIn(eva, 'eva', second)
   await expect(eva.getByRole('heading', { name: 'Choose your password' })).toBeVisible()
 
-  await row(page, 'eva').getByRole('button', { name: 'Delete' }).click()
+  await act(page, 'eva', 'Delete account')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete account' }).click()
   await expect(row(page, 'eva')).toBeHidden()
   await expect(row(page, 'admin (you)').getByRole('button')).toHaveCount(0)
@@ -119,6 +132,9 @@ test('changing the password signs out other devices', async ({ page, app, browse
   await signIn(other, 'admin', NEW_PASSWORD)
   await notesAreOpen(other)
   await page.getByRole('button', { name: 'Sign out others' }).click()
+  const question = page.getByRole('alertdialog')
+  await expect(question).toContainText('Your notes are removed from them')
+  await question.getByRole('button', { name: 'Sign out others' }).click()
   await expect(page.getByText('Other devices were signed out')).toBeVisible()
   await other.reload()
   await expect(other.getByRole('heading', { name: 'Sign in' })).toBeVisible()
@@ -189,4 +205,24 @@ test('2FA works with a code from the app and with a backup code', async ({
   await other.reload()
   await signIn(other)
   await notesAreOpen(other)
+})
+
+test('the account in the menu offers quick actions', async ({ page, app }) => {
+  await setup(page, app)
+  const button = page.getByRole('navigation').getByRole('button', { name: 'Account admin' })
+  await button.click()
+  await page.getByRole('radio', { name: 'Dark' }).check()
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(27, 29, 31)')
+  await page.getByRole('link', { name: 'Users' }).click()
+  await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
+  await expect(page.getByRole('radio')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back to settings' }).click()
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
+  await expect(page.getByText(/^Version \d/)).toBeVisible()
+  await button.click()
+  await page
+    .getByRole('group', { name: 'Account admin' })
+    .getByRole('button', { name: 'Sign out' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })

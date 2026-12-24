@@ -959,6 +959,22 @@ describe('icons of labels', () => {
   })
 })
 
+describe('two cards in a row on a phone', () => {
+  it('belongs to one user and is checked', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const put = (body: unknown) => send('PUT', '/api/two-on-phone', body, { Cookie })
+    const isOn = async (Cookie: string) =>
+      (await (await send('GET', '/api/sync', undefined, { Cookie })).json()).twoOnPhone
+    expect(await isOn(Cookie)).toBe(false)
+    expect((await put({ on: true })).status).toBe(204)
+    expect([await isOn(Cookie), await isOn(other)]).toEqual([true, false])
+    for (const body of [{}, { on: 1 }, null]) expect((await put(body)).status).toBe(400)
+    await put({ on: false })
+    expect(await isOn(Cookie)).toBe(false)
+  })
+})
+
 describe('order of pinned notes', () => {
   it('is stored in the note and checked', async () => {
     const Cookie = await setup()
