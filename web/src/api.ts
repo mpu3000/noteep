@@ -1,5 +1,6 @@
 import {
   MIN_PASSWORD_LENGTH,
+  USER_HEADER,
   type AccountResponse,
   type AccountSummary,
   type Color,
@@ -9,6 +10,7 @@ import {
   type NewTwoFactorResponse,
   type Note,
   type PutNoteRequest,
+  type Resolution,
   type SessionResponse,
   type SyncResponse,
   type Version,
@@ -23,15 +25,22 @@ const UPLOAD_TIMEOUT_MS = 300_000
 export class ApiError extends Error {
   readonly code: ErrorCode | 'network'
   readonly note: Note | undefined
+  /** See `ErrorResponse`. */
+  readonly edits: string[]
 
-  constructor(code: ErrorCode | 'network', note?: Note) {
+  constructor(code: ErrorCode | 'network', note?: Note, edits: string[] = []) {
     super(code)
     this.code = code
     this.note = note
+    this.edits = edits
   }
 }
 
+/** Whose data the page shows. The server refuses the request when someone else is signed in now. */
+type Owner = () => string | null
+
 const request = async <T>(
+  owner: Owner,
   method: string,
   path: string,
   body?: unknown,
@@ -39,17 +48,18 @@ const request = async <T>(
 ): Promise<T> => {
   let response: Response
   let data: unknown
+  const userId = owner()
+  const type = body instanceof Blob ? 'application/octet-stream' : 'application/json'
   try {
     response = await fetch(`/api${path}`, {
       method,
       keepalive,
       signal: AbortSignal.timeout(body instanceof Blob ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
-      ...(body instanceof Blob
-        ? { body, headers: { 'Content-Type': 'application/octet-stream' } }
-        : body !== undefined && {
-            body: JSON.stringify(body),
-            headers: { 'Content-Type': 'application/json' },
-          }),
+      headers: {
+        ...(userId && { [USER_HEADER]: userId }),
+        ...(body !== undefined && { 'Content-Type': type }),
+      },
+      ...(body !== undefined && { body: body instanceof Blob ? body : JSON.stringify(body) }),
     })
     data = response.status === 204 ? undefined : await response.json()
   } catch {
@@ -57,49 +67,66 @@ const request = async <T>(
     throw new ApiError('network')
   }
   if (response.ok) return data as T
-  const { error, note } = data as ErrorResponse
-  throw new ApiError(error ?? 'server_error', note)
+  const { error, note, edits } = data as ErrorResponse
+  throw new ApiError(error ?? 'server_error', note, edits)
 }
 
-export const api = {
-  session: () => request<SessionResponse>('GET', '/auth/session'),
+const apiOf = (owner: Owner) => ({
+  session: () => request<SessionResponse>(owner, 'GET', '/auth/session'),
   setup: (username: string, password: string) =>
-    request<SessionResponse>('POST', '/auth/setup', { username, password }),
+    request<SessionResponse>(owner, 'POST', '/auth/setup', { username, password }),
   login: (username: string, password: string, second?: { code: string; trustDevice: boolean }) =>
-    request<SessionResponse>('POST', '/auth/login', { username, password, ...second }),
-  logout: () => request<void>('POST', '/auth/logout'),
-  account: () => request<AccountResponse>('GET', '/account'),
+    request<SessionResponse>(owner, 'POST', '/auth/login', { username, password, ...second }),
+  logout: () => request<void>(owner, 'POST', '/auth/logout'),
+  account: () => request<AccountResponse>(owner, 'GET', '/account'),
   /** The current password is not needed instead of a temporary one. */
   changePassword: (newPassword: string, currentPassword?: string) =>
-    request<void>('POST', '/account/password', { newPassword, currentPassword }),
-  signOutOthers: () => request<void>('POST', '/account/sign-out-others'),
-  newTwoFactor: () => request<NewTwoFactorResponse>('POST', '/account/two-factor/new'),
+    request<void>(owner, 'POST', '/account/password', { newPassword, currentPassword }),
+  signOutOthers: () => request<void>(owner, 'POST', '/account/sign-out-others'),
+  newTwoFactor: () => request<NewTwoFactorResponse>(owner, 'POST', '/account/two-factor/new'),
   turnOnTwoFactor: (body: { secret: string; code: string; password: string }) =>
-    request<{ backupCodes: string[] }>('POST', '/account/two-factor', body),
+    request<{ backupCodes: string[] }>(owner, 'POST', '/account/two-factor', body),
   turnOffTwoFactor: (body: { code: string; password: string }) =>
-    request<void>('DELETE', '/account/two-factor', body),
-  users: () => request<AccountSummary[]>('GET', '/users'),
-  createUser: (username: string) => request<{ password: string }>('POST', '/users', { username }),
-  resetPassword: (id: string) => request<{ password: string }>('POST', `/users/${id}/password`),
-  turnOffTwoFactorOf: (id: string) => request<void>('DELETE', `/users/${id}/two-factor`),
-  deleteUser: (id: string) => request<void>('DELETE', `/users/${id}`),
+    request<void>(owner, 'DELETE', '/account/two-factor', body),
+  users: () => request<AccountSummary[]>(owner, 'GET', '/users'),
+  createUser: (username: string) =>
+    request<{ password: string }>(owner, 'POST', '/users', { username }),
+  resetPassword: (id: string) =>
+    request<{ password: string }>(owner, 'POST', `/users/${id}/password`),
+  turnOffTwoFactorOf: (id: string) => request<void>(owner, 'DELETE', `/users/${id}/two-factor`),
+  deleteUser: (id: string) => request<void>(owner, 'DELETE', `/users/${id}`),
   sync: (cursor: string) =>
-    request<SyncResponse>('GET', `/sync?since=${encodeURIComponent(cursor)}`),
+    request<SyncResponse>(owner, 'GET', `/sync?since=${encodeURIComponent(cursor)}`),
   renameColor: (color: Color, name: string) =>
-    request<void>('PUT', `/color-names/${color}`, { name }),
+    request<void>(owner, 'PUT', `/color-names/${color}`, { name }),
   setLabelIcon: (label: string, icon: LabelIcon) =>
-    request<void>('PUT', '/label-icons', { label, icon }),
+    request<void>(owner, 'PUT', '/label-icons', { label, icon }),
   putNote: (id: string, body: PutNoteRequest, keepalive = false) =>
-    request<Note>('PUT', `/notes/${id}`, body, keepalive),
-  deleteNote: (id: string) => request<void>('DELETE', `/notes/${id}`),
-  versions: (id: string) => request<Version[]>('GET', `/notes/${id}/versions`),
+    request<Note>(owner, 'PUT', `/notes/${id}`, body, keepalive),
+  deleteNote: (id: string) => request<void>(owner, 'DELETE', `/notes/${id}`),
+  versions: (id: string) => request<Version[]>(owner, 'GET', `/notes/${id}/versions`),
   restoreVersion: (id: string, version: string, baseHash: string) =>
-    request<Note>('POST', `/notes/${id}/versions/${version}/restore`, { baseHash }),
+    request<Note>(owner, 'POST', `/notes/${id}/versions/${version}/restore`, { baseHash }),
+  conflict: (id: string) => request<Version>(owner, 'GET', `/notes/${id}/conflict`),
+  resolveConflict: (id: string, body: { id: string; keep: Resolution; baseHash: string }) =>
+    request<Note>(owner, 'POST', `/notes/${id}/conflict`, body),
   copyImage: ({ noteId, file }: AttachmentRef, to: AttachmentRef) =>
-    request<void>('POST', attachmentUrl(to).replace('/api', ''), { noteId, file }),
+    request<void>(owner, 'POST', attachmentUrl(to).replace('/api', ''), { noteId, file }),
   uploadImage: (ref: AttachmentRef, image: Blob) =>
-    request<void>('PUT', attachmentUrl(ref).replace('/api', ''), image),
+    request<void>(owner, 'PUT', attachmentUrl(ref).replace('/api', ''), image),
+})
+
+let currentUser: string | null = null
+
+export const setApiUser = (userId: string | null) => {
+  currentUser = userId
 }
+
+/** For whoever is signed in on this page. */
+export const api = apiOf(() => currentUser)
+
+/** For work that may still be running when someone else signs in. */
+export const apiFor = (userId: string) => apiOf(() => userId)
 
 export const errorText = (error: unknown): string => {
   switch (error instanceof ApiError ? error.code : null) {

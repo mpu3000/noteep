@@ -5,11 +5,20 @@ export interface Text {
   body: string
 }
 
+export interface SentText extends Text {
+  /** Missing in drafts from older versions. */
+  id?: string
+}
+
 export interface DraftContent extends Text {
   /** Hash of the server version the edit started from, null for a new note. */
   baseHash: string | null
+  /** The text of that version. Null when it is not known, then the server cannot merge anything. */
+  base?: Text | null
+  /** The server has a newer version, so it gets the base too and merges both. */
+  merge?: boolean
   /** Texts sent to the server without an answer so far. Any of them may have been saved. */
-  sent?: Text[]
+  sent?: SentText[]
 }
 
 /** Everything the server has not confirmed yet about one note. */
@@ -19,6 +28,10 @@ export interface Draft {
   meta?: Partial<NoteMeta>
   created: string
   updated: string
+  /** The server has lost this version of the note, for example after a restore of an old backup. */
+  lostRevision?: number
+  /** Nothing new, only the confirmed text sent again. The local copy of notes has it as well. */
+  isCopy?: boolean
 }
 
 const PREFIX = 'noteep:draft'

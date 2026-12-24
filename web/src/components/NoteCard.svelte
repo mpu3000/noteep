@@ -79,6 +79,9 @@
       {/if}
     </div>
   {/if}
+  {#if note.conflict}
+    <p class="conflict"><Icon name="warning" /> {t('conflictBanner')}</p>
+  {/if}
   {#if hasContent}
     <div class="content">
       {#if note.title}<h2><Highlight parts={splitByMatches([note.title], words)[0]!} /></h2>{/if}
@@ -137,7 +140,7 @@
     border-radius: inherit;
     overflow: hidden;
   }
-  .images:has(+ .content) {
+  .images:has(+ .content, + .conflict) {
     border-bottom: 1px solid var(--border);
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
@@ -169,6 +172,18 @@
     color: var(--surface);
     font-size: 14px;
     font-weight: 600;
+  }
+  .conflict {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    background: var(--warning);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .conflict:first-of-type:not(.images + *) {
+    border-radius: var(--radius) var(--radius) 0 0;
   }
   .content {
     display: grid;

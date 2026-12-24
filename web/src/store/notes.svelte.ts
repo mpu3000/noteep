@@ -3,6 +3,7 @@ import { newId } from '../../../shared/ids.ts'
 import { normalizeBody, normalizeTitle } from '../../../shared/normalize.ts'
 import {
   attachmentPath,
+  findAttachments,
   newAttachmentFile,
   type AttachmentRef,
 } from '../../../shared/attachments.ts'
@@ -14,29 +15,43 @@ import {
   type LabelIcon,
   type Note,
   type NoteMeta,
+  type Resolution,
+  type SyncResponse,
   type User,
 } from '../../../shared/types.ts'
-import { api, ApiError } from '../api.ts'
+import { ApiError, apiFor } from '../api.ts'
 import { sinkTasks, toggleTask } from '../editor/tasks.ts'
 import { t } from '../i18n.ts'
-import { DraftStorage, type Draft, type DraftContent, type Text } from './draft-storage.ts'
+import {
+  DraftStorage,
+  type Draft,
+  type DraftContent,
+  type SentText,
+  type Text,
+} from './draft-storage.ts'
 import { limit } from './limit.ts'
+import { forgetLocalCopy, LocalCopy } from './local-copy.ts'
 
-const SAVE_DELAY_MS = 1000
+const SAVE_DELAY_MS = 500
+/** Other devices see a text while it is being written, not only after a pause. */
+const SAVE_MAX_DELAY_MS = 2000
+/** Only for the case that the live connection does not work. */
 const SYNC_INTERVAL_MS = 60_000
 const RETRY_MIN_MS = 2000
 const RETRY_MAX_MS = 60_000
 /** Browsers limit requests that outlive the page to 64 KB. */
 const KEEPALIVE_MAX_LENGTH = 15_000
-const MAX_SENT = 5
+const MAX_SENT = 10
 const MAX_PARALLEL_SAVES = 4
 const UPLOAD_RETRY_MS = [1000, 5000]
 
-export type SaveStatus = 'saved' | 'saving' | 'retrying' | 'rejected'
+export type SaveStatus = 'saved' | 'saving' | 'retrying' | 'offline' | 'rejected'
 
 const sameText = (a: Text, b: Text) =>
   normalizeTitle(a.title) === normalizeTitle(b.title) &&
   normalizeBody(a.body) === normalizeBody(b.body)
+
+const textOf = ({ title, body }: Text): Text => ({ title, body })
 
 const SINK_DELAY_MS = 3000
 
@@ -52,8 +67,8 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 const isEmpty = (text: Text) => !text.title.trim() && !text.body.trim()
 
 interface Events {
-  /** The text continues in another note, because the original was changed elsewhere. */
-  onConflict: (from: string, to: string) => void
+  /** The server cannot read an image that was added without a connection. */
+  onRefusedImage: (error: ApiError) => void
   onSignedOut: () => void
 }
 
@@ -65,31 +80,48 @@ export class NotesStore {
   readonly user: User
   readonly #events: Events
   readonly #storage: DraftStorage
+  readonly #local: LocalCopy
+  readonly api: ReturnType<typeof apiFor>
   readonly #notes = new SvelteMap<string, Note>()
   readonly #drafts = new SvelteMap<string, Draft>()
   /** Drafts the server refuses for good, trying again would not help. */
   readonly #rejected = new SvelteSet<string>()
   readonly #saving = new Map<string, Promise<void>>()
-  readonly #timers = new Map<string, ReturnType<typeof setTimeout>>()
+  readonly #timers = new Map<string, { timer: ReturnType<typeof setTimeout>; since: number }>()
+  /** The server uses it to say that something has changed. */
+  #live: EventSource | null = null
   readonly #checkedTasks = new Map<string, CheckedTasks>()
   /** Notes that keep their place although they were changed, by the time they are sorted by. */
   readonly #heldPlaces = new SvelteMap<string, string>()
   #cursor = ''
+  #opening: Promise<void> | null = null
+  #sendingImages: Promise<void> | null = null
+  #keepingThumbnails = false
   #syncing: Promise<void> | null = null
   #retryDelay = RETRY_MIN_MS
   #retryTimer: ReturnType<typeof setTimeout> | undefined
+  /** The user is signed out, nothing may be sent any more. */
+  #stopped = false
   #failing = $state(false)
+  /** The last request got no answer. */
+  #offline = $state(false)
   readonly #slot = limit(MAX_PARALLEL_SAVES)
   /** Images on their way to the server. */
   uploads = $state(0)
+  /** Images stored in this browser that will be sent when there is a connection. */
+  #waitingImages = $state(0)
   loaded = $state(false)
   colorNames = $state.raw<ColorNames>({})
   #labelIcons = $state.raw<[string, LabelIcon][]>([])
   readonly #iconOf = $derived(new Map(this.#labelIcons))
 
+  /** Changes that are only in this browser so far. */
+  readonly waiting: number = $derived(this.#drafts.size + this.#waitingImages)
+
   readonly status: SaveStatus = $derived.by(() => {
-    if (this.#drafts.size === 0) return this.uploads > 0 ? 'saving' : 'saved'
     if (this.#rejected.size > 0) return 'rejected'
+    if (this.#offline) return 'offline'
+    if (this.waiting === 0) return this.uploads > 0 ? 'saving' : 'saved'
     return this.#failing ? 'retrying' : 'saving'
   })
 
@@ -108,6 +140,9 @@ export class NotesStore {
       .sort((a, b) => (a.pinOrder ?? -1) - (b.pinOrder ?? -1)),
   )
 
+  /** Notes that wait for a decision between two versions. */
+  readonly conflicts: Note[] = $derived(this.all.filter((note) => note.conflict && !note.trashedAt))
+
   /** Labels exist only on notes, there is no separate list. */
   readonly labels: string[] = $derived(
     [...new Set(this.all.filter((note) => !note.trashedAt).flatMap((note) => note.labels))].sort(
@@ -125,36 +160,48 @@ export class NotesStore {
     this.user = user
     this.#events = events
     this.#storage = new DraftStorage(user.id)
+    this.#local = new LocalCopy(user.id)
+    this.api = apiFor(user.id)
     for (const [id, draft] of this.#storage.load()) this.#drafts.set(id, draft)
   }
 
   /** Keeps notes in sync while the app is open. Returns a function that stops it. */
   start(): () => void {
+    this.#stopped = false
     const refresh = () => {
-      if (document.visibilityState === 'hidden') return this.#saveAll(true)
-      void this.sync()
-      this.#saveAll()
+      if (document.visibilityState === 'hidden') {
+        // Nobody is looking, and a browser allows only a few connections for all tabs.
+        this.#stopListening()
+        return this.#saveAll(true)
+      }
+      this.#sendAll()
     }
+    const goOffline = () => (this.#offline = true)
     const leave = () => this.#saveAll(true)
     const warn = (event: BeforeUnloadEvent) => {
       const unsafeDraft = this.#drafts.size > 0 && !this.#storage.reliable
       if (unsafeDraft || this.uploads > 0) event.preventDefault()
     }
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void this.sync()
+      if (document.visibilityState === 'visible') this.#sendAll()
     }, SYNC_INTERVAL_MS)
     document.addEventListener('visibilitychange', refresh)
     addEventListener('focus', refresh)
     addEventListener('online', refresh)
+    addEventListener('offline', goOffline)
     addEventListener('pagehide', leave)
     addEventListener('beforeunload', warn)
     refresh()
     return () => {
+      this.#stopped = true
+      this.#stopListening()
       clearInterval(timer)
       clearTimeout(this.#retryTimer)
+      this.#retryTimer = undefined
       document.removeEventListener('visibilitychange', refresh)
       removeEventListener('focus', refresh)
       removeEventListener('online', refresh)
+      removeEventListener('offline', goOffline)
       removeEventListener('pagehide', leave)
       removeEventListener('beforeunload', warn)
     }
@@ -178,6 +225,7 @@ export class NotesStore {
       trashedAt: null,
       revision: 0,
       hash: '',
+      conflict: null,
       broken: false,
       created,
       updated,
@@ -207,8 +255,14 @@ export class NotesStore {
         created: note?.created ?? now,
         ...(!note && !previous && initialMeta && { meta: initialMeta }),
         ...previous,
-        content: { baseHash: note?.hash ?? null, ...previous?.content, ...text },
+        content: {
+          baseHash: note?.hash ?? null,
+          base: note ? textOf(note) : null,
+          ...previous?.content,
+          ...text,
+        },
         updated: now,
+        isCopy: false,
       },
       SAVE_DELAY_MS,
     )
@@ -270,6 +324,7 @@ export class NotesStore {
         updated: note?.updated ?? now,
         ...previous,
         meta: { ...previous?.meta, ...meta },
+        isCopy: false,
       },
       0,
     )
@@ -291,7 +346,7 @@ export class NotesStore {
 
   /** Throws when the server did not save it. */
   async setLabelIcon(label: string, icon: LabelIcon): Promise<void> {
-    await api.setLabelIcon(label, icon)
+    await this.api.setLabelIcon(label, icon)
     this.#labelIcons = [...new Map(this.#labelIcons).set(label, icon)]
   }
 
@@ -310,17 +365,25 @@ export class NotesStore {
 
   /** An empty name brings back the usual one. Throws when the server did not save it. */
   async renameColor(color: Color, name: string): Promise<void> {
-    await api.renameColor(color, name)
+    await this.api.renameColor(color, name)
     const clean = name.trim().replace(/\s+/g, ' ')
     this.colorNames = { ...this.colorNames, [color]: clean || undefined }
   }
 
-  /** Uploads an image to the folder of a note, or copies it there from another one. */
+  /**
+   * Uploads an image to the folder of a note, or copies it there from another one. When the browser
+   * can show the image by itself, it is stored first and sent later.
+   */
   async addImage(noteId: string, source: File | AttachmentRef): Promise<AttachmentRef> {
     if (source instanceof File && source.size > MAX_IMAGE_BYTES) throw new ApiError('too_large')
     const ref = { noteId, file: newAttachmentFile() }
+    if (source instanceof File && (await this.#local.addUpload(ref, source))) {
+      this.#waitingImages += 1
+      void this.#sendImages()
+      return ref
+    }
     const send = () =>
-      source instanceof File ? api.uploadImage(ref, source) : api.copyImage(source, ref)
+      source instanceof File ? this.api.uploadImage(ref, source) : this.api.copyImage(source, ref)
     this.uploads += 1
     try {
       // The same name every time, so a retry never makes a second image.
@@ -354,7 +417,7 @@ export class NotesStore {
   async deleteForever(id: string): Promise<void> {
     await this.save(id)
     try {
-      await api.deleteNote(id)
+      await this.api.deleteNote(id)
     } catch (error) {
       if (error instanceof ApiError && error.code === 'unauthorized') this.#events.onSignedOut()
       throw error
@@ -363,13 +426,24 @@ export class NotesStore {
   }
 
   /** Replaces the text by an older version. Throws when the server did not do it. */
-  async restoreVersion(id: string, version: string): Promise<void> {
+  restoreVersion(id: string, version: string): Promise<void> {
+    return this.#replaceText(id, (baseHash) => this.api.restoreVersion(id, version, baseHash))
+  }
+
+  /** Decides between two versions of a note. Throws when the server did not do it. */
+  resolveConflict(id: string, conflict: string, keep: Resolution): Promise<void> {
+    return this.#replaceText(id, (baseHash) =>
+      this.api.resolveConflict(id, { id: conflict, keep, baseHash }),
+    )
+  }
+
+  async #replaceText(id: string, request: (baseHash: string) => Promise<Note>): Promise<void> {
     // The server can keep only a text it already has.
     await this.save(id)
     const note = this.#notes.get(id)
     if (!note || this.#drafts.get(id)?.content) throw new ApiError('network')
     try {
-      this.#accept(await api.restoreVersion(id, version, note.hash))
+      this.#accept(await request(note.hash))
     } catch (error) {
       if (error instanceof ApiError && error.note) this.#accept(error.note)
       if (error instanceof ApiError && error.code === 'unauthorized') this.#events.onSignedOut()
@@ -379,56 +453,193 @@ export class NotesStore {
 
   /** Saves right away, without waiting for a pause in typing. */
   save(id: string, keepalive = false): Promise<void> {
-    clearTimeout(this.#timers.get(id))
+    clearTimeout(this.#timers.get(id)?.timer)
     this.#timers.delete(id)
     const running = this.#saving.get(id)
     if (running) return running.then(() => (this.#failing ? undefined : this.save(id)))
     const draft = this.#drafts.get(id)
-    if (!draft || this.#rejected.has(id)) return Promise.resolve()
+    if (!draft || this.#stopped || this.#rejected.has(id)) return Promise.resolve()
     const run = this.#send(id, draft, keepalive).finally(() => this.#saving.delete(id))
     this.#saving.set(id, run)
     return run
   }
 
   sync(): Promise<void> {
+    if (this.#stopped) return Promise.resolve()
     return (this.#syncing ??= this.#sync().finally(() => (this.#syncing = null)))
   }
 
   /** Returns false when something could not be saved. */
   async saveEverything(): Promise<boolean> {
-    await Promise.all([...this.#drafts.keys()].map((id) => this.save(id)))
-    return this.#drafts.size === 0 && this.uploads === 0
+    await Promise.all([this.#sendImages(), ...[...this.#drafts.keys()].map((id) => this.save(id))])
+    return this.waiting === 0 && this.uploads === 0
+  }
+
+  /** Keeps images of an opened note, so that they can be seen without a connection. */
+  keepImages(id: string) {
+    void this.#local.keepImages(findAttachments(this.get(id)?.body ?? ''))
+  }
+
+  /** Removes notes from the browser, except for changes the server does not have. */
+  removeCopy(): Promise<void> {
+    return this.#local.removeNotes()
   }
 
   /** Removes everything this user has in the browser. */
-  forget() {
-    for (const timer of this.#timers.values()) clearTimeout(timer)
+  async forget(): Promise<void> {
+    this.#stopped = true
+    this.#stopListening()
+    clearTimeout(this.#retryTimer)
+    for (const { timer } of this.#timers.values()) clearTimeout(timer)
     for (const { timer } of this.#checkedTasks.values()) clearTimeout(timer)
     this.#checkedTasks.clear()
     this.#drafts.clear()
     this.#storage.clear()
+    this.#local.close()
+    await forgetLocalCopy(this.user.id)
+  }
+
+  /** Starts from the copy in the browser, so that nothing waits for the server. */
+  async #open() {
+    const copy = await this.#local.load()
+    this.#waitingImages = await this.#local.countUploads()
+    if (!copy) return
+    // A save may have been faster.
+    for (const note of copy.notes) if (!this.#notes.has(note.id)) this.#notes.set(note.id, note)
+    this.colorNames = copy.colorNames
+    this.#labelIcons = copy.labelIcons
+    this.#cursor = copy.cursor
+    this.loaded = true
   }
 
   async #sync() {
+    await (this.#opening ??= this.#open())
     try {
-      const { cursor, reset, notes, deleted, colorNames, labelIcons } = await api.sync(this.#cursor)
+      const answer = await this.api.sync(this.#cursor)
+      this.#reached()
+      const { cursor, reset, notes, deleted, colorNames, labelIcons } = answer
+      const lost = reset ? this.#resendLost(answer) : new Set<string>()
       if (!isSame(colorNames, this.colorNames)) this.colorNames = colorNames
       if (!isSame(labelIcons, this.#labelIcons)) this.#labelIcons = labelIcons
       if (reset) {
         const ids = new Set(notes.map((note) => note.id))
-        for (const id of [...this.#notes.keys()]) if (!ids.has(id)) this.#notes.delete(id)
+        for (const id of [...this.#notes.keys()]) {
+          if (!ids.has(id) && !lost.has(id)) this.#notes.delete(id)
+        }
       }
-      for (const note of notes) {
+      const received = notes.filter((note) => {
         // A save may have finished while this answer was on its way.
         const newer = (this.#notes.get(note.id)?.revision ?? 0) > note.revision
-        if (reset || !newer) this.#notes.set(note.id, note)
-      }
+        return !lost.has(note.id) && (reset || !newer)
+      })
+      for (const note of received) this.#notes.set(note.id, note)
       for (const id of deleted) this.#removeDeleted(id)
       this.#cursor = cursor
       this.loaded = true
+      // Until the server has the lost notes again, the next start has to compare everything.
+      const isComplete = ![...this.#drafts.values()].some((draft) => draft.isCopy)
+      await this.#local.saveSync({
+        reset,
+        keep: lost,
+        notes: received,
+        deleted,
+        cursor: isComplete ? cursor : '',
+        colorNames,
+        labelIcons,
+      })
+      void this.#keepThumbnails()
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'unauthorized') this.#events.onSignedOut()
+      if (!(error instanceof ApiError)) throw error
+      if (error.code === 'unauthorized') this.#events.onSignedOut()
+      else this.#retryLater(error)
     }
+  }
+
+  /**
+   * Notes the server does not have, or has only older, without having deleted them. Its disk may have
+   * failed or an old backup was restored. They are sent again and must not disappear here.
+   */
+  #resendLost({ notes, deleted }: SyncResponse): Set<string> {
+    const lost = new Set<string>()
+    const gone = new Set(deleted)
+    const onServer = new Map(notes.map((note) => [note.id, note]))
+    for (const note of this.#notes.values()) {
+      const older = onServer.get(note.id)
+      if (note.broken || gone.has(note.id)) continue
+      if (older && (older.broken || older.revision >= note.revision || older.hash === note.hash)) {
+        continue
+      }
+      lost.add(note.id)
+      const draft = this.#drafts.get(note.id)
+      const { color, labels, pinned, pinOrder, archived, trashedAt, created, updated } = note
+      // Edited on the server since then: both versions are worth keeping, the user will decide.
+      const isEdited = older !== undefined && older.updated > updated
+      this.#change(
+        note.id,
+        {
+          created,
+          updated,
+          ...draft,
+          isCopy: !draft || draft.isCopy === true,
+          lostRevision: note.revision,
+          content: {
+            ...textOf(draft?.content ?? note),
+            baseHash: older && !isEdited ? older.hash : null,
+            base: older && !isEdited ? textOf(older) : null,
+          },
+          meta: { color, labels, pinned, pinOrder, archived, trashedAt, ...draft?.meta },
+        },
+        0,
+      )
+    }
+    return lost
+  }
+
+  async #keepThumbnails() {
+    if (this.#keepingThumbnails) return
+    this.#keepingThumbnails = true
+    const bodies = this.all.filter((note) => !note.broken).map((note) => note.body)
+    await this.#local.keepThumbnails(bodies.flatMap(findAttachments))
+    this.#keepingThumbnails = false
+  }
+
+  #sendImages(): Promise<void> {
+    return (this.#sendingImages ??= this.#sendWaitingImages().finally(
+      () => (this.#sendingImages = null),
+    ))
+  }
+
+  async #sendWaitingImages() {
+    await (this.#opening ??= this.#open())
+    while (this.#waitingImages > 0 && !this.#stopped) {
+      const next = await this.#local.nextUpload()
+      if (!next) {
+        this.#waitingImages = 0
+        return
+      }
+      try {
+        await this.api.uploadImage(next, next.image)
+        this.#reached()
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error
+        if (error.code === 'unauthorized') return this.#events.onSignedOut()
+        if (!['unsupported_image', 'too_large', 'bad_request'].includes(error.code)) {
+          return this.#retryLater(error)
+        }
+        this.#removeImage(next)
+        this.#events.onRefusedImage(error)
+      }
+      await this.#local.finishUpload(next)
+      this.#waitingImages -= 1
+    }
+  }
+
+  /** Takes an image that the server refused out of the text. */
+  #removeImage(ref: AttachmentRef) {
+    const note = this.get(ref.noteId)
+    if (!note) return
+    const lines = note.body.split('\n').filter((line) => !line.includes(attachmentPath(ref)))
+    this.edit(note.id, { title: note.title, body: lines.join('\n') })
   }
 
   async #send(id: string, draft: Draft, keepalive: boolean): Promise<void> {
@@ -439,42 +650,46 @@ export class NotesStore {
           ...draft,
           content: {
             ...content,
-            sent: [{ title: content.title, body: content.body }, ...(content.sent ?? [])].slice(
-              0,
-              MAX_SENT,
-            ),
+            sent: this.#remember(content),
+            // Without an answer the server has to be asked again what it has.
+            merge: false,
           },
         }
       : draft
     this.#setDraft(id, sending)
-    const length = (content?.title.length ?? 0) + (content?.body.length ?? 0)
+    const edit = sending.content?.sent?.[0]?.id
+    const base = content?.merge ? { base: content.base ?? null } : {}
     const request = {
-      ...(content && {
-        content: { title: content.title, body: content.body, baseHash: content.baseHash },
-      }),
+      ...(content && { content: { ...textOf(content), baseHash: content.baseHash, ...base } }),
       ...(meta && { meta }),
+      ...(edit && { edit }),
       created,
+      ...(draft.isCopy && { updated: draft.updated }),
+      ...(draft.lostRevision !== undefined && { revision: draft.lostRevision }),
     }
-    const put = () => api.putNote(id, request, keepalive && length < KEEPALIVE_MAX_LENGTH)
+    const length = [content, base.base].reduce(
+      (sum, text) => sum + (text ? text.title.length + text.body.length : 0),
+      0,
+    )
+    const put = () => this.api.putNote(id, request, keepalive && length < KEEPALIVE_MAX_LENGTH)
     try {
       // The page may be closing, there is no time to wait in a queue.
       const note = await (keepalive ? put() : this.#slot(put))
       this.#accept(note)
-      this.#recovered()
+      this.#reached()
       this.#settle(id, sending, note)
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (error.code === 'conflict' && error.note) {
-        this.#accept(error.note)
-        this.#recovered()
-        this.#resolveConflict(id, error.note)
+        this.#reached()
+        this.#mergeWith(id, error.note, error.edits)
       } else if (error.code === 'unauthorized') this.#events.onSignedOut()
       else if (error.code === 'not_found' && !this.#drafts.get(id)?.content) {
         // Only a color or a label of a note that was meanwhile deleted for good.
         this.#removeDeleted(id)
       } else if (['bad_request', 'too_large', 'note_broken'].includes(error.code)) {
         this.#rejected.add(id)
-      } else this.#retryLater()
+      } else this.#retryLater(error)
     }
   }
 
@@ -489,37 +704,37 @@ export class NotesStore {
       ),
     ) as Partial<NoteMeta>
     if (!content && Object.keys(meta).length === 0) return this.#dropDraft(id, current)
-    this.#replaceDraft(id, current, content && this.#rebase(content, note), meta)
+    this.#replaceDraft(id, current, content && this.#rebase(content, sent.content, note), meta)
   }
 
-  #resolveConflict(id: string, note: Note) {
+  /** Adds a text to those that were sent. A repeated one keeps its id. */
+  #remember(content: DraftContent): SentText[] {
+    const [last, ...older] = content.sent ?? []
+    if (last?.id && sameText(last, content)) return [last, ...older]
+    return [{ ...textOf(content), id: newId() }, ...(content.sent ?? [])].slice(0, MAX_SENT)
+  }
+
+  /** The server has a newer version than the one this edit started from. `edits` are parts of it. */
+  #mergeWith(id: string, note: Note, edits: string[]) {
     const current = this.#drafts.get(id)
     if (!current?.content) return
-    // The other version may be our own earlier text, only the answer got lost.
-    if (current.content.sent?.slice(1).some((text) => sameText(text, note))) {
-      this.#replaceDraft(id, current, this.#rebase(current.content, note), current.meta)
-      return
-    }
-    const copyId = newId()
-    const { title, body } = current.content
-    const { color, labels } = this.get(id)!
-    this.#change(
-      copyId,
-      {
-        content: { title: t('conflictTitle', { title }).trim(), body, baseHash: null },
-        meta: { color, labels },
-        created: current.updated,
-        updated: current.updated,
-      },
-      0,
+    const { content } = current
+    // Our own earlier text may be there already, only the answer got lost.
+    const saved = content.sent?.find((text) =>
+      text.id && edits.includes(text.id) ? true : sameText(text, note),
     )
-    this.#replaceDraft(id, current, undefined, current.meta)
-    this.#events.onConflict(id, copyId)
+    const next = saved ? this.#rebase(content, saved, note) : content
+    this.#change(id, { ...current, content: { ...next, merge: next.baseHash !== note.hash } }, 0)
   }
 
-  /** Continues an edit on top of a newer server version. */
-  #rebase({ title, body }: DraftContent, note: Note): DraftContent {
-    return { title, body, baseHash: note.hash }
+  /** Continues an edit on top of what the server has just saved. `sent` was the text sent to it. */
+  #rebase(content: DraftContent, sent: Text | undefined, note: Note): DraftContent {
+    // Only a color was saved.
+    if (!sent) return content
+    const text = textOf(content)
+    if (sameText(sent, note)) return { ...text, baseHash: note.hash, base: textOf(note) }
+    // The server has added changes from another device. This text does not have them yet.
+    return { ...text, baseHash: null, base: textOf(sent) }
   }
 
   #replaceDraft(
@@ -541,6 +756,7 @@ export class NotesStore {
   /** The note is gone from the server for good. Unsaved text wins and creates it again. */
   #removeDeleted(id: string) {
     this.#notes.delete(id)
+    void this.#local.deleteNote(id)
     const draft = this.#drafts.get(id)
     if (draft && !draft.content) this.#dropDraft(id, draft)
   }
@@ -553,11 +769,12 @@ export class NotesStore {
 
   #accept(note: Note) {
     this.#notes.set(note.id, note)
+    void this.#local.saveNote(note)
   }
 
   #setDraft(id: string, draft: Draft) {
     this.#drafts.set(id, draft)
-    this.#storage.save(id, draft)
+    if (!draft.isCopy) this.#storage.save(id, draft)
   }
 
   #dropDraft(id: string, draft: Draft) {
@@ -567,26 +784,69 @@ export class NotesStore {
   }
 
   #schedule(id: string, delay: number) {
-    clearTimeout(this.#timers.get(id))
-    this.#timers.set(
-      id,
-      setTimeout(() => void this.save(id), delay),
-    )
+    const now = Date.now()
+    const { timer, since } = this.#timers.get(id) ?? { since: now }
+    clearTimeout(timer)
+    const wait = Math.max(0, Math.min(delay, since + SAVE_MAX_DELAY_MS - now))
+    this.#timers.set(id, { timer: setTimeout(() => void this.save(id), wait), since })
+  }
+
+  /** After a lost connection the browser connects again by itself. */
+  #listen() {
+    if (this.#stopped || document.visibilityState === 'hidden') return
+    if (this.#live && this.#live.readyState !== EventSource.CLOSED) return
+    const live = new EventSource('/api/events')
+    this.#live = live
+    // Something may have changed, or waited to be sent, while there was no connection.
+    live.onopen = () => {
+      this.#syncAgain()
+      void this.#sendImages()
+      this.#saveAll()
+    }
+    live.onmessage = () => this.#syncAgain()
+    // Refused by the server or by a proxy. The next request finds out why and takes care of it.
+    live.onerror = () => {
+      if (live === this.#live && live.readyState === EventSource.CLOSED) this.#syncAgain()
+    }
+  }
+
+  #stopListening() {
+    this.#live?.close()
+    this.#live = null
+  }
+
+  /** The answer to a request that is already running may not have the latest change. */
+  #syncAgain() {
+    void (this.#syncing ? this.#syncing.then(() => this.sync()) : this.sync())
   }
 
   #saveAll(keepalive = false) {
     for (const id of this.#drafts.keys()) void this.save(id, keepalive)
   }
 
-  #recovered() {
+  #sendAll() {
+    this.#listen()
+    void this.sync()
+    void this.#sendImages()
+    this.#saveAll()
+  }
+
+  /** The server has answered. */
+  #reached() {
+    this.#offline = false
     this.#failing = false
     this.#retryDelay = RETRY_MIN_MS
   }
 
-  #retryLater() {
+  #retryLater(error: ApiError) {
     this.#failing = true
-    clearTimeout(this.#retryTimer)
-    this.#retryTimer = setTimeout(() => this.#saveAll(), this.#retryDelay)
+    this.#offline = error.code === 'network'
+    // Many changes can fail at once.
+    if (this.#stopped || this.#retryTimer !== undefined) return
+    this.#retryTimer = setTimeout(() => {
+      this.#retryTimer = undefined
+      this.#sendAll()
+    }, this.#retryDelay)
     this.#retryDelay = Math.min(this.#retryDelay * 2, RETRY_MAX_MS)
   }
 }

@@ -22,15 +22,19 @@
   const isCurrent = (view: View) => (hrefTo(view) === current ? 'page' : undefined)
 </script>
 
-{#snippet item(view: View, icon: IconName, text: string)}
+{#snippet item(view: View, icon: IconName, text: string, count = 0)}
   <a href={hrefTo(view)} aria-current={isCurrent(view)} onclick={() => onchoose(view)}>
     <Icon name={icon} />
     <span>{text}</span>
+    {#if count > 0}<span class="count">{count}</span>{/if}
   </a>
 {/snippet}
 
 <nav aria-label={t('menu')}>
   {@render item({ name: 'notes' }, 'notes', t('viewNotes'))}
+  {#if notes.conflicts.length > 0}
+    {@render item({ name: 'conflicts' }, 'warning', t('viewConflicts'), notes.conflicts.length)}
+  {/if}
 
   {#if notes.labels.length > 0}
     <div class="group" role="group" aria-label={t('labels')}>
@@ -107,6 +111,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .count {
+    flex: none;
+    margin-left: auto;
+    padding: 0 8px;
+    border-radius: var(--radius);
+    background: var(--warning);
+    font-size: 14px;
+    font-weight: 600;
   }
   .group {
     display: flex;

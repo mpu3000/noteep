@@ -3,10 +3,9 @@
 Simple self-hosted notes in the style of Google Keep. One container, several users, and every note
 is a readable Markdown file on your disk.
 
-> **Status:** early development, phase 5 of 6. Working now: several users with optional 2FA, notes
-> with bold, italic, links, lists, checklists and images, labels, colors, pinning, archive, trash,
-> search, older versions, dark mode, import from Google Keep and export. Offline mode comes in the
-> next phase. See [SPEC.md](SPEC.md) (in Czech).
+It has checklists, images, labels, colors, pinning, archive, trash, search, older versions, dark
+mode, optional 2FA, import from Google Keep and export. It works offline and can be installed as an
+app on a phone or a computer. The full specification is in [SPEC.md](SPEC.md) (in Czech).
 
 ## Install
 
@@ -55,8 +54,28 @@ home. On a server with a public address it means that passwords could travel une
 usually opens the port even past a firewall like ufw. There, let only the proxy in by changing the
 port to `"127.0.0.1:8091:8091"`, or remove `ports` when Caddy shares the Docker network.
 
-Offline mode (planned) will work only over HTTPS or on `localhost`, never on an address like
-`http://192.168.1.10:8091`. That is a rule of the browsers.
+## Offline and on your phone
+
+**This needs HTTPS** (or `localhost`). On an address like `http://192.168.1.10:8091` noteep works
+only with a connection and cannot be installed. That is a rule of the browsers.
+
+To install it as an app:
+
+- **Android:** open noteep in Chrome, then the menu ⋮ and _Install app_ or _Add to Home screen_.
+- **iPhone and iPad:** open it in Safari, then the share button and _Add to Home Screen_.
+- **Computer:** Chrome and Edge show an install icon in the address bar.
+
+Without a connection you can read, search, write and add images. The page shows how many changes
+wait to be sent, and sends them when the server is reachable again and noteep is open. Large images
+are available offline once you have opened their note, the others only as thumbnails. Settings,
+older versions, deciding conflicts and import need the server.
+
+Changes show on your other open devices within about a second. Edits of one note from two devices are merged by lines. When both changed the same line, the note
+gets a marked conflict and you choose which version to keep, nothing is thrown away.
+
+Signing out removes the notes from the browser. _Sign out others_ in Settings does the same on your
+other devices as soon as they connect, for example on a lost phone. Changes that were never sent
+stay in that browser until you sign in there again.
 
 ## Users
 
@@ -103,7 +122,9 @@ data/
     attachments/<note id>/        images of the note and their thumbnails
 ```
 
-You can edit the `.md` files by hand. Restart noteep afterwards, notes are read at startup:
+You can edit the `.md` files by hand. Do not delete them, though: a device that has the note would
+take it for lost and send it back. Delete notes in the app. Restart noteep after an edit, notes are
+read at startup:
 
 ```bash
 docker compose restart
@@ -136,6 +157,9 @@ docker compose down
 ```bash
 docker compose up -d
 ```
+
+Devices that have newer versions of notes than the backup send them back by themselves when they
+connect.
 
 If noteep refuses to start because `app.db` is missing, or the restored `app.db` is damaged, use the
 safe copy:

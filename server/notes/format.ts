@@ -26,6 +26,7 @@ const KNOWN = new Set([
   'created',
   'updated',
   'revision',
+  'conflict',
 ])
 
 export const serializeNote = (note: StoredNote): string => {
@@ -41,6 +42,7 @@ export const serializeNote = (note: StoredNote): string => {
     created: note.created,
     updated: note.updated,
     revision: note.revision,
+    ...(note.conflict !== null && { conflict: note.conflict }),
     ...note.extra,
   })
   const labels = document.get('labels')
@@ -84,6 +86,7 @@ export const parseNote = (id: string, source: string, modified: Date): StoredNot
     updated: fallbackDate,
     revision: 0,
     hash: contentHash('', raw),
+    conflict: null,
     broken: true,
     extra: {},
   })
@@ -121,6 +124,7 @@ export const parseNote = (id: string, source: string, modified: Date): StoredNot
     updated: date(data.updated) ?? created,
     revision: Number.isSafeInteger(data.revision) ? Math.max(0, data.revision as number) : 0,
     hash: contentHash(title, body),
+    conflict: date(data.conflict),
     broken: false,
     extra: Object.fromEntries(Object.entries(data).filter(([key]) => !KNOWN.has(key))),
   }

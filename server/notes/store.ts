@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isId } from '../../shared/ids.ts'
 import { isMissing, list, syncPath, TEMP_PREFIX, writeFileSafely } from '../fs.ts'
@@ -12,6 +12,10 @@ const safeId = (id: string) => {
 
 /** Snapshot names sort by time and are valid on every file system. */
 const toSnapshotName = (time: Date) => `${time.toISOString().replace(/[-:.]/g, '')}.md`
+
+/** Texts from other devices that could not be merged. Unlike snapshots they never expire. */
+const CONFLICT_PREFIX = 'conflict-'
+const toConflictName = (time: Date) => `${CONFLICT_PREFIX}${toSnapshotName(time)}`
 
 const fromSnapshotName = (name: string): Date | null => {
   const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(\d{3})Z\.md$/.exec(name)
@@ -110,6 +114,41 @@ export class NoteStore {
       if (isMissing(error)) return null
       throw error
     }
+  }
+
+  /** Times of texts waiting for a decision, oldest first. */
+  async conflicts(userId: string, noteId: string): Promise<Date[]> {
+    const entries = await list(this.#historyDir(userId, noteId))
+    return entries
+      .filter((entry) => entry.name.startsWith(CONFLICT_PREFIX))
+      .map((entry) => fromSnapshotName(entry.name.slice(CONFLICT_PREFIX.length)))
+      .filter((time) => time !== null)
+      .sort((a, b) => a.getTime() - b.getTime())
+  }
+
+  async writeConflict(userId: string, note: StoredNote, time: Date): Promise<void> {
+    const path = join(this.#historyDir(userId, note.id), toConflictName(time))
+    await writeFileSafely(path, serializeNote(note))
+  }
+
+  async readConflict(userId: string, noteId: string, time: Date): Promise<StoredNote | null> {
+    const path = join(this.#historyDir(userId, noteId), toConflictName(time))
+    try {
+      return parseNote(noteId, await readFile(path, 'utf8'), time)
+    } catch (error) {
+      if (isMissing(error)) return null
+      throw error
+    }
+  }
+
+  /** A decided conflict becomes an ordinary older version. */
+  async conflictToSnapshot(userId: string, noteId: string, time: Date): Promise<void> {
+    const dir = this.#historyDir(userId, noteId)
+    const taken = new Set((await this.snapshots(userId, noteId)).map((other) => other.getTime()))
+    let free = time.getTime()
+    while (taken.has(free)) free += 1
+    await rename(join(dir, toConflictName(time)), join(dir, toSnapshotName(new Date(free))))
+    await syncPath(dir)
   }
 
   async deleteSnapshots(userId: string, noteId: string, times: Date[]): Promise<void> {

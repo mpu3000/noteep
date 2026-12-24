@@ -18,6 +18,7 @@ import {
 import { fail, readJson, type AppEnv } from '../http/context.ts'
 import { cleanLabels } from './format.ts'
 import type { LookStore } from './looks.ts'
+import type { Text } from './merge.ts'
 import type { NoteService, PutResult } from './service.ts'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -54,12 +55,15 @@ export const parsePutRequest = (value: unknown): PutNoteRequest | null => {
   if (!isObject(value)) return null
   const request: PutNoteRequest = {}
   if (value.content !== undefined) {
-    if (!isObject(value.content)) return null
-    const { title, body, baseHash } = value.content
-    if (typeof title !== 'string' || title.length > MAX_TITLE_LENGTH) return null
-    if (typeof body !== 'string' || body.length > MAX_BODY_LENGTH) return null
+    if (!isObject(value.content) || !isText(value.content)) return null
+    const { title, body, baseHash, base } = value.content as Record<string, unknown> & Text
     if (baseHash !== null && typeof baseHash !== 'string') return null
     request.content = { title, body, baseHash }
+    if (base === null) request.content.base = null
+    else if (base !== undefined) {
+      if (!isText(base)) return null
+      request.content.base = { title: base.title, body: base.body }
+    }
   }
   if (value.meta !== undefined) {
     const meta = parseMeta(value.meta)
@@ -74,12 +78,30 @@ export const parsePutRequest = (value: unknown): PutNoteRequest | null => {
     if (!isDate(value.updated)) return null
     request.updated = value.updated
   }
+  if (value.edit !== undefined) {
+    if (!isId(value.edit)) return null
+    request.edit = value.edit
+  }
+  if (value.revision !== undefined) {
+    if (!Number.isSafeInteger(value.revision) || (value.revision as number) < 0) return null
+    request.revision = value.revision as number
+  }
   return request.content || request.meta ? request : null
 }
 
+const isText = (value: unknown): value is { title: string; body: string } =>
+  isObject(value) &&
+  typeof value.title === 'string' &&
+  value.title.length <= MAX_TITLE_LENGTH &&
+  typeof value.body === 'string' &&
+  value.body.length <= MAX_BODY_LENGTH
+
 const answer = (c: Context<AppEnv>, result: PutResult) => {
   if (result.status === 'ok') return c.json(result.note)
-  if (result.status === 'conflict') return fail(c, 409, 'conflict', { note: result.note })
+  if (result.status === 'conflict') {
+    const { note, edits } = result
+    return fail(c, 409, 'conflict', { note, edits })
+  }
   if (result.status === 'broken') return fail(c, 422, 'note_broken')
   return fail(c, 404, 'not_found')
 }
@@ -110,6 +132,7 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
       const clean = name.trim().replace(/\s+/g, ' ')
       if (clean.length > MAX_COLOR_NAME_LENGTH) return fail(c, 400, 'bad_request')
       looks.setColorName(c.get('user').id, color, clean)
+      notes.changes.notify(c.get('user').id)
       return c.body(null, 204)
     },
   )
@@ -124,14 +147,15 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
         return fail(c, 400, 'bad_request')
       }
       looks.setLabelIcon(c.get('user').id, clean, icon as LabelIcon)
+      notes.changes.notify(c.get('user').id)
       return c.body(null, 204)
     },
   )
 
   app.put(
     '/notes/:id',
-    // Up to 4 bytes per character plus JSON escapes.
-    bodyLimit({ maxSize: MAX_BODY_LENGTH * 6, onError: (c) => fail(c, 413, 'too_large') }),
+    // Two texts, up to 4 bytes per character plus JSON escapes.
+    bodyLimit({ maxSize: MAX_BODY_LENGTH * 12, onError: (c) => fail(c, 413, 'too_large') }),
     async (c) => {
       const id = c.req.param('id')
       if (!isId(id)) return fail(c, 404, 'not_found')
@@ -156,6 +180,28 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
     }
     const userId = c.get('user').id
     return answer(c, await notes.restoreVersion(userId, id, version, request.baseHash))
+  })
+
+  app.get('/notes/:id/conflict', async (c) => {
+    const id = c.req.param('id')
+    if (!isId(id)) return fail(c, 404, 'not_found')
+    const other = await notes.conflict(c.get('user').id, id)
+    return other ? c.json(other) : fail(c, 404, 'not_found')
+  })
+
+  app.post('/notes/:id/conflict', async (c) => {
+    const noteId = c.req.param('id')
+    if (!isId(noteId)) return fail(c, 404, 'not_found')
+    const { id, keep, baseHash } = (await readJson(c)) ?? {}
+    if (
+      !isDate(id) ||
+      typeof baseHash !== 'string' ||
+      (keep !== 'this' && keep !== 'other' && keep !== 'both')
+    ) {
+      return fail(c, 400, 'bad_request')
+    }
+    const userId = c.get('user').id
+    return answer(c, await notes.resolveConflict(userId, noteId, { id, keep, baseHash }))
   })
 
   app.delete('/notes/:id', async (c) => {

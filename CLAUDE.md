@@ -20,13 +20,17 @@ and imports with the `.ts` extension.
 
 - `shared/`: types and rules used on both sides
 - `server/notes/`: `format.ts` (file format), `store.ts` (all file access), `service.ts` (rules for
-  edits), `history.ts`, `looks.ts` (names of colors, icons of
+  edits), `merge.ts` (three-way merge by lines), `history.ts`, `changes.ts` and
+  `live-routes.ts` (tell open pages that something has changed), `looks.ts` (names of colors, icons of
   labels), `routes.ts`
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
   `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)
 - `server/http/`, `server/db/`, `server/cli/`
-- `web/src/store/notes.svelte.ts`: notes in the browser, saving, conflicts
+- `web/src/store/`: `notes.svelte.ts` (notes in the browser, saving, sync), `draft-storage.ts`
+  (unsent edits in localStorage), `local-copy.ts` (notes and images in IndexedDB and Cache API),
+  `last-user.ts` (who to open the app for when offline)
+- `web/src/service-worker.ts`: the app and images without a connection. Only in the build, not in dev
 - `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor.
   `tasks.ts`: checklists on cards
 - `web/src/import/`: `takeout.svelte.ts` (ZIP and the import), `keep.ts` (Keep note to Markdown),
@@ -47,7 +51,12 @@ and imports with the `.ts` extension.
   editor newly supports goes to `markdown.ts` and its random tests first.
 - In the browser every edit is a draft until the server confirms it. Never drop a draft for any
   other reason.
-- An edit based on an old version is refused by `baseHash`, never merged silently or overwritten.
+- An edit based on an old version is refused by `baseHash`. The client then sends the text it started
+  from and the server merges both. Lines changed on both sides make a conflict: the other version goes
+  to `history/<id>/conflict-<time>.md` and only the user decides. `notes.test.ts` in the browser store
+  checks with random edits that no word is lost or doubled.
+- Everything that `sync` returns has to call `changes.notify`, or other devices see it a minute later.
+- Notes the server has lost (missing or older, not in `deleted`) are sent back by the clients.
 
 - A note is deleted for good only from the trash. The server then lists it in `deleted`, so that a client
   never takes a note that is merely missing for a deleted one.
@@ -56,6 +65,10 @@ and imports with the `.ts` extension.
 
 ## Rules that protect users
 
+- Requests carry the id of the user whose data the page shows (`USER_HEADER`). A store that was stopped
+  sends nothing. Otherwise notes of two people on one browser could mix.
+- Signing out removes everything from the browser. Remote sign-out removes the copy of notes, but keeps
+  what was not sent yet.
 - File paths are built only from ids checked by `isId`.
 - Every check of a password or a 2FA code goes through the one shared `LoginLimiter`.
 - A change of the password or 2FA asks for the current password, signs out other devices and cancels

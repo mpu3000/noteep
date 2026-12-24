@@ -19,6 +19,7 @@ import { originCheck } from './http/origin-check.ts'
 import { securityHeaders } from './http/security-headers.ts'
 import { log } from './log.ts'
 import { LookStore } from './notes/looks.ts'
+import { liveRoutes } from './notes/live-routes.ts'
 import { noteRoutes } from './notes/routes.ts'
 import type { NoteService } from './notes/service.ts'
 
@@ -44,7 +45,7 @@ export const createApp = ({
   webDir,
 }: AppDeps) => {
   const users = new Users(db)
-  const sessions = new Sessions(db)
+  const sessions = new Sessions(db, (userId) => notes.changes.notify(userId))
   const twoFactor = new TwoFactor(db, secretKey)
   twoFactor.checkKey()
   const limiter = new LoginLimiter()
@@ -74,6 +75,7 @@ export const createApp = ({
   app.route('/api/account', accountRoutes(accounts))
   app.route('/api/users', userRoutes(accounts))
   app.route('/api', noteRoutes(notes, new LookStore(db)))
+  app.route('/api', liveRoutes(notes.changes, sessions))
   app.route('/api', attachmentRoutes(attachments))
   app.route('/api', exportRoutes(notes, attachments))
   app.all('/api/*', (c) => fail(c, 404, 'not_found'))

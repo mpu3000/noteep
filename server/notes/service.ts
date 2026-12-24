@@ -1,15 +1,18 @@
 import { randomBytes } from 'node:crypto'
 import { findAttachments, type AttachmentRef } from '../../shared/attachments.ts'
 import { normalizeBody, normalizeTitle } from '../../shared/normalize.ts'
-import type { Note, PutNoteRequest, SyncResponse, Version } from '../../shared/types.ts'
+import type { Note, PutNoteRequest, Resolution, SyncResponse, Version } from '../../shared/types.ts'
 import type { AttachmentStore } from '../attachments/store.ts'
 import type { DeletedNotes } from '../db/deleted-notes.ts'
 import { log } from '../log.ts'
+import { Changes } from './changes.ts'
 import { contentHash, toNote, type StoredNote } from './format.ts'
 import { expiredSnapshots } from './history.ts'
+import { joinTexts, mergeTexts, type Text } from './merge.ts'
 import type { NoteStore } from './store.ts'
 
 const SNAPSHOT_INTERVAL_MS = 60_000
+const MAX_RECENT_EDITS = 50
 
 /** A time in the future would keep the note at the top for ever. */
 const earlier = (time: string | undefined, now: Date): string =>
@@ -21,7 +24,16 @@ interface Entry {
 }
 
 export type PutResult =
-  { status: 'ok' | 'conflict'; note: Note } | { status: 'not_found' | 'broken' }
+  | { status: 'ok'; note: Note }
+  | { status: 'conflict'; note: Note; edits?: string[] }
+  | { status: 'not_found' | 'broken' }
+
+interface PutOptions {
+  /** Puts the current text to history even if there is a version from a while ago. */
+  keepCurrent?: boolean
+  /** The next conflict to decide, null when it was the last one. */
+  conflict?: string | null
+}
 
 export interface NoteServiceDeps {
   store: NoteStore
@@ -40,6 +52,8 @@ export interface NoteServiceOptions {
  * startup and updated after each successful write.
  */
 export class NoteService {
+  /** Everything that `sync` returns has to be announced here. */
+  readonly changes = new Changes()
   readonly #store: NoteStore
   readonly #attachments: AttachmentStore
   readonly #deleted: DeletedNotes
@@ -51,6 +65,8 @@ export class NoteService {
   readonly #recentlyDeleted = new Map<string, Map<string, number>>()
   readonly #locks = new Map<string, Promise<unknown>>()
   readonly #removedUsers = new Set<string>()
+  /** Ids of edits saved since the start, by note. */
+  readonly #recentEdits = new Map<string, string[]>()
   #seq = 0
 
   constructor({ store, attachments, deleted }: NoteServiceDeps, options: NoteServiceOptions) {
@@ -99,7 +115,16 @@ export class NoteService {
   }
 
   put(userId: string, noteId: string, request: PutNoteRequest): Promise<PutResult> {
-    return this.#locked(userId, noteId, () => this.#put(userId, noteId, request))
+    return this.#locked(userId, noteId, async () => {
+      const key = `${userId}/${noteId}`
+      const edits = this.#recentEdits.get(key) ?? []
+      const result = await this.#put(userId, noteId, request)
+      if (result.status === 'conflict') return { ...result, edits }
+      if (result.status === 'ok' && request.content && request.edit) {
+        this.#recentEdits.set(key, [...edits, request.edit].slice(-MAX_RECENT_EDITS))
+      }
+      return result
+    })
   }
 
   /** Older versions, newest first. */
@@ -127,7 +152,52 @@ export class NoteService {
       if (!version || !this.#users.get(userId)?.has(noteId)) return { status: 'not_found' }
       if (version.broken) return { status: 'broken' }
       const { title, body } = version
-      return this.#put(userId, noteId, { content: { title, body, baseHash } }, true)
+      return this.#put(
+        userId,
+        noteId,
+        { content: { title, body, baseHash } },
+        { keepCurrent: true },
+      )
+    })
+  }
+
+  /** The version from another device that could not be merged. */
+  async conflict(userId: string, noteId: string): Promise<Version | null> {
+    const id = this.#users.get(userId)?.get(noteId)?.note.conflict
+    const other = id ? await this.#store.readConflict(userId, noteId, new Date(id)) : null
+    if (!id || !other) return null
+    const { updated, title, body, broken } = other
+    return { id, updated, title, body, broken }
+  }
+
+  /** Neither version is lost, the one that is not kept goes to history. */
+  resolveConflict(
+    userId: string,
+    noteId: string,
+    { id, keep, baseHash }: { id: string; keep: Resolution; baseHash: string },
+  ): Promise<PutResult> {
+    return this.#locked(userId, noteId, async () => {
+      const current = await this.#store.read(userId, noteId)
+      if (!current) return { status: 'not_found' }
+      if (current.broken) return { status: 'broken' }
+      // Decided on another device, or edited since the user saw it.
+      if (current.conflict !== id || current.hash !== baseHash) {
+        this.#remember(userId, current)
+        return { status: 'conflict', note: toNote(current) }
+      }
+      const other = await this.#store.readConflict(userId, noteId, new Date(id))
+      if (keep !== 'this' && (!other || other.broken)) return { status: 'not_found' }
+      // First of all, so that a crash can only leave a mark without a file, never the opposite.
+      if (other) await this.#store.conflictToSnapshot(userId, noteId, new Date(id))
+      const [next] = await this.#store.conflicts(userId, noteId)
+      const text =
+        keep === 'other' ? other! : keep === 'both' ? joinTexts(current, other!) : current
+      return this.#put(
+        userId,
+        noteId,
+        { content: { title: text.title, body: text.body, baseHash } },
+        { keepCurrent: true, conflict: next?.toISOString() ?? null },
+      )
     })
   }
 
@@ -148,10 +218,12 @@ export class NoteService {
       this.#deleted.add(userId, noteId)
       await this.#store.delete(userId, noteId)
       notes?.delete(noteId)
+      this.#recentEdits.delete(`${userId}/${noteId}`)
       this.#seq += 1
       let deleted = this.#recentlyDeleted.get(userId)
       if (!deleted) this.#recentlyDeleted.set(userId, (deleted = new Map()))
       deleted.set(noteId, this.#seq)
+      this.changes.notify(userId)
       // Another note may show the same image after its text was copied.
       const images = await this.#attachments.list(userId, noteId)
       for (const ref of await this.unreferenced(userId, images)) {
@@ -168,7 +240,7 @@ export class NoteService {
       .map(({ note }) => note.id)
   }
 
-  /** Images that no note and no older version mentions. */
+  /** Images that no note, no older version and no version in a conflict mentions. */
   async unreferenced(userId: string, refs: AttachmentRef[]): Promise<AttachmentRef[]> {
     const left = new Map(refs.map((ref) => [`${ref.noteId}/${ref.file}`, ref]))
     const look = (text: string) => {
@@ -203,12 +275,11 @@ export class NoteService {
     await Promise.allSettled([...this.#locks.values()])
   }
 
-  /** `keepCurrent` puts the current text to history even if there is a version from a while ago. */
   async #put(
     userId: string,
     noteId: string,
     request: PutNoteRequest,
-    keepCurrent = false,
+    { keepCurrent = false, conflict }: PutOptions = {},
   ): Promise<PutResult> {
     const now = this.#now()
     // Always start from the file, it may have been edited by hand since the last read.
@@ -224,15 +295,26 @@ export class NoteService {
     const { content, meta } = request
     if (!current && !content) return { status: 'not_found' }
 
-    const title = content ? normalizeTitle(content.title) : (current?.title ?? '')
-    const body = content ? normalizeBody(content.body) : (current?.body ?? '')
+    let title = content ? normalizeTitle(content.title) : (current?.title ?? '')
+    let body = content ? normalizeBody(content.body) : (current?.body ?? '')
+    let other: Text | null = null
+    let merged = false
+    // Equal content is fine whatever the base was: it is usually a retry after a lost response.
+    const isEqual = current && contentHash(title, body) === current.hash
+    if (current && content && !isEqual && content.baseHash !== current.hash) {
+      if (content.base === undefined) return { status: 'conflict', note: toNote(current) }
+      const base = content.base && {
+        title: normalizeTitle(content.base.title),
+        body: normalizeBody(content.base.body),
+      }
+      const result = mergeTexts(base, current, { title, body })
+      ;({ title, other } = result)
+      body = normalizeBody(result.body)
+      merged = true
+    }
     const hash = contentHash(title, body)
     const contentChanged = !current || hash !== current.hash
-
-    // Equal content is fine whatever the base was: it is usually a retry after a lost response.
-    if (current && content && contentChanged && content.baseHash !== current.hash) {
-      return { status: 'conflict', note: toNote(current) }
-    }
+    const newConflict = other && (await this.#keepOther(userId, current!, other, now))
 
     const next: StoredNote = {
       id: noteId,
@@ -245,20 +327,22 @@ export class NoteService {
       extra: {},
       broken: false,
       ...current,
+      // Conflicts are decided from the oldest one.
+      conflict: conflict !== undefined ? conflict : (current?.conflict ?? newConflict),
       // An edit wins over a deletion made elsewhere.
-      trashedAt: contentChanged ? null : (current?.trashedAt ?? null),
+      trashedAt: contentChanged || newConflict ? null : (current?.trashedAt ?? null),
       ...meta,
       title,
       body,
       hash,
       updated: contentChanged ? earlier(request.updated, now) : current.updated,
-      revision: (current?.revision ?? 0) + 1,
+      revision: Math.max(current?.revision ?? 0, request.revision ?? 0) + 1,
     }
     const metaChanged =
       current !== null &&
-      (['color', 'labels', 'pinned', 'pinOrder', 'archived', 'trashedAt'] as const).some(
-        (key) => JSON.stringify(next[key]) !== JSON.stringify(current[key]),
-      )
+      (
+        ['color', 'labels', 'pinned', 'pinOrder', 'archived', 'trashedAt', 'conflict'] as const
+      ).some((key) => JSON.stringify(next[key]) !== JSON.stringify(current[key]))
     if (current && !contentChanged && !metaChanged) {
       if (!known) this.#remember(userId, current)
       return { status: 'ok', note: toNote(current) }
@@ -266,7 +350,7 @@ export class NoteService {
 
     // The previous text must be safe in history before it gets overwritten.
     if (current && contentChanged) {
-      await this.#snapshot(userId, noteId, now, editedByHand || keepCurrent)
+      await this.#snapshot(userId, noteId, now, editedByHand || keepCurrent || merged)
     }
     await this.#store.write(userId, next)
     this.#remember(userId, next)
@@ -275,6 +359,24 @@ export class NoteService {
       this.#recentlyDeleted.get(userId)?.delete(noteId)
     }
     return { status: 'ok', note: toNote(next) }
+  }
+
+  /** Stores a text that could not be merged. Returns its id. */
+  async #keepOther(userId: string, current: StoredNote, text: Text, now: Date): Promise<string> {
+    const [title, body] = [normalizeTitle(text.title), normalizeBody(text.body)]
+    const hash = contentHash(title, body)
+    const waiting = await this.#store.conflicts(userId, current.id)
+    for (const time of waiting) {
+      // The same edit again, the answer to the first one got lost.
+      const stored = await this.#store.readConflict(userId, current.id, time)
+      if (stored?.hash === hash) return time.toISOString()
+    }
+    const last = waiting.at(-1)
+    const time = new Date(Math.max(now.getTime(), (last?.getTime() ?? 0) + 1))
+    const updated = now.toISOString()
+    const note = { ...current, title, body, hash, updated, trashedAt: null, conflict: null }
+    await this.#store.writeConflict(userId, note, time)
+    return time.toISOString()
   }
 
   async #snapshot(userId: string, noteId: string, now: Date, force: boolean) {
@@ -294,6 +396,7 @@ export class NoteService {
     if (!notes) this.#users.set(userId, (notes = new Map()))
     this.#seq += 1
     notes.set(note.id, { note, seq: this.#seq })
+    this.changes.notify(userId)
   }
 
   /** Runs changes of one note one after another. */

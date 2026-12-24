@@ -1,11 +1,54 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+const PUBLIC_DIR = 'web/public'
+
+/** Tells the service worker which files belong to this version of the app. */
+const appFiles = (): Plugin => ({
+  name: 'app-files',
+  generateBundle: {
+    order: 'post',
+    handler(_options, bundle) {
+      const worker = bundle['sw.js']
+      if (worker?.type !== 'chunk') throw new Error('The service worker is missing')
+      if (worker.imports.length > 0) throw new Error('The service worker has to be a single file')
+      const hash = createHash('sha256')
+      const files = ['/']
+      for (const name of Object.keys(bundle).sort()) {
+        const file = bundle[name]!
+        hash.update(name).update(file.type === 'chunk' ? file.code : file.source)
+        if (name.startsWith('assets/')) files.push(`/${name}`)
+      }
+      for (const name of readdirSync(PUBLIC_DIR).sort()) {
+        hash.update(name).update(readFileSync(`${PUBLIC_DIR}/${name}`))
+        files.push(`/${name}`)
+      }
+      worker.code = worker.code
+        .replaceAll('APP_FILES', () => JSON.stringify(files))
+        .replaceAll('APP_VERSION', () => JSON.stringify(hash.digest('hex').slice(0, 16)))
+      if (/APP_(FILES|VERSION)/.test(worker.code)) throw new Error('Unexpected service worker code')
+    },
+  },
+})
 
 export default defineConfig({
   root: 'web',
-  plugins: [svelte()],
-  // Licenses of the bundled libraries have to come with the app.
-  build: { outDir: '../dist', emptyOutDir: true, license: { fileName: 'licenses.md' } },
+  plugins: [svelte(), appFiles()],
+  build: {
+    outDir: '../dist',
+    emptyOutDir: true,
+    // Licenses of the bundled libraries have to come with the app.
+    license: { fileName: 'licenses.md' },
+    rollupOptions: {
+      input: { index: 'web/index.html', sw: 'web/src/service-worker.ts' },
+      output: {
+        entryFileNames: ({ name }) => (name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js'),
+      },
+    },
+  },
   server: {
     fs: { allow: ['..'] },
     // The original Host has to stay, the server compares it with Origin.

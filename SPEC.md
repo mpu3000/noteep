@@ -224,27 +224,32 @@ Offline je nejsilnější zdroj složitosti v celé appce, proto se dělá jedno
 
 - Service worker kešuje aplikační shell, takže appka se otevře i bez sítě.
 - IndexedDB drží všechny poznámky přihlášeného uživatele a náhledy obrázků. Plné obrázky se kešují, až když je uživatel jednou otevře.
-- Každá změna jde nejdřív do IndexedDB a do fronty odchozích změn (outbox). UI tedy nikdy nečeká na server.
+- Každá změna jde nejdřív do fronty odchozích změn (outbox) v prohlížeči. UI tedy nikdy nečeká na server.
+- Fronta změn textu je v localStorage, ne v IndexedDB. Zápis je tam okamžitý, takže se neztratí ani písmeno napsané těsně před zavřením okna.
+- Se známým uživatelem čeká appka při startu na server nejvýš 2 sekundy, pak se otevře z lokální kopie.
 - Obrázek vložený offline se uloží jako blob do IndexedDB a nahraje se při synchronizaci.
 - Hledání z fáze 3 běží v prohlížeči, takže offline funguje beze změny.
-- Viditelný stav synchronizace: „uloženo“, „čeká na odeslání (3)“, „offline“.
+- Viditelný stav synchronizace: „uloženo“, „ukládá se“, „offline, čeká na odeslání (3)“. Obrázek čekající na odeslání se počítá také.
 
 ### Protokol
 
 - `GET /api/sync?since=<cursor>` vrátí poznámky změněné od daného kurzoru, včetně smazaných. Kurzor je `<epoch>.<pořadové číslo změny>`, kde epoch je náhodné ID vygenerované při startu serveru. Když nesedí, server pošle vše znovu s `reset: true`.
 - `PUT /api/notes/:id` posílá změnu textu s `baseHash`, tedy otiskem verze, ze které klient vycházel. Server změnu přijme, jen když otisk odpovídá aktuálnímu textu, a pak zvýší `revision`. Otisk na rozdíl od čísla revize pozná i ruční úpravu souboru a obnovu ze zálohy.
 - Metadata (barva, štítky, připnutí, archiv, koš) se posílají po jednotlivých polích a otisk nepotřebují.
-- **Ztráta dat na serveru se nesmí přenést na klienta.** Klient smaže svou kopii poznámky jen tehdy, když ji server uvede jako trvale smazanou. Poznámku, která na serveru jen chybí nebo je starší (nepřipojený disk, obnova ze starší zálohy), klient pošle znovu.
+- **Ztráta dat na serveru se nesmí přenést na klienta.** Klient smaže svou kopii poznámky jen tehdy, když ji server uvede jako trvale smazanou. Poznámku, která na serveru jen chybí nebo je starší (nepřipojený disk, obnova ze starší zálohy), klient pošle znovu. Když byla starší verze na serveru mezitím upravená, vznikne konflikt.
+- Každá úprava textu má své ID. Když se ztratí odpověď serveru, klient podle něj pozná, že úprava už uložená je, a nepošle ji podruhé.
+- Požadavky nesou ID uživatele, jehož data stránka ukazuje. Když je mezitím přihlášený někdo jiný (jiná záložka), server je odmítne, aby se poznámky dvou lidí nikdy nesmíchaly.
 - Synchronizace se spouští při startu, při návratu online, po každé změně (s debounce) a každých 60 s, když je okno aktivní.
+- **Změny se na ostatních otevřených zařízeních ukážou hned.** Dokud je stránka vidět, drží spojení `GET /api/events` (server-sent events). Server jím oznámí jen to, že se něco změnilo, nikdy ne co, a klient si změny stáhne přes `sync`. Text se odesílá půl sekundy po posledním úhozu, při souvislém psaní aspoň každé 2 sekundy. Synchronizace každých 60 s je jen záloha pro případ, že spojení nefunguje.
+- Stejným spojením se zařízení hned dozví, že ho někdo odhlásil na dálku.
 
 ### Konflikty
 
-- Klient si ke každé poznámce pamatuje text poslední verze, kterou dostal od serveru (base). S každou změnou posílá `baseHash` i tento base text.
-- Když `baseHash` nesedí, server udělá třícestné sloučení po řádcích (diff3, knihovna `node-diff3`) mezi base, serverovou a klientskou verzí.
-- Samotný diff3 hlásí konflikt i u změn na sousedních řádcích, což je u checklistů běžné. Řádky se proto před sloučením proloží oddělovači a řádky přidané z obou stran na stejné místo se ponechají obojí.
-- **Do fáze 6**, než slučování vznikne, server při nesouhlasu vrátí `409` a klient uloží svou verzi jako novou poznámku „(conflict copy)“. Nic se neztratí.
+- Klient si ke každé poznámce pamatuje text poslední verze, kterou dostal od serveru (base). S každou změnou posílá `baseHash`.
+- Když `baseHash` nesedí, server vrátí `409`. Klient pošle změnu znovu i s textem base a server udělá třícestné sloučení po řádcích mezi base, serverovou a klientskou verzí. Rozdíly hledá knihovna `node-diff3`.
+- Samotný diff3 hlásí konflikt i u změn na sousedních řádcích, což je u checklistů běžné. Změny se proto rozdělí na jednotlivé řádky, které se k původním přiřadí podle podobnosti, a řádky přidané z obou stran na stejné místo se ponechají obojí.
 - **Změny se nepřekrývají** (každé zařízení měnilo jiné řádky, odškrtlo jinou položku checklistu, přidalo jiný obrázek): server uloží sloučenou verzi jako novou revizi a klient ji převezme. Uživatel nic řešit nemusí.
-- **Změny se překrývají:** server uloží sloučený text, ve kterém sporné místo zůstane v serverové podobě. Klientskou podobu sporných částí uloží do `history/<note-id>/conflict-<timestamp>.md` a poznámce nastaví ve frontmatteru `conflict: <timestamp>`.
+- **Změny se překrývají:** server uloží sloučený text, ve kterém sporné místo zůstane v serverové podobě. Celý text s klientskou podobou sporných míst uloží do `history/<note-id>/conflict-<timestamp>.md` a poznámce nastaví ve frontmatteru `conflict: <timestamp>`. Více konfliktů jedné poznámky se řeší postupně od nejstaršího. Odmítnutá verze zůstane v historii.
 - Poznámka s konfliktem má na kartičce výraznou výstražnou ikonu a v editoru nahoře barevný pruh „This note has a conflict“. Pruh otevře porovnání obou verzí s volbami Keep this / Use other / Keep both. Dokud uživatel konflikt nevyřeší, pruh nezmizí.
 - V levém menu je položka Conflicts s počtem, zobrazená jen když nějaký konflikt existuje.
 - Změny metadat (barva, štítky, připnutí, archiv) konflikt nevyvolávají: platí poslední zápis, po jednotlivých polích.
@@ -252,9 +257,10 @@ Offline je nejsilnější zdroj složitosti v celé appce, proto se dělá jedno
 
 ### Odhlášení a bezpečnost
 
-- Při odhlášení se IndexedDB vymaže. Neodeslané změny vyvolají varování před odhlášením.
+- Při odhlášení se vymaže vše, co po uživateli v prohlížeči zůstalo. Neodeslané změny vyvolají varování před odhlášením.
 - Když vyprší session během offline režimu, data zůstanou lokálně a po novém přihlášení stejného uživatele se odešlou. Data jsou v prohlížeči oddělená podle uživatele.
-- Když uživatel zařízení odhlásí na dálku („odhlásit ostatní zařízení“), zařízení po připojení lokální kopii poznámek smaže.
+- Když uživatel zařízení odhlásí na dálku („odhlásit ostatní zařízení“), zařízení po připojení lokální kopii poznámek smaže. Neodeslané změny a obrázky si nechá, dokud se stejný uživatel znovu nepřihlásí.
+- Session platí 30 dní od posledního použití, cookie ale vydrží 400 dní. Jen díky tomu zařízení po delší době pozná odhlášení na dálku od pouhého vypršení.
 - Klient požádá o trvalé úložiště (`navigator.storage.persist()`). Safari na iOS jinak data neinstalované appky po čase maže.
 - Odpovědi API se neukládají do sdílené HTTP cache (`Cache-Control: no-store`).
 
@@ -318,10 +324,10 @@ Appka je hotová, když projdou všechny tyto scénáře. Každý má mít Playw
 - [x] Přihlášení s 2FA funguje s kódem z aplikace i se záložním kódem. Uživatel bez 2FA se přihlásí jen heslem.
 - [x] Obnovení starší verze z historie vrátí text i obrázky.
 - [x] Import reálného Takeout ZIPu přenese text, checklisty, štítky, barvy a obrázky.
-- [ ] Offline (DevTools → Offline): appka se otevře, jde vytvořit poznámku s obrázkem a hledat. Po návratu online se vše odešle.
-- [ ] Souběžné úpravy různých řádků téže poznámky na dvou zařízeních (jedno offline) se sloučí samy. Úpravy stejného řádku skončí výrazně označeným konfliktem, ne ztrátou textu.
+- [x] Offline (DevTools → Offline): appka se otevře, jde vytvořit poznámku s obrázkem a hledat. Po návratu online se vše odešle.
+- [x] Souběžné úpravy různých řádků téže poznámky na dvou zařízeních (jedno offline) se sloučí samy. Úpravy stejného řádku skončí výrazně označeným konfliktem, ne ztrátou textu.
 - [ ] Appka jde nainstalovat jako PWA na Android i iOS.
-- [ ] README popisuje instalaci, Caddy, zálohování (kopie `/data`) a obnovu, `reset-password`, vystavení portu, omezení offline režimu na HTTPS a licenci AGPL-3.0.
+- [x] README popisuje instalaci, Caddy, zálohování (kopie `/data`) a obnovu, `reset-password`, vystavení portu, omezení offline režimu na HTTPS a licenci AGPL-3.0.
 
 ## Rozhodnutí
 

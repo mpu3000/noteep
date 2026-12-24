@@ -79,7 +79,12 @@ export const userRoutes = (deps: UserRoutesDeps) => {
 
   app.delete('/:id', async (c) => {
     const { id } = c.get('target')
-    await notes.removeUser(id, () => users.delete(id, () => moveUserToDeleted(config.dataDir, id)))
+    await notes.removeUser(id, () => {
+      db.transaction(() => {
+        sessions.deleteAll(id)
+        users.delete(id, () => moveUserToDeleted(config.dataDir, id))
+      })()
+    })
     log.info(`Account deleted, its files are in deleted/${id}`)
     onAccountsChanged()
     return c.body(null, 204)

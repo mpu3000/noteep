@@ -1,7 +1,7 @@
 import { getConnInfo } from '@hono/node-server/conninfo'
 import type { Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
-import type { ErrorCode, ErrorResponse, Note, User } from '../../shared/types.ts'
+import type { ErrorCode, ErrorResponse, User } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 
 export interface AppEnv {
@@ -12,7 +12,7 @@ export const fail = (
   c: Context,
   status: ContentfulStatusCode,
   error: ErrorCode,
-  extra: { note?: Note } = {},
+  extra: Omit<ErrorResponse, 'error'> = {},
 ) => c.json<ErrorResponse>({ error, ...extra }, status)
 
 export const readJson = async (c: Context): Promise<Record<string, unknown> | null> => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Editor } from '@tiptap/core'
+  import { TextSelection } from '@tiptap/pm/state'
   import { onMount, tick, untrack, type Snippet } from 'svelte'
   import { attachmentPath, type AttachmentRef } from '../../../shared/attachments.ts'
   import { normalizeBody } from '../../../shared/normalize.ts'
@@ -78,10 +79,36 @@
     return { type, content: [...content, ...line] }
   }
 
+  /** Changes only the part that is different, so that the cursor stays in the text around it. */
+  const replaceContent = (editor: Editor, doc: Doc) => {
+    const next = editor.schema.nodeFromJSON(doc)
+    const now = editor.state.doc
+    const start = now.content.findDiffStart(next.content)
+    const end = now.content.findDiffEnd(next.content)
+    if (start === null || !end) return
+    // The same letters on both ends would be counted twice.
+    const overlap = Math.max(0, start - Math.min(end.a, end.b))
+    const tr = editor.state.tr
+      .replace(start, end.a + overlap, next.slice(start, end.b + overlap))
+      .setMeta('preventUpdate', true)
+      .setMeta('addToHistory', false)
+    if (tr.doc.eq(next)) {
+      const { selection } = editor.state
+      if (selection instanceof TextSelection) {
+        // Text added right behind the cursor must not push it away.
+        const [anchor, head] = [selection.anchor, selection.head].map((at) =>
+          tr.mapping.map(at, -1),
+        )
+        tr.setSelection(TextSelection.between(tr.doc.resolve(anchor!), tr.doc.resolve(head!)))
+      }
+      editor.view.dispatch(tr)
+    } else editor.commands.setContent(doc, { emitUpdate: false })
+  }
+
   const insertFiles = async (list: File[], pos: number) => {
     const view = editor!.view
     if (!view.editable) return
-    // The note may close or continue as a conflict copy before the upload ends.
+    // The note may close before the upload ends.
     const [target, upload, addLate] = [noteId, onupload, onlate]
     const late = await insertImages(view, list, pos, (file) => upload(target, file))
     if (late.length > 0) addLate(target, late)
@@ -136,7 +163,7 @@
     // The note was changed on another device while it is open here.
     if (editor && normalizeBody(body) !== normalizeBody(current)) {
       current = body
-      editor.commands.setContent(open(body), { emitUpdate: false })
+      replaceContent(editor, open(body))
     }
   })
 

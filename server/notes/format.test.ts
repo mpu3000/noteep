@@ -17,6 +17,7 @@ const note = (changes: Partial<StoredNote> = {}): StoredNote => {
     created: '2026-12-18T10:15:00.000Z',
     updated: '2026-12-18T11:02:00.000Z',
     revision: 7,
+    conflict: null,
     broken: false,
     extra: {},
     ...base,

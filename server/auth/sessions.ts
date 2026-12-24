@@ -6,6 +6,8 @@ import { toUser } from './users.ts'
 const DAY_MS = 86_400_000
 export const SESSION_DAYS = 30
 export const TRUST_DAYS = 30
+/** Browsers do not keep a cookie longer. Its session ends much sooner, see `SESSION_DAYS`. */
+export const COOKIE_DAYS = 400
 
 interface SessionRow {
   id: string
@@ -28,9 +30,12 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 
 export class Sessions {
   readonly #db: AppDb
+  readonly #onSignedOut: (userId: string) => void
 
-  constructor(db: AppDb) {
+  /** `onSignedOut` is called when devices of a user may have been signed out from elsewhere. */
+  constructor(db: AppDb, onSignedOut: (userId: string) => void = () => {}) {
     this.#db = db
+    this.#onSignedOut = onSignedOut
   }
 
   create(userId: string, secure: boolean): string {
@@ -72,18 +77,50 @@ export class Sessions {
     }
   }
 
+  /** Unlike `find` it does not count as use, so the session is not extended. */
+  isValid(token: string): boolean {
+    return (
+      this.#db
+        .prepare('SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > ?')
+        .get(hashToken(token), Date.now()) !== undefined
+    )
+  }
+
   delete(token: string): void {
     this.#db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
   }
 
   /** Signs the user out everywhere, except for `keepToken`. No device is trusted any more. */
   deleteAll(userId: string, keepToken = ''): void {
+    const now = Date.now()
     this.#db.transaction(() => {
+      this.#db
+        .prepare('DELETE FROM signed_out_sessions WHERE signed_out_at < ?')
+        .run(now - COOKIE_DAYS * DAY_MS)
+      this.#db
+        .prepare(
+          `INSERT OR IGNORE INTO signed_out_sessions
+           SELECT token_hash, ? FROM sessions WHERE user_id = ? AND token_hash <> ?`,
+        )
+        .run(now, userId, hashToken(keepToken))
       this.#db
         .prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?')
         .run(userId, hashToken(keepToken))
       this.#db.prepare('DELETE FROM trusted_devices WHERE user_id = ?').run(userId)
     })()
+    this.#onSignedOut(userId)
+  }
+
+  /**
+   * The device was signed out from elsewhere, so it has to delete its copy of notes. A session that
+   * only expired keeps it.
+   */
+  wasSignedOut(token: string): boolean {
+    return (
+      this.#db
+        .prepare('SELECT 1 FROM signed_out_sessions WHERE token_hash = ?')
+        .get(hashToken(token)) !== undefined
+    )
   }
 
   /** Remembers a device that does not have to send a 2FA code for a while. */

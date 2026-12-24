@@ -85,6 +85,7 @@ describe('accounts', () => {
     expect(await (await send('GET', '/api/auth/session')).json()).toEqual({
       needsSetup: true,
       user: null,
+      signedOut: false,
     })
     const responses = await Promise.all(
       ['one', 'two'].map((username) =>
@@ -207,11 +208,23 @@ describe('own account', () => {
     const other = cookieOf(await login())
     await send('POST', '/api/account/sign-out-others', undefined, { Cookie })
     expect([await works(Cookie), await works(other)]).toEqual([true, false])
+    // Such a device deletes its copy of notes, unlike one whose session has only expired.
+    const signedOut = async (Cookie: string) =>
+      (await (await send('GET', '/api/auth/session', undefined, { Cookie })).json()).signedOut
+    expect(await signedOut(other)).toBe(true)
+    expect(await signedOut(Cookie)).toBe(false)
+    expect(await signedOut('noteep_session=unknown')).toBe(false)
+    await send('POST', '/api/auth/logout', undefined, { Cookie })
+    expect(await signedOut(Cookie)).toBe(false)
   })
 
   describe('2FA', () => {
     // The clock stands still, so that a code cannot expire in the middle of a test.
-    beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: Date.now() }))
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+      // The app made before has the real clock.
+      app = await create()
+    })
     afterEach(() => void vi.useRealTimers())
 
     /** Codes work only once, so each one comes from a different time. */
@@ -509,6 +522,16 @@ describe('protection', () => {
     expect((await send('GET', '/api/anything')).status).toBe(401)
   })
 
+  it('refuses a page of another user than the one signed in', async () => {
+    const Cookie = await setup()
+    await addUser('eva')
+    const as = async (username: string) =>
+      (await send('GET', '/api/sync', undefined, { Cookie, 'X-Noteep-User': idOf(username) }))
+        .status
+    expect(await as('admin')).toBe(200)
+    expect(await as('eva')).toBe(401)
+  })
+
   it('sends security headers and forbids caching of data', async () => {
     const response = await send('GET', '/api/auth/session')
     expect(response.headers.get('Content-Security-Policy')).toContain("default-src 'none'")
@@ -710,6 +733,38 @@ describe('older versions', () => {
   })
 })
 
+describe('conflicts', () => {
+  it('are decided only by the owner of the note', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const path = `/api/notes/${newId()}`
+    const first = await (await send('PUT', path, content('one'), { Cookie })).json()
+    await send('PUT', path, content('two', first.hash), { Cookie })
+    const base = { title: '', body: 'one' }
+    const body = { content: { title: '', body: 'three', baseHash: null, base } }
+    const note = await (await send('PUT', path, body, { Cookie })).json()
+    expect(note).toMatchObject({ body: 'two', conflict: expect.any(String) })
+    const wrong = { content: { ...body.content, base: { title: '' } } }
+    expect((await send('PUT', path, wrong, { Cookie })).status).toBe(400)
+
+    const load = (Cookie: string) => send('GET', `${path}/conflict`, undefined, { Cookie })
+    expect(await (await load(Cookie)).json()).toMatchObject({ body: 'three' })
+    expect((await load(other)).status).toBe(404)
+    expect((await send('GET', `${path}/conflict`)).status).toBe(401)
+
+    const resolve = (Cookie: string, change = {}) => {
+      const choice = { id: note.conflict, keep: 'other', baseHash: note.hash, ...change }
+      return send('POST', `${path}/conflict`, choice, { Cookie })
+    }
+    expect((await resolve(other)).status).toBe(404)
+    expect((await resolve(Cookie, { id: '../../x' })).status).toBe(400)
+    expect((await resolve(Cookie, { keep: 'none' })).status).toBe(400)
+    expect((await resolve(Cookie, { baseHash: first.hash })).status).toBe(409)
+    expect(await (await resolve(Cookie)).json()).toMatchObject({ body: 'three', conflict: null })
+    expect((await load(Cookie)).status).toBe(404)
+  })
+})
+
 describe('export', () => {
   const unzip = async (response: Response) => {
     const entries = await new ZipReader(new BlobReader(await response.blob())).getEntries()
@@ -801,6 +856,44 @@ describe('imported notes', () => {
     expect(Date.parse((await late.json()).updated)).toBeLessThanOrEqual(Date.now())
     const wrong = { ...content('x'), updated: 'yesterday' }
     expect((await send('PUT', `/api/notes/${newId()}`, wrong, { Cookie })).status).toBe(400)
+  })
+})
+
+describe('live connection', () => {
+  const open = async (Cookie: string) => {
+    const response = await send('GET', '/api/events', undefined, { Cookie })
+    expect(response.headers.get('Content-Type')).toBe('text/event-stream')
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    expect((await reader.read()).value).toBe(':\n\n')
+    return reader
+  }
+
+  it('says that something has changed, but not what, and only to its user', async () => {
+    const Cookie = await setup()
+    const eva = await open(await addUser('eva'))
+    const reader = await open(Cookie)
+    await send('PUT', `/api/notes/${newId()}`, content('secret'), { Cookie })
+    await send('PUT', `/api/notes/${newId()}`, content('secret'), { Cookie })
+    expect((await reader.read()).value).toBe('data: change\n\n')
+    await send('PUT', '/api/color-names/red', { name: 'Work' }, { Cookie })
+    expect((await reader.read()).value).toBe('data: change\n\n')
+    const nothing = new Promise((resolve) => setTimeout(resolve, 200, 'nothing'))
+    expect(await Promise.race([eva.read(), nothing])).toBe('nothing')
+    await Promise.all([reader.cancel(), eva.cancel()])
+  })
+
+  it('ends for a device that was signed out from elsewhere', async () => {
+    const Cookie = await setup()
+    const second = cookieOf(
+      await send('POST', '/api/auth/login', { username: 'admin', password: PASSWORD }),
+    )
+    const [mine, other] = [await open(Cookie), await open(second)]
+    await send('POST', '/api/account/sign-out-others', undefined, { Cookie })
+    expect((await other.read()).value).toBe('data: change\n\n')
+    expect((await other.read()).done).toBe(true)
+    expect((await mine.read()).value).toBe('data: change\n\n')
+    await mine.cancel()
+    expect((await send('GET', '/api/events')).status).toBe(401)
   })
 })
 

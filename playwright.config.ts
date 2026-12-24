@@ -5,5 +5,6 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
   timeout: 20_000,
-  use: { locale: 'en-US', actionTimeout: 5_000 },
+  // Requests answered by a service worker cannot be watched. `offline.spec.ts` turns it on.
+  use: { locale: 'en-US', actionTimeout: 5_000, serviceWorkers: 'block' },
 })
