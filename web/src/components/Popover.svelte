@@ -129,4 +129,10 @@
     /* The place it opens from may ignore the mouse. */
     pointer-events: auto;
   }
+  @media (pointer: coarse) {
+    .row,
+    .panel :global(.item) {
+      min-height: 48px;
+    }
+  }
 </style>

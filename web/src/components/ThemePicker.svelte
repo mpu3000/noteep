@@ -57,4 +57,9 @@
     outline: 2px solid var(--focus);
     outline-offset: 1px;
   }
+  @media (pointer: coarse) {
+    span {
+      padding: 10px 14px;
+    }
+  }
 </style>

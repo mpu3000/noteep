@@ -81,4 +81,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  @media (pointer: coarse) {
+    .others {
+      grid-template-columns: repeat(6, 44px);
+    }
+    .square {
+      width: 44px;
+      height: 44px;
+    }
+    .named {
+      width: 294px;
+    }
+  }
 </style>

@@ -185,4 +185,10 @@
     font-weight: 600;
     user-select: all;
   }
+  @media (pointer: coarse) {
+    .back {
+      margin-left: -12px;
+      padding: 12px;
+    }
+  }
 </style>

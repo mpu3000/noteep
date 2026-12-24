@@ -66,4 +66,9 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
   }
+  @media (pointer: coarse) {
+    label {
+      min-height: 44px;
+    }
+  }
 </style>

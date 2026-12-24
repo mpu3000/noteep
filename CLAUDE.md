@@ -33,6 +33,9 @@ and imports with the `.ts` extension.
 - `web/src/service-worker.ts`: the app and images without a connection. Only in the build, not in dev
 - `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor.
   `tasks.ts`: checklists on cards
+- `web/src/editor/checklist-item.ts` (its element with a box and a handle), `checklist-drag.ts`
+  (moving), `checklist-sink.ts` (checked ones go to the end). `web/src/preview.ts`: how much of a note
+  a card shows
 - `web/src/import/`: `takeout.svelte.ts` (ZIP and the import), `keep.ts` (Keep note to Markdown),
   `stable-id.ts` (the same source always gets the same id). `server/export.ts`: ZIP with notes
 - `web/src/search.ts`: search. `diff.ts`: comparison of versions

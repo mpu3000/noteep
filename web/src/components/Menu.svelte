@@ -153,11 +153,14 @@
   }
   /* A finger needs more space than a mouse. */
   @media (pointer: coarse) {
+    nav a:not(.color) {
+      min-height: 48px;
+    }
     .color {
-      padding: 9px;
+      padding: 12px;
     }
     .colors {
-      padding: 0 3px;
+      padding: 0;
     }
   }
   .last {

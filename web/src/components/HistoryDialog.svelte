@@ -318,4 +318,9 @@
       margin-top: auto;
     }
   }
+  @media (pointer: coarse) {
+    label {
+      min-height: 44px;
+    }
+  }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity'
   import { onMount } from 'svelte'
   import { newId } from '../../../shared/ids.ts'
   import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
@@ -25,6 +26,7 @@
 
   /** Only for small screens, on a wide one the menu is always there. */
   let menuOpen = $state(false)
+  const phone = new MediaQuery('max-width: 451px')
   let menu: HTMLElement
   let shade: HTMLElement
   let scrollY = $state(0)
@@ -289,6 +291,7 @@
           >
             {#each section.notes as note (note.id)}
               <NoteCard
+                narrow={phone.current && notes.twoOnPhone}
                 {notes}
                 {note}
                 {words}

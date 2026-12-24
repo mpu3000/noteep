@@ -4,6 +4,7 @@
   import { t } from '../i18n.ts'
   import { parseMarkdown } from '../editor/markdown.ts'
   import { taskItems } from '../editor/tasks.ts'
+  import { plainText, shorten } from '../preview.ts'
   import { previewStart, splitByMatches } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Highlight from './Highlight.svelte'
@@ -20,11 +21,17 @@
     onopen: () => void
     /** Its place can be changed, see `reorder`. */
     movable?: boolean
+    /** Two in a row on a phone. */
+    narrow?: boolean
   }
-  let { notes, note, words, onopen, movable = false }: Props = $props()
+  let { notes, note, words, onopen, movable = false, narrow = false }: Props = $props()
 
-  const MAX_LINES = 20
-  const MAX_LENGTH = 800
+  /** More than a card can ever show. Parsing whole long notes would be slow. */
+  const MAX_LENGTH = 2000
+  /** Letters that fit in a line of a card. */
+  const PER_LINE = 32
+  const PER_NARROW_LINE = 20
+  const TASK = /^\s*[-*+] \[([ xX])\] /gm
 
   const MAX_IMAGES = 4
   const images = $derived(note.broken ? [] : findAttachments(note.body))
@@ -32,15 +39,30 @@
   let withoutThumbnail = $state<string[]>([])
   const text = $derived(note.body.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*(\n+|$)/gm, ''))
   const cut = (from: number) => {
-    const start = text.slice(from).split('\n').slice(0, MAX_LINES).join('\n')
-    if (start.length <= MAX_LENGTH) return start
-    // Cut between words, so that a link is not split into halves.
-    return start.slice(0, MAX_LENGTH).replace(/\s\S*$/, '')
+    let part = text.slice(from, from + MAX_LENGTH)
+    const isPart = from + part.length < text.length
+    // Between words, so that a link is not split into halves.
+    if (isPart) part = part.replace(/\s\S*$/, '')
+    return shorten(parseMarkdown(part), narrow ? PER_NARROW_LINE : PER_LINE, isPart)
   }
   /** A long note is shown from the place where something was found. */
-  const start = $derived(previewStart(note.title, text, cut(0), words))
+  const start = $derived.by(() => {
+    const { doc, isCut } = cut(0)
+    return isCut ? previewStart(note.title, text, plainText(doc.content), words) : 0
+  })
   const preview = $derived(cut(start))
   const skippedTasks = $derived(start && taskItems(parseMarkdown(text.slice(0, start))).length)
+  /** What the card says about the part that it does not show. */
+  const more = $derived.by(() => {
+    if (!preview.isCut) return ''
+    const all = [...text.slice(start).matchAll(TASK)]
+    const shown = taskItems(preview.doc)
+    const count = all.length - shown.length
+    if (count <= 0) return t('moreText')
+    const open = all.filter(([, mark]) => mark === ' ').length
+    const isDone = open === shown.filter((item) => !item.attrs?.checked).length
+    return t(isDone ? 'moreDone' : 'moreItems', { count: String(count) })
+  })
   /** A note can be only photos. */
   const hasContent = $derived(
     images.length === 0 || note.title !== '' || text.trim() !== '' || note.labels.length > 0,
@@ -50,7 +72,7 @@
   )
 </script>
 
-<article data-color={note.color}>
+<article data-color={note.color} class={{ narrow }}>
   <button
     class="open"
     aria-label={t('openNote', { title: name })}
@@ -92,13 +114,19 @@
         <div class="body">
           {#if start > 0}<p>…</p>{/if}
           <NoteBody
-            body={preview}
+            body={preview.doc}
             {words}
             ontoggle={note.trashedAt
               ? undefined
-              : (index, text) => notes.toggleTask(note.id, skippedTasks + index, text)}
+              : (index, text) =>
+                  notes.toggleTask(
+                    note.id,
+                    skippedTasks + index,
+                    // The end of a long item is not shown.
+                    preview.isCut ? text.replace(/…$/, '') : text,
+                  )}
           />
-          {#if start + preview.length < text.length}<p>…</p>{/if}
+          {#if more}<p class="rest">{more}</p>{/if}
         </div>
       {:else if !note.title && images.length === 0}
         <p class="empty">{t('emptyNote')}</p>
@@ -191,8 +219,18 @@
     padding: 14px 16px;
   }
   h2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
     font-size: 16px;
     line-height: 1.35;
+  }
+  .rest {
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-weight: 600;
   }
   .body {
     min-width: 0;
@@ -233,6 +271,32 @@
     }
     .content {
       padding: 12px;
+    }
+  }
+  @media (pointer: coarse) {
+    article:not(.narrow) .body {
+      font-size: 16px;
+    }
+    article:not(.narrow) h2 {
+      font-size: 17px;
+    }
+    /* The whole row on the left belongs to the box, up to the edge of the card. */
+    .body :global(input:enabled::before) {
+      inset: -8px -10px -8px -12px;
+    }
+    .body :global(.tasks input) {
+      width: 20px;
+      height: 20px;
+      margin-top: 8px;
+    }
+    .body :global(.tasks > li > div > p) {
+      padding: 6px 0;
+    }
+    .narrow .body :global(.tasks input) {
+      margin-top: 6px;
+    }
+    .narrow .body :global(input:enabled::before) {
+      inset: -7px -10px -7px -12px;
     }
   }
   /* With a mouse they hang below the card, so they take no space until they are needed. */

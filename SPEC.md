@@ -24,6 +24,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Editor je WYSIWYG, ne surový Markdown. Ukládá ale do Markdownu.
 - Editor nesmí nic ztratit: Markdown, který nepodporuje (např. nadpis, tabulka nebo kód z ručně upraveného souboru), nechá beze změny jako obyčejný text. Samotné otevření poznámky nikdy nic neuloží.
 - Obrázky jdou vložit kamkoli do textu: vložením ze schránky, přetažením nebo tlačítkem. Na mobilu to tlačítko nabídne i fotoaparát. Když kliknu na fotku otevře se na fullscreen.
+- Položky checklistu jde v otevřené poznámce přesouvat tažením: na počítači za úchyt, který se objeví po najetí myší, na telefonu po podržení prstu na položce. Při psaní na telefonu má úchyt položka s kurzorem, protože podržení tam vybírá text. Z klávesnice Alt a šipky. Položka se přesouvá v rámci svého seznamu a bere s sebou vnořené.
 - Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu.
 - Otevřená poznámka má formátování nahoře nad textem. Dole je historie a akce s poznámkou (připnout, barva, štítky, archiv, koš).
 - Štítek jde z otevřené poznámky odebrat křížkem.
@@ -37,6 +38,8 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Kartička ukazuje nadpis, začátek textu, první obrázek jako náhled, štítky a barvu pozadí.
 - Na kartě jsou po najetí myší akce: připnout, barva, štítky, archivovat a smazat. Na dotykových zařízeních jsou jen v otevřené poznámce.
 - Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo.
+- Karta ukazuje asi prvních 10 řádků textu nebo položek. Pod nimi je napsáno, že poznámka pokračuje, u checklistu i kolik položek chybí.
+- Na dotykové obrazovce mají ovládací prvky plochu kolem 44 px, text otevřené poznámky 17 px a karet 16 px (dvě karty vedle sebe 14 px). Odškrtnutí položky nikdy neotevře klávesnici.
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje.
 - Na telefonu je jedna karta na řádek, ikonou v horní liště jde přepnout na dvě. Volba patří uživateli a platí na všech jeho telefonech. Novou poznámku tam zakládá plovoucí tlačítko.

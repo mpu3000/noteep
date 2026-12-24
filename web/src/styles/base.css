@@ -77,6 +77,18 @@ button.icon {
   padding: 8px;
 }
 
+/* A finger needs more space than a mouse. */
+@media (pointer: coarse) {
+  button {
+    min-height: 44px;
+  }
+
+  button.icon {
+    min-width: 44px;
+    padding: 12px;
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
@@ -173,6 +185,119 @@ button.icon {
   border-radius: var(--radius);
   color: var(--text-muted);
   text-align: center;
+}
+
+/* In the editor the box is in a label, which is a bigger place to hit. */
+.note-text li > label {
+  align-self: flex-start;
+  margin: 0 -8px 0 -4px;
+  padding: 0 8px 0 4px;
+  cursor: pointer;
+}
+
+.note-text li > label input {
+  display: block;
+  cursor: inherit;
+}
+
+.note-text li[data-checked] {
+  position: relative;
+}
+
+/* Handle for moving an item, in the margin on the left of it. */
+.grip {
+  position: absolute;
+  top: 0;
+  left: -20px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 1.5em;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grip::before {
+  width: 12px;
+  height: 7px;
+  border: solid var(--text-muted);
+  border-width: 2px 0;
+  content: '';
+}
+
+/* Only the item right under the mouse, not those around it. */
+.ProseMirror[contenteditable='true'] li:hover:not(:has(li:hover)) > .grip,
+li[data-drag='moved'] > .grip {
+  opacity: 1;
+}
+
+li[data-drag='moved'] {
+  z-index: 1;
+  background: var(--surface);
+  /* A little space around the item, without moving it. */
+  box-shadow:
+    0 0 0 6px var(--surface),
+    0 2px 10px 6px rgb(0 0 0 / 30%);
+  border-radius: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  li[data-drag='aside'] {
+    transition: transform 150ms;
+  }
+}
+
+[data-dragging] .ProseMirror {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (pointer: coarse) {
+  .ProseMirror {
+    font-size: 17px;
+  }
+
+  .ProseMirror li[data-checked] > div > p {
+    padding: 9px 0;
+  }
+
+  /* From the edge of the screen to the text, as high as the row. */
+  .ProseMirror li > label {
+    margin: 0 -10px 0 -20px;
+    padding: 11px 10px 11px 20px;
+  }
+
+  .ProseMirror li > label input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+
+  .grip {
+    right: -20px;
+    left: auto;
+    width: 44px;
+    height: 44px;
+    visibility: hidden;
+  }
+
+  .grip::before {
+    width: 16px;
+  }
+
+  /* While reading, a long press on the item is enough. */
+  .ProseMirror-focused[contenteditable='true'] li.current > .grip {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .ProseMirror li.current > div > p {
+    padding-right: 24px;
+  }
 }
 
 /* Needed by the editor itself. */

@@ -246,3 +246,95 @@ test('links show a hand cursor', async ({ page, app }) => {
   await close(page)
   await expect(page.getByRole('article').getByRole('link')).toHaveCSS('cursor', 'pointer')
 })
+
+test('checklist items can be moved by the handle and by keyboard', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await editor(page).click()
+  await page.getByRole('button', { name: 'Checklist', exact: true }).click()
+  await page.keyboard.type('one')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('two')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('under')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('three')
+
+  const items = () =>
+    editor(page)
+      .locator('li')
+      .evaluateAll((all) => all.map((item) => item.querySelector('p')!.textContent))
+  const item = (name: string) => editor(page).locator('li', { hasText: name }).last()
+  const pick = async (name: string) => {
+    await item(name).hover({ position: { x: 60, y: 10 } })
+    const grip = item(name).locator('> .grip')
+    await expect(grip).toHaveCSS('opacity', '1')
+    const box = (await grip.boundingBox())!
+    await page.mouse.move(box.x + 9, box.y + 10)
+    await page.mouse.down()
+  }
+  const drag = async (name: string, by: number) => {
+    await pick(name)
+    const box = (await item(name).boundingBox())!
+    await page.mouse.move(box.x, box.y + 10 + by, { steps: 8 })
+  }
+
+  await drag('one', 60)
+  await page.mouse.up()
+  expect(await items()).toEqual(['two', 'under', 'one', 'three'])
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await items()).toEqual(['one', 'two', 'under', 'three'])
+
+  // Escape puts it back and the note stays open.
+  await drag('three', -100)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  expect(await items()).toEqual(['one', 'two', 'under', 'three'])
+  await expect(page.getByRole('dialog')).toBeVisible()
+
+  // A nested item goes with the one above it.
+  await item('three').getByText('three').click()
+  await page.keyboard.press('Alt+ArrowUp')
+  await page.keyboard.press('Alt+ArrowUp')
+  await page.keyboard.type('!')
+  expect(await items()).toEqual(['three!', 'one', 'two', 'under'])
+
+  // An item that was checked and then moved stays where the user has put it.
+  await item('one').getByRole('checkbox').check()
+  await drag('one', -60)
+  await page.mouse.up()
+  expect(await items()).toEqual(['one', 'three!', 'two', 'under'])
+  await page.waitForTimeout(3500)
+  expect(await items()).toEqual(['one', 'three!', 'two', 'under'])
+  await saved(page)
+  await close(page)
+  const boxes = page.getByRole('article').getByRole('checkbox')
+  expect(
+    await boxes.evaluateAll((all) => all.map((box) => box.getAttribute('aria-label'))),
+  ).toEqual(['one', 'three!', 'two', 'under'])
+})
+
+test('a card shows only the start of a long note', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await editor(page).click()
+  await page.getByRole('button', { name: 'Checklist', exact: true }).click()
+  await page.keyboard.insertText('item 1')
+  for (let index = 2; index <= 14; index++) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.insertText(`item ${index}`)
+  }
+  await close(page)
+  const card = page.getByRole('article')
+  await expect(card.getByRole('checkbox')).toHaveCount(10)
+  await expect(card.getByText('+ 4 more')).toBeVisible()
+  // A word from the hidden part is still found and shown.
+  await page.getByRole('searchbox').fill('item 13')
+  await expect(card.getByText('item 13')).toBeVisible()
+  await card.getByRole('checkbox', { name: 'item 13' }).check()
+  await page.getByRole('searchbox').fill('')
+  await card.click({ position: { x: 150, y: 10 } })
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'item 13' })).toBeChecked()
+})

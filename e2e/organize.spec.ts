@@ -596,6 +596,56 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('article')).toHaveCount(2)
   })
 
+  test('checklists are easy to use with a finger', async ({ page, app }) => {
+    await setup(page, app)
+    await write(page, 'above')
+    await page.getByRole('button', { name: 'New checklist' }).tap()
+    for (const name of ['one', 'two', 'three']) {
+      await page.keyboard.type(name)
+      if (name !== 'three') await page.keyboard.press('Enter')
+    }
+    await close(page)
+    await card(page, 'one').tap({ position: { x: 200, y: 20 } })
+    const dialog = page.getByRole('dialog')
+    const items = dialog.getByRole('listitem')
+    await expect(items).toHaveText(['one', 'two', 'three'])
+    const isWriting = () => page.evaluate(() => document.activeElement!.matches('.ProseMirror'))
+
+    // The keyboard stays closed, and a finger does not have to hit the box exactly.
+    const box = (await items.nth(1).boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(43)
+    await page.touchscreen.tap(8, box.y + 6)
+    await expect(dialog.getByRole('checkbox', { name: 'two' })).toBeChecked()
+    expect(await isWriting()).toBe(false)
+    await page.touchscreen.tap(8, box.y + 6)
+
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y === undefined ? [] : [{ x: 150, y }],
+      })
+    const drag = async (from: number, to: number, hold: number) => {
+      await touch('touchStart', from)
+      await page.waitForTimeout(hold)
+      for (let step = 1; step <= 6; step++)
+        await touch('touchMove', from + ((to - from) * step) / 6)
+      await touch('touchEnd')
+    }
+    const middle = box.y + box.height / 2
+    // Without holding it first, it would be scrolling.
+    await drag(middle, middle + 60, 0)
+    await expect(items).toHaveText(['one', 'two', 'three'])
+    await drag(middle, middle + 60, 500)
+    await expect(items).toHaveText(['one', 'three', 'two'])
+    expect(await isWriting()).toBe(false)
+    // A tap still starts writing, and the item gets a handle.
+    await items.first().getByText('one').tap()
+    await expect.poll(isWriting).toBe(true)
+    await expect(items.first().getByTitle('Drag to move')).toBeVisible()
+    await expect(items.last().getByTitle('Drag to move')).toBeHidden()
+  })
+
   test('the menu opens and closes by moving a finger', async ({ page, app }) => {
     await setup(page, app)
     await write(page, 'a note under the finger')

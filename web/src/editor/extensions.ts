@@ -1,10 +1,12 @@
 import type { Extensions } from '@tiptap/core'
 import { Bold } from '@tiptap/extension-bold'
 import { Italic } from '@tiptap/extension-italic'
-import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
 import StarterKit from '@tiptap/starter-kit'
 import { t } from '../i18n.ts'
+import { ChecklistDrag } from './checklist-drag.ts'
+import { ChecklistItem } from './checklist-item.ts'
 import { ChecklistSink } from './checklist-sink.ts'
 import { StoredImage, type ImageOptions } from './images.ts'
 import { isSafeUrl } from './markdown.ts'
@@ -37,12 +39,10 @@ export const extensions = (images: ImageOptions): Extensions => [
   Bold.extend({ keepOnSplit: false }),
   Italic.extend({ keepOnSplit: false }),
   TaskList,
-  TaskItem.configure({
-    nested: true,
-    a11y: { checkboxLabel: (node) => node.textContent || t('taskList') },
-  }),
+  ChecklistItem.configure({ nested: true }),
   // Styles show it only when there is no text yet.
   Placeholder.configure({ placeholder: t('bodyPlaceholder'), showOnlyCurrent: false }),
   ChecklistSink,
+  ChecklistDrag,
   StoredImage.configure(images),
 ]
