@@ -5,6 +5,7 @@ import type { Note, PutNoteRequest, Resolution, SyncResponse, Version } from '..
 import type { AttachmentStore } from '../attachments/store.ts'
 import type { DeletedNotes } from '../db/deleted-notes.ts'
 import { log } from '../log.ts'
+import { Changes } from './changes.ts'
 import { contentHash, toNote, type StoredNote } from './format.ts'
 import { expiredSnapshots } from './history.ts'
 import { joinTexts, mergeTexts, type Text } from './merge.ts'
@@ -51,6 +52,8 @@ export interface NoteServiceOptions {
  * startup and updated after each successful write.
  */
 export class NoteService {
+  /** Everything that `sync` returns has to be announced here. */
+  readonly changes = new Changes()
   readonly #store: NoteStore
   readonly #attachments: AttachmentStore
   readonly #deleted: DeletedNotes
@@ -220,6 +223,7 @@ export class NoteService {
       let deleted = this.#recentlyDeleted.get(userId)
       if (!deleted) this.#recentlyDeleted.set(userId, (deleted = new Map()))
       deleted.set(noteId, this.#seq)
+      this.changes.notify(userId)
       // Another note may show the same image after its text was copied.
       const images = await this.#attachments.list(userId, noteId)
       for (const ref of await this.unreferenced(userId, images)) {
@@ -392,6 +396,7 @@ export class NoteService {
     if (!notes) this.#users.set(userId, (notes = new Map()))
     this.#seq += 1
     notes.set(note.id, { note, seq: this.#seq })
+    this.changes.notify(userId)
   }
 
   /** Runs changes of one note one after another. */

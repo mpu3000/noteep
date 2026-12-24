@@ -132,6 +132,7 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
       const clean = name.trim().replace(/\s+/g, ' ')
       if (clean.length > MAX_COLOR_NAME_LENGTH) return fail(c, 400, 'bad_request')
       looks.setColorName(c.get('user').id, color, clean)
+      notes.changes.notify(c.get('user').id)
       return c.body(null, 204)
     },
   )
@@ -146,6 +147,7 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
         return fail(c, 400, 'bad_request')
       }
       looks.setLabelIcon(c.get('user').id, clean, icon as LabelIcon)
+      notes.changes.notify(c.get('user').id)
       return c.body(null, 204)
     },
   )

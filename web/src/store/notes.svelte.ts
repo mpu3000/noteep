@@ -32,7 +32,10 @@ import {
 import { limit } from './limit.ts'
 import { forgetLocalCopy, LocalCopy } from './local-copy.ts'
 
-const SAVE_DELAY_MS = 1000
+const SAVE_DELAY_MS = 500
+/** Other devices see a text while it is being written, not only after a pause. */
+const SAVE_MAX_DELAY_MS = 2000
+/** Only for the case that the live connection does not work. */
 const SYNC_INTERVAL_MS = 60_000
 const RETRY_MIN_MS = 2000
 const RETRY_MAX_MS = 60_000
@@ -84,7 +87,9 @@ export class NotesStore {
   /** Drafts the server refuses for good, trying again would not help. */
   readonly #rejected = new SvelteSet<string>()
   readonly #saving = new Map<string, Promise<void>>()
-  readonly #timers = new Map<string, ReturnType<typeof setTimeout>>()
+  readonly #timers = new Map<string, { timer: ReturnType<typeof setTimeout>; since: number }>()
+  /** The server uses it to say that something has changed. */
+  #live: EventSource | null = null
   readonly #checkedTasks = new Map<string, CheckedTasks>()
   /** Notes that keep their place although they were changed, by the time they are sorted by. */
   readonly #heldPlaces = new SvelteMap<string, string>()
@@ -164,7 +169,11 @@ export class NotesStore {
   start(): () => void {
     this.#stopped = false
     const refresh = () => {
-      if (document.visibilityState === 'hidden') return this.#saveAll(true)
+      if (document.visibilityState === 'hidden') {
+        // Nobody is looking, and a browser allows only a few connections for all tabs.
+        this.#stopListening()
+        return this.#saveAll(true)
+      }
       this.#sendAll()
     }
     const goOffline = () => (this.#offline = true)
@@ -185,6 +194,7 @@ export class NotesStore {
     refresh()
     return () => {
       this.#stopped = true
+      this.#stopListening()
       clearInterval(timer)
       clearTimeout(this.#retryTimer)
       this.#retryTimer = undefined
@@ -443,7 +453,7 @@ export class NotesStore {
 
   /** Saves right away, without waiting for a pause in typing. */
   save(id: string, keepalive = false): Promise<void> {
-    clearTimeout(this.#timers.get(id))
+    clearTimeout(this.#timers.get(id)?.timer)
     this.#timers.delete(id)
     const running = this.#saving.get(id)
     if (running) return running.then(() => (this.#failing ? undefined : this.save(id)))
@@ -478,8 +488,9 @@ export class NotesStore {
   /** Removes everything this user has in the browser. */
   async forget(): Promise<void> {
     this.#stopped = true
+    this.#stopListening()
     clearTimeout(this.#retryTimer)
-    for (const timer of this.#timers.values()) clearTimeout(timer)
+    for (const { timer } of this.#timers.values()) clearTimeout(timer)
     for (const { timer } of this.#checkedTasks.values()) clearTimeout(timer)
     this.#checkedTasks.clear()
     this.#drafts.clear()
@@ -773,11 +784,40 @@ export class NotesStore {
   }
 
   #schedule(id: string, delay: number) {
-    clearTimeout(this.#timers.get(id))
-    this.#timers.set(
-      id,
-      setTimeout(() => void this.save(id), delay),
-    )
+    const now = Date.now()
+    const { timer, since } = this.#timers.get(id) ?? { since: now }
+    clearTimeout(timer)
+    const wait = Math.max(0, Math.min(delay, since + SAVE_MAX_DELAY_MS - now))
+    this.#timers.set(id, { timer: setTimeout(() => void this.save(id), wait), since })
+  }
+
+  /** After a lost connection the browser connects again by itself. */
+  #listen() {
+    if (this.#stopped || document.visibilityState === 'hidden') return
+    if (this.#live && this.#live.readyState !== EventSource.CLOSED) return
+    const live = new EventSource('/api/events')
+    this.#live = live
+    // Something may have changed, or waited to be sent, while there was no connection.
+    live.onopen = () => {
+      this.#syncAgain()
+      void this.#sendImages()
+      this.#saveAll()
+    }
+    live.onmessage = () => this.#syncAgain()
+    // Refused by the server or by a proxy. The next request finds out why and takes care of it.
+    live.onerror = () => {
+      if (live === this.#live && live.readyState === EventSource.CLOSED) this.#syncAgain()
+    }
+  }
+
+  #stopListening() {
+    this.#live?.close()
+    this.#live = null
+  }
+
+  /** The answer to a request that is already running may not have the latest change. */
+  #syncAgain() {
+    void (this.#syncing ? this.#syncing.then(() => this.sync()) : this.sync())
   }
 
   #saveAll(keepalive = false) {
@@ -785,6 +825,7 @@ export class NotesStore {
   }
 
   #sendAll() {
+    this.#listen()
     void this.sync()
     void this.#sendImages()
     this.#saveAll()

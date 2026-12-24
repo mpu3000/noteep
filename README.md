@@ -70,7 +70,7 @@ wait to be sent, and sends them when the server is reachable again and noteep is
 are available offline once you have opened their note, the others only as thumbnails. Settings,
 older versions, deciding conflicts and import need the server.
 
-Edits of one note from two devices are merged by lines. When both changed the same line, the note
+Changes show on your other open devices within about a second. Edits of one note from two devices are merged by lines. When both changed the same line, the note
 gets a marked conflict and you choose which version to keep, nothing is thrown away.
 
 Signing out removes the notes from the browser. _Sign out others_ in Settings does the same on your

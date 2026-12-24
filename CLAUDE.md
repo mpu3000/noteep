@@ -20,7 +20,8 @@ and imports with the `.ts` extension.
 
 - `shared/`: types and rules used on both sides
 - `server/notes/`: `format.ts` (file format), `store.ts` (all file access), `service.ts` (rules for
-  edits), `merge.ts` (three-way merge by lines), `history.ts`, `looks.ts` (names of colors, icons of
+  edits), `merge.ts` (three-way merge by lines), `history.ts`, `changes.ts` and
+  `live-routes.ts` (tell open pages that something has changed), `looks.ts` (names of colors, icons of
   labels), `routes.ts`
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
@@ -54,6 +55,7 @@ and imports with the `.ts` extension.
   from and the server merges both. Lines changed on both sides make a conflict: the other version goes
   to `history/<id>/conflict-<time>.md` and only the user decides. `notes.test.ts` in the browser store
   checks with random edits that no word is lost or doubled.
+- Everything that `sync` returns has to call `changes.notify`, or other devices see it a minute later.
 - Notes the server has lost (missing or older, not in `deleted`) are sent back by the clients.
 
 - A note is deleted for good only from the trash. The server then lists it in `deleted`, so that a client

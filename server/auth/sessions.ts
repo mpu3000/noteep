@@ -30,9 +30,12 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 
 export class Sessions {
   readonly #db: AppDb
+  readonly #onSignedOut: (userId: string) => void
 
-  constructor(db: AppDb) {
+  /** `onSignedOut` is called when devices of a user may have been signed out from elsewhere. */
+  constructor(db: AppDb, onSignedOut: (userId: string) => void = () => {}) {
     this.#db = db
+    this.#onSignedOut = onSignedOut
   }
 
   create(userId: string, secure: boolean): string {
@@ -74,6 +77,15 @@ export class Sessions {
     }
   }
 
+  /** Unlike `find` it does not count as use, so the session is not extended. */
+  isValid(token: string): boolean {
+    return (
+      this.#db
+        .prepare('SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > ?')
+        .get(hashToken(token), Date.now()) !== undefined
+    )
+  }
+
   delete(token: string): void {
     this.#db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
   }
@@ -96,6 +108,7 @@ export class Sessions {
         .run(userId, hashToken(keepToken))
       this.#db.prepare('DELETE FROM trusted_devices WHERE user_id = ?').run(userId)
     })()
+    this.#onSignedOut(userId)
   }
 
   /**

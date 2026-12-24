@@ -73,6 +73,7 @@ const main = async () => {
       db.close()
       process.exit(0)
     })
+    notes.changes.close()
     // Browsers keep connections open, so close them as soon as their requests are answered.
     const connections = server as HttpServer
     connections.closeIdleConnections()

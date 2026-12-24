@@ -78,11 +78,7 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   await row(page, 'eva').getByRole('button', { name: 'Reset password' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reset password' }).click()
   const second = await temporaryPassword(page)
-  await eva.getByRole('button', { name: 'Change password' }).click()
-  await eva.getByLabel('Current password').fill(NEW_PASSWORD)
-  await eva.getByLabel('New password', { exact: true }).fill('does not matter')
-  await eva.getByLabel('New password again').fill('does not matter')
-  await eva.getByRole('button', { name: 'Save password' }).click()
+  // Signed out at once, without touching anything.
   await expect(eva.getByText('You were signed out.')).toBeVisible()
   await signIn(eva, 'eva', second)
   await expect(eva.getByRole('heading', { name: 'Choose your password' })).toBeVisible()

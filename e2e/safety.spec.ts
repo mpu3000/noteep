@@ -83,6 +83,7 @@ test('a tab left open never mixes notes with who signed in on another tab', asyn
 /** The same note open on two devices. The first one has saved its edit, the other has not seen it. */
 const onTwoDevices = async (page: Page, app: App, browser: Browser, first: string) => {
   const other = await browser.newPage()
+  await other.route('**/api/events', (route) => route.abort())
   await other.goto(app.url)
   await signIn(other)
   await other.getByRole('button', { name: /^Open note/ }).click()
@@ -157,7 +158,6 @@ for (const [choice, result] of [
     // Everything points to it until it is decided, on the first device as well.
     await close(other)
     await expect(other.getByRole('article')).toContainText('This note has a conflict')
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(page.getByRole('dialog').getByText('This note has a conflict')).toBeVisible()
     await other.getByRole('link', { name: 'Conflicts 1' }).click()
     await other.getByRole('button', { name: /^Open note/ }).click()
@@ -177,7 +177,7 @@ for (const [choice, result] of [
   })
 }
 
-test('an open note takes over a change from another device', async ({ page, app, browser }) => {
+test('an open note shows at once what another device writes', async ({ page, app, browser }) => {
   await setup(page, app)
   await page.keyboard.press('c')
   await page.keyboard.type('base')
@@ -188,16 +188,39 @@ test('an open note takes over a change from another device', async ({ page, app,
   await other.getByRole('button', { name: /^Open note/ }).click()
   await editor(other).press('Control+End')
   await other.keyboard.type(' changed')
-  await saved(other)
-  await other.close()
-
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(editor(page)).toHaveText('base changed')
+  await expect(editor(page)).toHaveText('base changed', { timeout: 2000 })
   // The cursor stays where it was.
   await page.keyboard.type('!')
   await expect(editor(page)).toHaveText('base! changed')
-  // Receiving a change is not an edit.
-  await expect.poll(() => app.files().then((files) => files.size)).toBe(1)
+  await expect(editor(other)).toHaveText('base! changed', { timeout: 2000 })
+
+  // It does not wait for a pause in typing.
+  const typing = other.keyboard.type(' and this is a sentence without any pause', { delay: 100 })
+  await expect(editor(page)).toContainText('and this is', { timeout: 3500 })
+  await typing
+  await expect(editor(other)).toHaveText('base! changed and this is a sentence without any pause')
+
+  // Labels, deleting and everything else too.
+  await close(other)
+  await close(page)
+  await other.getByRole('article').hover()
+  await other.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('article')).toHaveCount(0, { timeout: 2000 })
+  await other.close()
+})
+
+test('changes come again right after the server is back', async ({ page, app, browser }) => {
+  await setup(page, app)
+  const other = await browser.newPage()
+  await other.goto(app.url)
+  await signIn(other)
+  await expect(other.getByRole('button', { name: 'Take a note…' })).toBeVisible()
+  await app.stop()
+  await app.start()
+  await other.keyboard.press('c')
+  await other.keyboard.type('after the restart')
+  await expect(page.getByRole('article')).toContainText('after the restart')
+  await other.close()
 })
 
 test('a lost answer does not create a conflict', async ({ page, app }) => {
@@ -206,16 +229,18 @@ test('a lost answer does not create a conflict', async ({ page, app }) => {
   await page.keyboard.type('one')
   await saved(page)
   // The server saves the next edit, but the browser never hears about it.
+  let lost = 0
   await page.route(
     '**/api/notes/*',
     async (route) => {
       await route.fetch()
       await route.abort()
+      lost += 1
     },
     { times: 1 },
   )
   await page.keyboard.type(' two')
-  await expect(page.getByText('Offline, waiting to be sent (1)').first()).toBeVisible()
+  await expect.poll(() => lost).toBe(1)
   await page.keyboard.type(' three')
   await saved(page)
   await expect.poll(() => app.onlyBody()).toBe('one two three\n')

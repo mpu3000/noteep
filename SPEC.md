@@ -240,6 +240,8 @@ Offline je nejsilnější zdroj složitosti v celé appce, proto se dělá jedno
 - Každá úprava textu má své ID. Když se ztratí odpověď serveru, klient podle něj pozná, že úprava už uložená je, a nepošle ji podruhé.
 - Požadavky nesou ID uživatele, jehož data stránka ukazuje. Když je mezitím přihlášený někdo jiný (jiná záložka), server je odmítne, aby se poznámky dvou lidí nikdy nesmíchaly.
 - Synchronizace se spouští při startu, při návratu online, po každé změně (s debounce) a každých 60 s, když je okno aktivní.
+- **Změny se na ostatních otevřených zařízeních ukážou hned.** Dokud je stránka vidět, drží spojení `GET /api/events` (server-sent events). Server jím oznámí jen to, že se něco změnilo, nikdy ne co, a klient si změny stáhne přes `sync`. Text se odesílá půl sekundy po posledním úhozu, při souvislém psaní aspoň každé 2 sekundy. Synchronizace každých 60 s je jen záloha pro případ, že spojení nefunguje.
+- Stejným spojením se zařízení hned dozví, že ho někdo odhlásil na dálku.
 
 ### Konflikty
 

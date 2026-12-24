@@ -220,7 +220,11 @@ describe('own account', () => {
 
   describe('2FA', () => {
     // The clock stands still, so that a code cannot expire in the middle of a test.
-    beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: Date.now() }))
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+      // The app made before has the real clock.
+      app = await create()
+    })
     afterEach(() => void vi.useRealTimers())
 
     /** Codes work only once, so each one comes from a different time. */
@@ -852,6 +856,44 @@ describe('imported notes', () => {
     expect(Date.parse((await late.json()).updated)).toBeLessThanOrEqual(Date.now())
     const wrong = { ...content('x'), updated: 'yesterday' }
     expect((await send('PUT', `/api/notes/${newId()}`, wrong, { Cookie })).status).toBe(400)
+  })
+})
+
+describe('live connection', () => {
+  const open = async (Cookie: string) => {
+    const response = await send('GET', '/api/events', undefined, { Cookie })
+    expect(response.headers.get('Content-Type')).toBe('text/event-stream')
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    expect((await reader.read()).value).toBe(':\n\n')
+    return reader
+  }
+
+  it('says that something has changed, but not what, and only to its user', async () => {
+    const Cookie = await setup()
+    const eva = await open(await addUser('eva'))
+    const reader = await open(Cookie)
+    await send('PUT', `/api/notes/${newId()}`, content('secret'), { Cookie })
+    await send('PUT', `/api/notes/${newId()}`, content('secret'), { Cookie })
+    expect((await reader.read()).value).toBe('data: change\n\n')
+    await send('PUT', '/api/color-names/red', { name: 'Work' }, { Cookie })
+    expect((await reader.read()).value).toBe('data: change\n\n')
+    const nothing = new Promise((resolve) => setTimeout(resolve, 200, 'nothing'))
+    expect(await Promise.race([eva.read(), nothing])).toBe('nothing')
+    await Promise.all([reader.cancel(), eva.cancel()])
+  })
+
+  it('ends for a device that was signed out from elsewhere', async () => {
+    const Cookie = await setup()
+    const second = cookieOf(
+      await send('POST', '/api/auth/login', { username: 'admin', password: PASSWORD }),
+    )
+    const [mine, other] = [await open(Cookie), await open(second)]
+    await send('POST', '/api/account/sign-out-others', undefined, { Cookie })
+    expect((await other.read()).value).toBe('data: change\n\n')
+    expect((await other.read()).done).toBe(true)
+    expect((await mine.read()).value).toBe('data: change\n\n')
+    await mine.cancel()
+    expect((await send('GET', '/api/events')).status).toBe(401)
   })
 })
 
