@@ -8,7 +8,8 @@ const OPEN_TIMEOUT_MS = 3000
 export interface Looks {
   colorNames: ColorNames
   labelIcons: [string, LabelIcon][]
-  /** Missing in a copy from an older version. */
+  /** These are missing in a copy from an older version. */
+  keptLabels?: string[]
   twoOnPhone?: boolean
 }
 
@@ -94,13 +95,13 @@ export class LocalCopy {
       cursor: string
     } & Looks,
   ): Promise<void> {
-    const { reset, keep, notes, deleted, cursor, colorNames, labelIcons, twoOnPhone } = change
+    const { reset, keep, notes, deleted, ...state } = change
     return attempt(undefined, () =>
       this.#db.transaction('rw', this.#notes, this.#state, async () => {
         if (reset) await this.#notes.filter((note) => !keep.has(note.id)).delete()
         await this.#notes.bulkDelete(deleted)
         await this.#notes.bulkPut(notes)
-        await this.#state.put({ key: 'sync', cursor, colorNames, labelIcons, twoOnPhone })
+        await this.#state.put({ key: 'sync', ...state })
       }),
     )
   }

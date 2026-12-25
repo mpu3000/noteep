@@ -66,6 +66,11 @@ const MIGRATIONS = [
      signed_out_at INTEGER NOT NULL
    ) STRICT, WITHOUT ROWID;`,
   `ALTER TABLE users ADD COLUMN two_on_phone INTEGER NOT NULL DEFAULT 0;`,
+  `CREATE TABLE kept_labels (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     label TEXT NOT NULL,
+     PRIMARY KEY (user_id, label)
+   ) STRICT, WITHOUT ROWID;`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')

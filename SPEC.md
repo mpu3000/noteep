@@ -50,7 +50,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 ### Levé menu
 
 - Všechny poznámky (All notes)
-- Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat.
+- Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat. Nový štítek jde založit i bez poznámky ikonou na konci řádku „All notes“ a zůstane v menu, dokud ho uživatel nesmaže.
 - Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
 - Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
 - Štítky a barvy v menu nemají mezinadpisy. Úprava štítků se otevírá tužkou u nadpisu, když je štítek otevřený.
@@ -159,13 +159,13 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 ## Ukládání dat na disku
 
-Zdrojem pravdy pro poznámky jsou soubory. Server je při startu načte do paměti, žádný index na disku není. V SQLite (`app.db`) jsou jen účty, sessions, názvy barev, ikony štítků a seznam trvale smazaných poznámek.
+Zdrojem pravdy pro poznámky jsou soubory. Server je při startu načte do paměti, žádný index na disku není. V SQLite (`app.db`) jsou jen účty, sessions, názvy barev, štítky založené bez poznámky, ikony štítků a seznam trvale smazaných poznámek.
 
 ### Struktura složky `/data`
 
 ```
 /data/
-  app.db                          # účty, sessions, 2FA, názvy barev, ikony štítků, trvale smazané poznámky
+  app.db                          # účty, sessions, 2FA, názvy barev, štítky a jejich ikony, trvale smazané poznámky
   app.backup.db                   # denní konzistentní kopie app.db
   secret.key                      # klíč k TOTP tajemstvím (od fáze 4)
   deleted/<user-id>/              # data smazaných uživatelů
@@ -207,7 +207,7 @@ Recept, který chci zkusit:
 - Zápis je atomický: zapsat do dočasného souboru, fsync a pak přejmenovat. Když dojde místo, původní soubor zůstane nedotčený a klient ukáže, že uloženo není.
 - Neznámá pole ve frontmatteru se zachovají.
 - `pin_order` je místo mezi připnutými poznámkami. V souboru je, jen když uživatel pořadí změnil.
-- Štítky jsou jen řetězce ve frontmatteru. Seznam štítků v menu se skládá z načtených poznámek.
+- Štítky jsou jen řetězce ve frontmatteru. Seznam štítků v menu se skládá z načtených poznámek a ze štítků založených v menu, které jsou v `app.db`.
 
 ### Obrázky
 

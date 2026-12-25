@@ -959,6 +959,33 @@ describe('icons of labels', () => {
   })
 })
 
+describe('labels without a note', () => {
+  it('belong to one user and are checked', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const put = (label: unknown, keep: unknown) =>
+      send('PUT', '/api/kept-labels', { label, keep }, { Cookie })
+    const kept = async (Cookie: string) =>
+      (await (await send('GET', '/api/sync', undefined, { Cookie })).json()).keptLabels
+    expect((await put(' Trips  2027 ', true)).status).toBe(204)
+    await put('Trips 2027', true)
+    await put('Home', true)
+    expect(await kept(Cookie)).toEqual(['Home', 'Trips 2027'])
+    expect(await kept(other)).toEqual([])
+    await put('Home', false)
+    expect(await kept(Cookie)).toEqual(['Trips 2027'])
+    for (const [label, keep] of [
+      ['', true],
+      [5, true],
+      ['x'.repeat(101), true],
+      ['x', 'yes'],
+      ['x', undefined],
+    ]) {
+      expect((await put(label, keep)).status).toBe(400)
+    }
+  })
+})
+
 describe('two cards in a row on a phone', () => {
   it('belongs to one user and is checked', async () => {
     const Cookie = await setup()

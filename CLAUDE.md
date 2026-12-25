@@ -21,8 +21,8 @@ and imports with the `.ts` extension.
 - `shared/`: types and rules used on both sides
 - `server/notes/`: `format.ts` (file format), `store.ts` (all file access), `service.ts` (rules for
   edits), `merge.ts` (three-way merge by lines), `history.ts`, `changes.ts` and
-  `live-routes.ts` (tell open pages that something has changed), `looks.ts` (names of colors, icons of
-  labels, layout of cards), `routes.ts`
+  `live-routes.ts` (tell open pages that something has changed), `looks.ts` (names of colors, labels
+  without a note, icons of labels, layout of cards), `routes.ts`
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
   `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)

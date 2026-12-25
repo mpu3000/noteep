@@ -1,8 +1,11 @@
 <script lang="ts">
   import { t } from '../i18n.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
+  import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Icon, { type IconName } from './Icon.svelte'
+  import NewLabel from './NewLabel.svelte'
+  import Popover from './Popover.svelte'
   import UserMenu from './UserMenu.svelte'
 
   interface Props {
@@ -21,6 +24,18 @@
   const unnamed = $derived(colors.filter((color) => !notes.colorNames[color]))
   /** Users are a part of the settings. */
   const current = $derived(hrefTo(route.view.name === 'users' ? { name: 'settings' } : route.view))
+  const addLabel = async (label: string) => {
+    try {
+      if (!notes.labels.includes(label)) await notes.keepLabel(label, true)
+    } catch (error) {
+      return session.notify(session.explain(error))
+    }
+    // A note written there gets the label at once.
+    const view: View = { name: 'label', label }
+    onchoose(view)
+    route.go(view)
+  }
+
   const isCurrent = (view: View) => (hrefTo(view) === current ? 'page' : undefined)
 </script>
 
@@ -33,7 +48,26 @@
 {/snippet}
 
 <nav aria-label={t('menu')}>
-  {@render item({ name: 'notes' }, 'notes', t('viewNotes'))}
+  <!-- The button shares the row, labels are right under it. -->
+  <div class="first" data-row>
+    {@render item({ name: 'notes' }, 'notes', t('viewNotes'))}
+    <div class="new">
+      <Popover icon="newLabel" label={t('newLabel')}>
+        {#snippet children(close)}
+          <div class="field">
+            <NewLabel
+              all={notes.labels}
+              focused
+              onadd={(label) => {
+                close()
+                void addLabel(label)
+              }}
+            />
+          </div>
+        {/snippet}
+      </Popover>
+    </div>
+  </div>
   {#if notes.conflicts.length > 0}
     {@render item({ name: 'conflicts' }, 'warning', t('viewConflicts'), notes.conflicts.length)}
   {/if}
@@ -116,6 +150,20 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .first {
+    position: relative;
+  }
+  .new {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    color: var(--text-muted);
+    transform: translateY(-50%);
+  }
+  /* Icons stand under each other. */
+  .field :global(form) {
+    padding-left: 8px;
   }
   .count {
     flex: none;

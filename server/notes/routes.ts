@@ -89,6 +89,11 @@ export const parsePutRequest = (value: unknown): PutNoteRequest | null => {
   return request.content || request.meta ? request : null
 }
 
+const parseLabel = (value: unknown): string | null => {
+  const [label] = typeof value === 'string' ? cleanLabels([value]) : []
+  return label && label.length <= MAX_LABEL_LENGTH ? label : null
+}
+
 const isText = (value: unknown): value is { title: string; body: string } =>
   isObject(value) &&
   typeof value.title === 'string' &&
@@ -116,6 +121,7 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
       ...notes.sync(id, c.req.query('since')),
       colorNames: looks.colorNames(id),
       labelIcons: looks.labelIcons(id),
+      keptLabels: looks.keptLabels(id),
       twoOnPhone: looks.twoOnPhone(id),
     })
   })
@@ -143,11 +149,24 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
     bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }),
     async (c) => {
       const { label, icon } = (await readJson(c)) ?? {}
-      const [clean] = typeof label === 'string' ? cleanLabels([label]) : []
-      if (!clean || clean.length > MAX_LABEL_LENGTH || !LABEL_ICONS.includes(icon as LabelIcon)) {
+      const clean = parseLabel(label)
+      if (!clean || !LABEL_ICONS.includes(icon as LabelIcon)) {
         return fail(c, 400, 'bad_request')
       }
       looks.setLabelIcon(c.get('user').id, clean, icon as LabelIcon)
+      notes.changes.notify(c.get('user').id)
+      return c.body(null, 204)
+    },
+  )
+
+  app.put(
+    '/kept-labels',
+    bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }),
+    async (c) => {
+      const { label, keep } = (await readJson(c)) ?? {}
+      const clean = parseLabel(label)
+      if (!clean || typeof keep !== 'boolean') return fail(c, 400, 'bad_request')
+      looks.keepLabel(c.get('user').id, clean, keep)
       notes.changes.notify(c.get('user').id)
       return c.body(null, 204)
     },

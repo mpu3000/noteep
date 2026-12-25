@@ -71,6 +71,38 @@ test('labels can be created, filtered, renamed and deleted', async ({ page, app 
   await expect.poll(() => file(app, 'bread')).not.toContain('Groceries')
 })
 
+test('a label can be made in the menu without a note', async ({ page, app }) => {
+  await setup(page, app)
+  const link = (name: string) =>
+    page.getByRole('navigation').getByRole('link', { name, exact: true })
+  await page.getByRole('navigation').getByRole('button', { name: 'New label' }).click()
+  await expect(page.getByRole('textbox', { name: 'New label' })).toBeFocused()
+  await page.keyboard.type('Trips')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trips')
+  await page.reload()
+  await expect(link('Trips')).toBeVisible()
+
+  // A note written there has it, and the label stays without the note too.
+  await write(page, 'pack')
+  await expect.poll(() => file(app, 'pack')).toContain('labels: [Trips]')
+  await act(page, 'pack', 'Delete')
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await expect(link('Trips')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edit labels' }).click()
+  await page.getByRole('dialog').getByRole('textbox').fill('Travel')
+  await page.keyboard.press('Enter')
+  await expect(link('Travel')).toBeVisible()
+  await expect(link('Trips')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Delete the label Travel' }).click()
+  await answer(page, 'Remove label')
+  await expect(link('Travel')).toHaveCount(0)
+  await page.reload()
+  await expect(link('All notes')).toBeVisible()
+  await expect(link('Travel')).toHaveCount(0)
+})
+
 test('joining two labels needs a confirmation', async ({ page, app }) => {
   await setup(page, app)
   for (const label of ['Home', 'Work']) {

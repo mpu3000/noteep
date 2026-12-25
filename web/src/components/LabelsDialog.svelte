@@ -25,7 +25,18 @@
     }
   }
 
+  const keep = async (from: string, to: string | null) => {
+    if (!notes.isLabelKept(from)) return
+    try {
+      if (to) await notes.keepLabel(to, true)
+      await notes.keepLabel(from, false)
+    } catch (error) {
+      session.notify(session.explain(error))
+    }
+  }
+
   const change = (from: string, to: string | null) => {
+    void keep(from, to)
     // A label joined with another one takes its icon, unless that one has none.
     if (to && notes.labelIcon(to) === 'label') void setIcon(to, notes.labelIcon(from))
     void setIcon(from, 'label')

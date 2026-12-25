@@ -15,6 +15,8 @@
   let { icon, label, text = '', atEnd = false, children }: Props = $props()
 
   const MARGIN = 8
+  /** A small button inside a row opens a panel for the whole row. */
+  const ROW = '[data-row]'
   const close = () => panel.hidePopover()
 
   let button: HTMLButtonElement
@@ -23,10 +25,11 @@
 
   /** Below the button, or above it when there is no room, and always inside the window. */
   const place = () => {
-    const anchor = button.getBoundingClientRect()
+    const row = text ? button : button.closest(ROW)
+    const anchor = (row ?? button).getBoundingClientRect()
     // Under a whole row it is as wide as the row, and as far from it as the rows from each other.
-    if (text) panel.style.width = `${anchor.width}px`
-    const gap = text ? 2 : 4
+    if (row) panel.style.width = `${anchor.width}px`
+    const gap = row ? 2 : 4
     const { offsetWidth: width, offsetHeight: height } = panel
     const below = anchor.bottom + gap
     const top = below + height + MARGIN <= innerHeight ? below : anchor.top - height - gap
@@ -68,7 +71,7 @@
     {#if text}<span>{text}</span>{/if}
   </button>
   <div
-    class={['panel', { wide: text }]}
+    class="panel"
     popover="auto"
     role="group"
     aria-label={label}
@@ -133,10 +136,11 @@
     pointer-events: auto;
   }
   /* Icons stand right above the one in the row. */
-  .wide {
+  .row + .panel,
+  :global([data-row]) .panel {
     padding: 4px;
   }
-  .wide :global(.item) {
+  .row + .panel :global(.item) {
     padding-inline: 7px;
   }
   @media (pointer: coarse) {

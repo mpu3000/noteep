@@ -114,6 +114,7 @@ export class NotesStore {
   colorNames = $state.raw<ColorNames>({})
   #labelIcons = $state.raw<[string, LabelIcon][]>([])
   readonly #iconOf = $derived(new Map(this.#labelIcons))
+  #keptLabels = $state.raw<string[]>([])
   /** Two narrow cards in a row on a phone instead of one. */
   twoOnPhone = $state(false)
   /** The choice that the server does not have yet. */
@@ -147,12 +148,11 @@ export class NotesStore {
   /** Notes that wait for a decision between two versions. */
   readonly conflicts: Note[] = $derived(this.all.filter((note) => note.conflict && !note.trashedAt))
 
-  /** Labels exist only on notes, there is no separate list. */
-  readonly labels: string[] = $derived(
-    [...new Set(this.all.filter((note) => !note.trashedAt).flatMap((note) => note.labels))].sort(
-      (a, b) => a.localeCompare(b),
-    ),
-  )
+  /** Labels of notes and those that were made without a note. */
+  readonly labels: string[] = $derived.by(() => {
+    const used = this.all.filter((note) => !note.trashedAt).flatMap((note) => note.labels)
+    return [...new Set([...this.#keptLabels, ...used])].sort((a, b) => a.localeCompare(b))
+  })
 
   /** Colors that some note has, in the order of the palette. */
   readonly colors: Color[] = $derived.by(() => {
@@ -354,6 +354,17 @@ export class NotesStore {
     this.#labelIcons = [...new Map(this.#labelIcons).set(label, icon)]
   }
 
+  isLabelKept(label: string): boolean {
+    return this.#keptLabels.includes(label)
+  }
+
+  /** A kept label stays in the menu without any note. Throws when the server did not save it. */
+  async keepLabel(label: string, keep: boolean): Promise<void> {
+    await this.api.keepLabel(label, keep)
+    const others = this.#keptLabels.filter((other) => other !== label)
+    this.#keptLabels = keep ? [...others, label] : others
+  }
+
   /** Renames a label on all notes, or removes it when `to` is null. */
   changeLabel(from: string, to: string | null) {
     for (const note of this.all) {
@@ -527,6 +538,7 @@ export class NotesStore {
     for (const note of copy.notes) if (!this.#notes.has(note.id)) this.#notes.set(note.id, note)
     this.colorNames = copy.colorNames
     this.#labelIcons = copy.labelIcons
+    this.#keptLabels = copy.keptLabels ?? []
     if (this.#unsentTwoOnPhone === null) this.twoOnPhone = copy.twoOnPhone ?? false
     this.#cursor = copy.cursor
     this.loaded = true
@@ -538,10 +550,12 @@ export class NotesStore {
       await this.#sendTwoOnPhone()
       const answer = await this.api.sync(this.#cursor)
       this.#reached()
-      const { cursor, reset, notes, deleted, colorNames, labelIcons, twoOnPhone } = answer
+      const { cursor, reset, notes, deleted, colorNames, labelIcons, keptLabels, twoOnPhone } =
+        answer
       const lost = reset ? this.#resendLost(answer) : new Set<string>()
       if (!isSame(colorNames, this.colorNames)) this.colorNames = colorNames
       if (!isSame(labelIcons, this.#labelIcons)) this.#labelIcons = labelIcons
+      if (!isSame(keptLabels, this.#keptLabels)) this.#keptLabels = keptLabels
       if (this.#unsentTwoOnPhone === null) this.twoOnPhone = twoOnPhone
       if (reset) {
         const ids = new Set(notes.map((note) => note.id))
@@ -568,6 +582,7 @@ export class NotesStore {
         cursor: isComplete ? cursor : '',
         colorNames,
         labelIcons,
+        keptLabels,
         twoOnPhone: this.twoOnPhone,
       })
       void this.#keepThumbnails()
