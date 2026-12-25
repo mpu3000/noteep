@@ -72,30 +72,3 @@ export const settleTasks = (body: string, indexes: number[]): string => {
   walk(doc.content)
   return serializeMarkdown(doc)
 }
-
-/** A checked item with something unchecked under it stays, nothing unfinished may disappear. */
-const isDone = (item: ListItem): boolean =>
-  item.attrs?.checked === true &&
-  item.content.every(
-    (block) => block.type === 'paragraph' || block.type === 'image' || block.content.every(isDone),
-  )
-
-/** The same text without checked items. */
-export const withoutDone = (doc: Doc): Doc => {
-  const clean = (blocks: Block[]): Block[] =>
-    blocks.flatMap((block): Block[] => {
-      if (block.type === 'paragraph' || block.type === 'image') return [block]
-      const content = block.content
-        .filter((item) => !isDone(item))
-        .map((item) => ({ ...item, content: clean(item.content) }))
-      return content.length > 0 ? [{ ...block, content }] : []
-    })
-  return { ...doc, content: clean(doc.content) }
-}
-
-/** The same text with nothing checked. */
-export const withoutChecks = (doc: Doc): Doc => {
-  const copy = structuredClone(doc)
-  for (const item of taskItems(copy)) item.attrs = { checked: false }
-  return copy
-}

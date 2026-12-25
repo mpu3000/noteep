@@ -2,6 +2,7 @@
   import { Editor } from '@tiptap/core'
   import { TextSelection } from '@tiptap/pm/state'
   import { onMount, tick, untrack, type Snippet } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
   import { attachmentPath, type AttachmentRef } from '../../../shared/attachments.ts'
   import { normalizeBody } from '../../../shared/normalize.ts'
   import type { IconName } from '../components/Icon.svelte'
@@ -20,8 +21,6 @@
     replaceImage,
     type OpenedImage,
   } from './images.ts'
-  import { session } from '../session.svelte.ts'
-  import { taskItems, withoutChecks, withoutDone } from './tasks.ts'
   import { isSafeUrl, parseMarkdown, serializeMarkdown, type Doc } from './markdown.ts'
 
   interface Props {
@@ -56,6 +55,8 @@
     heading,
   }: Props = $props()
 
+  const SCROLL_SPACE = { top: 14, right: 0, bottom: 40, left: 0 }
+
   let element: HTMLElement
   let editor = $state.raw<Editor>()
   /** The text the editor holds. It is saved only after the user changes something. */
@@ -68,9 +69,9 @@
     orderedList: false,
     taskList: false,
   })
-  let hasChecked = $state(false)
-  /** An offer to undo is for the last change only. */
-  let canUndo = false
+  /** On a phone the tools for text take the place of the others, so that all of them can be big. */
+  const phone = new MediaQuery('(pointer: coarse) and (max-width: 640px)')
+  let formatting = $state(false)
   let linkOpen = $state(false)
   let linkUrl = $state('')
   let linkError = $state(false)
@@ -112,29 +113,6 @@
     } else editor.commands.setContent(doc, { emitUpdate: false })
   }
 
-  const findChecked = (editor: Editor) =>
-    taskItems(editor.getJSON() as Doc).some((item) => item.attrs?.checked)
-
-  const forgetUndo = () => {
-    if (canUndo) session.notify('')
-    canUndo = false
-  }
-
-  /** Changes the whole checklist. A phone has no Ctrl+Z, so it can be undone in the message. */
-  const changeList = (change: (doc: Doc) => Doc, text: string) => {
-    const { state, dispatch } = editor!.view
-    const next = editor!.schema.nodeFromJSON(
-      open(serializeMarkdown(change(editor!.getJSON() as Doc))),
-    )
-    const start = state.doc.content.findDiffStart(next.content)
-    const end = state.doc.content.findDiffEnd(next.content)
-    if (start === null || !end) return
-    const overlap = Math.max(0, start - Math.min(end.a, end.b))
-    dispatch(state.tr.replace(start, end.a + overlap, next.slice(start, end.b + overlap)))
-    session.notify(text, { label: t('undo'), run: () => editor?.commands.undo() })
-    canUndo = true
-  }
-
   const insertFiles = async (list: File[], pos: number) => {
     const view = editor!.view
     if (!view.editable) return
@@ -164,9 +142,13 @@
       editable: untrack(() => editable),
       content: open(body),
       injectCSS: false,
-      editorProps: { attributes: { class: 'note-text', 'aria-label': t('bodyPlaceholder') } },
+      editorProps: {
+        attributes: { class: 'note-text', 'aria-label': t('bodyPlaceholder') },
+        // The line that is being written is never in the faded edge.
+        scrollThreshold: SCROLL_SPACE,
+        scrollMargin: SCROLL_SPACE,
+      },
       onUpdate: ({ editor }) => {
-        forgetUndo()
         current = serializeMarkdown(editor.getJSON() as Doc)
         onchange(current)
         adoptImages(editor)
@@ -174,7 +156,6 @@
       onTransaction: ({ editor, transaction }) => {
         // Also sent while the page removes the editor, when no state may change.
         if (transaction.getMeta('blur')) return
-        if (transaction.docChanged) hasChecked = findChecked(editor)
         for (const name of Object.keys(active) as (keyof typeof active)[]) {
           active[name] = editor.isActive(name)
         }
@@ -185,9 +166,7 @@
       created.commands.setTextSelection(created.state.doc.content.size)
     }
     editor = created
-    hasChecked = findChecked(created)
     return () => {
-      forgetUndo()
       settleItems(created.view)
       created.destroy()
     }
@@ -284,15 +263,28 @@
   }
 
   type Tool = { name: IconName & keyof typeof active; run: () => void }
-  const tools: Tool[] = [
+  const textTools: Tool[] = [
     { name: 'bold', run: () => chain().toggleBold().run() },
     { name: 'italic', run: () => chain().toggleItalic().run() },
     { name: 'link', run: openLink },
     { name: 'bulletList', run: () => chain().toggleBulletList().run() },
     { name: 'orderedList', run: () => chain().toggleOrderedList().run() },
-    { name: 'taskList', run: () => chain().toggleTaskList().run() },
   ]
+  const checklist: Tool = { name: 'taskList', run: () => chain().toggleTaskList().run() }
 </script>
+
+{#snippet tool({ name, run }: Tool)}
+  <button
+    class="icon"
+    aria-label={t(name)}
+    title={t(name)}
+    aria-pressed={active[name]}
+    onmousedown={(event) => event.preventDefault()}
+    onclick={run}
+  >
+    <Icon {name} />
+  </button>
+{/snippet}
 
 {#snippet imageButton(name: 'addImage' | 'takePhoto')}
   <label class={['icon', name]} title={t(name)}>
@@ -311,20 +303,26 @@
 
 <div class={['top', { line: editable }]}>
   <div class="toolbar" hidden={!editable}>
-    {#each tools as { name, run } (name)}
+    {#if phone.current}
       <button
         class="icon"
-        aria-label={t(name)}
-        title={t(name)}
-        aria-pressed={active[name]}
+        aria-label={t('textFormat')}
+        title={t('textFormat')}
+        aria-expanded={formatting}
         onmousedown={(event) => event.preventDefault()}
-        onclick={run}
+        onclick={() => (formatting = !formatting)}
       >
-        <Icon {name} />
+        <Icon name="format" />
       </button>
-    {/each}
-    {@render imageButton('addImage')}
-    {@render imageButton('takePhoto')}
+    {/if}
+    {#if !phone.current || formatting}
+      {#each textTools as item (item.name)}{@render tool(item)}{/each}
+    {/if}
+    {#if !phone.current || !formatting}
+      {@render tool(checklist)}
+      {@render imageButton('addImage')}
+      {@render imageButton('takePhoto')}
+    {/if}
   </div>
   {@render close()}
 </div>
@@ -354,17 +352,6 @@
 
 <div class="editor" bind:this={element}></div>
 
-{#if editable && hasChecked}
-  <div class="checked">
-    <button onclick={() => changeList(withoutChecks, t('noticeUnchecked'))}>
-      {t('uncheckAll')}
-    </button>
-    <button onclick={() => changeList(withoutDone, t('noticeCheckedDeleted'))}>
-      {t('deleteChecked')}
-    </button>
-  </div>
-{/if}
-
 <div class="labels"><Labels {labels} onremove={editable ? onremovelabel : undefined} /></div>
 
 {#if opened}
@@ -375,10 +362,14 @@
   .editor {
     /* The text fills the whole place, so a click below it works too. */
     display: grid;
+    /* As high as the text, or its padding would be lost under a long one. */
+    grid-template-rows: minmax(max-content, 1fr);
     grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-height: 120px;
     overflow-y: auto;
+  }
+  .editor > :global(.ProseMirror) {
     padding: 4px 20px 16px;
   }
   .top {
@@ -391,19 +382,14 @@
   .line {
     border-bottom: 1px solid var(--border);
   }
+  .toolbar button[aria-expanded='true'] {
+    background: var(--pressed);
+  }
   .toolbar:not([hidden]) {
     display: flex;
     flex: 1;
     flex-wrap: wrap;
     gap: 2px;
-  }
-  @media (max-width: 400px) {
-    .top {
-      padding-left: 8px;
-    }
-    .toolbar:not([hidden]) {
-      gap: 0;
-    }
   }
   label {
     position: relative;
@@ -433,18 +419,6 @@
       display: none;
     }
   }
-  .checked {
-    display: flex;
-    flex: none;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 0 12px 8px;
-    color: var(--text-muted);
-    font-size: 14px;
-  }
-  .checked button {
-    padding: 5px 8px;
-  }
   .labels:has(:global(li)) {
     padding: 0 20px 12px;
   }
@@ -469,19 +443,33 @@
     color: var(--danger);
     font-size: 14px;
   }
-  /* Eight tools and the closing button in one row, each as big as the screen allows. */
+  @media (pointer: coarse) {
+    /* The text fades at the edges instead of being cut in the middle of a line. */
+    .editor {
+      scroll-padding: 14px 0 40px;
+      mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 32px), transparent);
+    }
+    .editor > :global(.ProseMirror) {
+      padding: 14px 20px 40px;
+    }
+    label {
+      display: grid;
+      place-items: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    label > :global(svg) {
+      width: 24px;
+      height: 24px;
+    }
+  }
+  /* The first and the last icon are as far from the edge as the text. */
   @media (pointer: coarse) and (max-width: 640px) {
     .top {
-      padding: 3px 6px;
+      padding: 4px 10px;
     }
     .toolbar > * {
-      display: grid;
-      flex: 1;
-      place-items: center;
-      min-width: 0;
-      max-width: 44px;
-      height: 44px;
-      padding: 0;
+      width: 48px;
     }
   }
 </style>

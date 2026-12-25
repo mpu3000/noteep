@@ -22,6 +22,10 @@
   --mark-text: #1d2125;
   --focus: light-dark(#0b57a4, #9cc8f7);
   --radius: 6px;
+  /* The bar at the top of the page. */
+  --header: calc(56px + env(safe-area-inset-top));
+  /* Under controls at the bottom of a phone, so that round corners do not cut them. */
+  --bottom: max(12px, env(safe-area-inset-bottom));
   /* What the user has chosen, and the most important button. */
   --accent: var(--text);
   --on-accent: var(--page);
@@ -30,7 +34,6 @@
   --card-border: var(--border);
   --card-shadow: none;
   --bar-border: var(--border);
-  --field: var(--hover);
   --field-border: var(--border-strong);
 }
 
@@ -50,7 +53,6 @@
   --card-border: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 8%));
   --card-shadow: 0 1px 2px rgb(0 0 0 / 7%), 0 2px 6px rgb(0 0 0 / 4%);
   --bar-border: transparent;
-  --field: var(--page);
   --field-border: var(--card-border);
 }
 

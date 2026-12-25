@@ -1,5 +1,6 @@
 <script lang="ts">
   import { closeAround } from '../close-around.ts'
+  import { pullDown } from '../pull-down.ts'
   import { onMount } from 'svelte'
   import type { Note, Resolution, Version } from '../../../shared/types.ts'
   import { api, ApiError, errorText } from '../api.ts'
@@ -78,6 +79,7 @@
   class="window"
   bind:this={dialog}
   {@attach closeAround(onclose)}
+  {@attach pullDown(onclose)}
   aria-labelledby="conflict"
   oncancel={(event) => {
     event.preventDefault()
@@ -251,6 +253,7 @@
     }
     .bottom {
       justify-content: stretch;
+      padding-bottom: calc(4px + var(--bottom));
       margin-top: auto;
     }
     .bottom button {

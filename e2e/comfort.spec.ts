@@ -65,6 +65,30 @@ test('selecting a text up to the outside does not close the note', async ({ page
   await expect(dialog(page)).toHaveCount(0)
 })
 
+test('the search and the field for a new note line up', async ({ page, app }) => {
+  await setup(page, app)
+  const search = (await page.getByRole('search').boundingBox())!
+  const add = (await page.locator('.new').boundingBox())!
+  expect([add.x, add.width, add.height]).toEqual([search.x, search.width, search.height])
+  const icon = async (place: string) =>
+    (await page.locator(`${place} svg`).first().boundingBox())!.x
+  expect(await icon('.new')).toBe(await icon('.search'))
+})
+
+test('the page under an open note stands still', async ({ page, app }) => {
+  await page.setViewportSize({ width: 1000, height: 400 })
+  await setup(page, app)
+  for (let i = 1; i <= 9; i++) await write(page, `note ${i}\nline\nline\nline`)
+  await card(page, 'note 9').click()
+  await page.mouse.move(40, 200)
+  await page.mouse.wheel(0, 300)
+  await page.waitForTimeout(200)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await page.keyboard.press('Escape')
+  await page.mouse.wheel(0, 300)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+})
+
 test('every place opens at the top and a note returns to where it was', async ({ page, app }) => {
   await page.setViewportSize({ width: 390, height: 500 })
   await setup(page, app)
@@ -172,28 +196,6 @@ test('the trash can be emptied', async ({ page, app }) => {
   await expect.poll(async () => (await app.files()).size).toBe(1)
 })
 
-test('a whole checklist can be unchecked or cleaned up', async ({ page, app }) => {
-  await setup(page, app)
-  await page.getByRole('button', { name: 'New checklist' }).click()
-  await page.keyboard.type('one\ntwo\nthree')
-  const items = editor(page).getByRole('listitem')
-  await expect(dialog(page).getByRole('button', { name: 'Uncheck all' })).toHaveCount(0)
-  await items.nth(1).getByRole('checkbox').check()
-  await items.nth(2).getByRole('checkbox').check()
-  await dialog(page).getByRole('button', { name: 'Delete checked' }).click()
-  await expect(items).toHaveText(['one'])
-  await expect.poll(() => app.onlyBody()).toBe('- [ ] one\n')
-  await dialog(page).getByRole('button', { name: 'Undo' }).click()
-  await expect(items).toHaveText(['one', 'two', 'three'])
-  await dialog(page).getByRole('button', { name: 'Uncheck all' }).click()
-  await expect(dialog(page).getByRole('button', { name: 'Uncheck all' })).toHaveCount(0)
-  await expect.poll(() => app.onlyBody()).toBe('- [ ] one\n- [ ] two\n- [ ] three\n')
-  // An offer to undo is gone with the next edit.
-  await items.first().getByText('one').click()
-  await page.keyboard.type('!')
-  await expect(dialog(page).getByRole('button', { name: 'Undo' })).toHaveCount(0)
-})
-
 test('shortcuts are listed after a question mark', async ({ page, app }) => {
   await setup(page, app)
   await page.keyboard.press('?')
@@ -284,6 +286,7 @@ test('styles and black are kept and readable', async ({ page, app }) => {
         ['--text', '--background'],
         ['--text-muted', '--background'],
         ['--text-muted', '--page'],
+        ['--text-muted', '--hover'],
         ['--on-accent', '--accent'],
         ['--on-current', '--current'],
         ['--page', '--danger'],
@@ -403,10 +406,24 @@ test.describe('with a finger', () => {
         touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
       })
     return {
+      touches: (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
+        client.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+        }),
       swipe: async (from: number, to: number, y: number, pause = 150) => {
         await touch('touchStart', from, y)
         for (let step = 1; step <= 8; step++) {
           await touch('touchMove', from + ((to - from) * step) / 8, y)
+          if (pause > 0) await page.waitForTimeout(16)
+        }
+        await page.waitForTimeout(pause)
+        await touch('touchEnd')
+      },
+      pull: async (from: number, to: number, pause = 150) => {
+        await touch('touchStart', 200, from)
+        for (let step = 1; step <= 8; step++) {
+          await touch('touchMove', 200, from + ((to - from) * step) / 8)
           if (pause > 0) await page.waitForTimeout(16)
         }
         await page.waitForTimeout(pause)
@@ -453,6 +470,97 @@ test.describe('with a finger', () => {
     await expect(cards(page)).toHaveCount(2)
   })
 
+  test('an open note is closed by pulling it down', async ({ page, app }) => {
+    await setup(page, app)
+    for (let i = 1; i <= 7; i++) await write(page, `note ${i}\nline\nline\nline`)
+    const lines = Array.from({ length: 60 }, (_, i) => `row ${i}`).join('\n')
+    await write(page, lines)
+    const { pull } = await finger(page)
+    const top = () => page.evaluate(() => scrollY)
+
+    await expect(card(page, 'note 7').locator('.body')).toHaveCSS('font-size', '15px')
+    await card(page, 'note 7').getByRole('button', { name: /^Open/ }).tap()
+    // Smaller text would make an iPhone zoom in.
+    await expect(dialog(page).locator('.ProseMirror')).toHaveCSS('font-size', '16px')
+    // Up there is nothing to scroll to and the page underneath stays.
+    await pull(600, 200)
+    await expect(dialog(page)).toBeVisible()
+    expect(await top()).toBe(0)
+    // Too short, so it returns.
+    await pull(300, 380)
+    await expect(dialog(page)).toBeVisible()
+    expect((await dialog(page).boundingBox())!.y).toBe(0)
+    await pull(300, 600)
+    await expect(dialog(page)).toHaveCount(0)
+    expect(await top()).toBe(0)
+
+    // In a long note a finger scrolls first.
+    await card(page, 'row 0').getByRole('button', { name: /^Open/ }).tap()
+    const scroller = dialog(page).locator('.editor')
+    await pull(600, 200)
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100)
+    await pull(300, 420)
+    await expect(dialog(page)).toBeVisible()
+    await scroller.evaluate((element) => element.scrollTo(0, 0))
+    await pull(300, 600)
+    await expect(dialog(page)).toHaveCount(0)
+
+    // An empty note goes away without a trace, and a flick is enough.
+    await page.getByRole('button', { name: 'Take a note…' }).tap()
+    await expect(dialog(page)).toBeVisible()
+    await pull(300, 440, 0)
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(cards(page)).toHaveCount(8)
+  })
+
+  test('controls stay away from round corners and are big enough', async ({ page, app }) => {
+    await setup(page, app)
+    await write(page, 'note\nline')
+    const cdp = await page.context().newCDPSession(page)
+    const insets = { top: 0, right: 0, bottom: 34, left: 0 }
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
+    const text = card(page, 'note').locator('.body')
+    await expect(text).toHaveCSS('font-size', '15px')
+    await page.getByRole('button', { name: 'Two cards in a row' }).tap()
+    await expect(text).toHaveCSS('font-size', '15px')
+    for (const name of ['Take a note…', 'New checklist']) {
+      const box = (await page.getByRole('button', { name }).boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(800 - 34)
+    }
+
+    await card(page, 'note').getByRole('button', { name: /^Open/ }).tap()
+    const note = dialog(page)
+    for (const icon of await note.locator('button.icon, label.icon').all()) {
+      const box = (await icon.boundingBox())!
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+      expect(box.x).toBeGreaterThanOrEqual(8)
+      expect(box.x + box.width).toBeLessThanOrEqual(382)
+      expect(box.y + box.height).toBeLessThanOrEqual(800 - 34)
+      expect((await icon.locator('svg').boundingBox())!.width).toBe(24)
+    }
+
+    // The tools for text take the place of the others and return it.
+    await editor(page).getByText('note').tap()
+    await page.keyboard.press('Control+A')
+    await expect(note.getByRole('button', { name: 'Bold' })).toHaveCount(0)
+    await note.getByRole('button', { name: 'Text format' }).tap()
+    await note.getByRole('button', { name: 'Bold' }).tap()
+    await expect(note.getByRole('button', { name: 'Checklist' })).toHaveCount(0)
+    await expect.poll(() => app.onlyBody()).toContain('**note')
+    await note.getByRole('button', { name: 'Text format' }).tap()
+    await expect(note.getByRole('button', { name: 'Checklist' })).toBeVisible()
+  })
+
+  test('a line being written is not in the faded edge', async ({ page, app }) => {
+    await setup(page, app)
+    await page.getByRole('button', { name: 'Take a note…' }).tap()
+    for (let i = 0; i < 40; i++) await page.keyboard.type(`${i}\n`)
+    await page.keyboard.type('last')
+    const line = (await editor(page).getByText('last').boundingBox())!
+    const box = (await dialog(page).locator('.editor').boundingBox())!
+    expect(box.y + box.height - line.y - line.height).toBeGreaterThanOrEqual(30)
+  })
+
   test('holding a card starts a selection', async ({ page, app }) => {
     await setup(page, app)
     for (const text of ['one', 'two', 'three']) await write(page, text)
@@ -489,7 +597,38 @@ test.describe('with a finger', () => {
     await images.first().tap()
     const viewer = page.getByRole('dialog', { name: 'Image' })
     await expect(viewer.getByText('1 / 2')).toBeVisible()
-    const { swipe } = await finger(page)
+    await expect(viewer.getByRole('button', { name: 'Remove image' })).not.toBeFocused()
+
+    // Two fingers enlarge only the image.
+    const { swipe, touches } = await finger(page)
+    const image = viewer.locator('img').first()
+    const width = async () => Math.round((await image.boundingBox())!.width)
+    const left = async () => Math.round((await image.boundingBox())!.x)
+    const pinch = async (from: number, to: number) => {
+      const both = (half: number): [number, number][] => [
+        [195 - half, 400],
+        [195 + half, 400],
+      ]
+      await touches('touchStart', both(from))
+      for (let i = 1; i <= 6; i++) await touches('touchMove', both(from + ((to - from) * i) / 6))
+      await touches('touchEnd', [])
+    }
+    await pinch(40, 120)
+    expect(await width()).toBe(1170)
+    expect(await page.evaluate(() => visualViewport!.scale)).toBe(1)
+    // One finger moves it, up to its edge and never to the next one.
+    const before = await left()
+    await swipe(300, 200, 400)
+    expect(await left()).toBe(before - 100)
+    for (let i = 0; i < 4; i++) await swipe(350, 30, 400, 0)
+    expect(await left()).toBe(390 - 1170)
+    await expect(viewer.getByText('1 / 2')).toBeVisible()
+    // A tap or two fingers bring back the whole one and browsing works again.
+    await viewer.tap({ position: { x: 200, y: 400 } })
+    await expect.poll(width).toBe(390)
+    await pinch(40, 120)
+    await pinch(120, 30)
+    await expect.poll(width).toBe(390)
     await swipe(330, 60, 400, 0)
     await expect(viewer.getByText('2 / 2')).toBeVisible()
     await page.goBack()

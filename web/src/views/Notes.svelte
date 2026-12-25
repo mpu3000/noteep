@@ -339,7 +339,10 @@
       >
         <Icon name="close" />
       </button>
-      <p role="status">{t('selected', { count: chosen.length })}</p>
+      <!-- Next to six buttons there is no room for more. -->
+      <p role="status">
+        {phone.current ? chosen.length : t('selected', { count: chosen.length })}
+      </p>
       <NoteActions {notes} list={chosen} onmoved={() => selected.clear()} />
     </div>
   {/if}
@@ -383,7 +386,7 @@
     {:else}
       {#if canCreate && !isSearching}
         <div class="new">
-          <button class="text" onclick={() => create()}>{t('takeNote')}</button>
+          <button class="text" onclick={() => create()}><Icon name="add" />{t('takeNote')}</button>
           <button
             class="icon"
             aria-label={t('newChecklist')}
@@ -480,8 +483,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 56px;
-    padding: 0 16px;
+    height: var(--header);
+    padding: env(safe-area-inset-top) 16px 0;
     border-bottom: 1px solid var(--bar-border);
     background: var(--background);
   }
@@ -492,7 +495,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 8px;
+    padding: env(safe-area-inset-top) 8px 0;
     background: var(--background);
   }
   .selection p {
@@ -572,17 +575,19 @@
   }
   aside {
     position: fixed;
-    top: 56px;
+    top: var(--header);
     bottom: 0;
     left: 0;
-    width: 248px;
+    box-sizing: content-box;
+    width: 247px;
+    padding-left: env(safe-area-inset-left);
     border-right: 1px solid var(--bar-border);
     background: var(--background);
     overflow-y: auto;
   }
   .shade {
     position: fixed;
-    inset: 56px 0 0;
+    inset: var(--header) 0 0;
     z-index: 3;
     background: rgb(0 0 0 / 45%);
     opacity: 0;
@@ -625,7 +630,7 @@
     }
   }
   main {
-    padding: 24px 16px 96px;
+    padding: 24px 16px calc(96px + env(safe-area-inset-bottom));
   }
   .page {
     max-width: 1600px;
@@ -647,8 +652,9 @@
     display: flex;
     align-items: center;
     max-width: 560px;
-    margin: 0 auto 32px;
-    padding-right: 6px;
+    height: 44px;
+    margin: 0 auto 28px;
+    padding-right: 3px;
     border: 1px solid var(--field-border);
     border-radius: var(--radius);
     background: var(--page);
@@ -656,8 +662,14 @@
     color: var(--text-muted);
   }
   .new .text {
+    display: flex;
     flex: 1;
-    padding: 12px 16px;
+    align-items: center;
+    align-self: stretch;
+    /* The icon and the text are right under those in the search. */
+    gap: 10px;
+    min-height: 0;
+    padding: 0 10px;
     text-align: left;
     cursor: text;
   }
@@ -666,8 +678,8 @@
   }
   .add {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(8px + var(--bottom));
     z-index: 2;
     display: grid;
     place-items: center;
@@ -680,8 +692,8 @@
   }
   .checklist,
   .checklist:hover {
-    right: 80px;
-    bottom: 20px;
+    right: calc(80px + env(safe-area-inset-right));
+    bottom: calc(12px + var(--bottom));
     width: 48px;
     height: 48px;
     border-color: var(--border-strong);
@@ -698,7 +710,7 @@
       display: none;
     }
     .raised {
-      --notice-bottom: 84px;
+      --notice-bottom: calc(76px + var(--bottom));
     }
   }
   .heading {

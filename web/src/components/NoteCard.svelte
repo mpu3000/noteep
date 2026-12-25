@@ -45,7 +45,7 @@
   const MAX_LENGTH = 2000
   /** Letters that fit in a line of a card. */
   const PER_LINE = 32
-  const PER_NARROW_LINE = 20
+  const PER_NARROW_LINE = 19
   const TASK = /^\s*[-*+] \[[ xX]\] /gm
 
   const MAX_IMAGES = 4
@@ -87,7 +87,7 @@
   )
 </script>
 
-<article data-id={note.id} data-color={note.color} class={{ narrow, selected, selecting }}>
+<article data-id={note.id} data-color={note.color} class={{ selected, selecting }}>
   <button
     class="open"
     aria-label={t(selecting ? 'selectNote' : 'openNote', { title: name })}
@@ -350,11 +350,8 @@
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
-    article:not(.narrow) .body {
-      font-size: 16px;
-    }
-    article:not(.narrow) h2 {
-      font-size: 17px;
+    .body {
+      font-size: 15px;
     }
     /* The whole row on the left belongs to the box, up to the edge of the card. */
     .body :global(input:enabled::before) {
@@ -366,13 +363,7 @@
       margin-top: 6px;
     }
     .body :global(.tasks > li > div > p) {
-      padding: 4px 0;
-    }
-    .narrow .body :global(.tasks input) {
-      margin-top: 4.5px;
-    }
-    .narrow .body :global(input:enabled::before) {
-      inset: -4.5px -10px -4.5px -12px;
+      padding: 4.75px 0;
     }
   }
   /* With a mouse they hang below the card, so they take no space until they are needed. */

@@ -66,11 +66,11 @@
     min-width: 0;
     max-width: 560px;
     margin-inline: auto;
-    height: 40px;
+    height: 44px;
     padding-left: 12px;
     border-radius: var(--radius);
-    background: var(--field);
-    box-shadow: var(--card-shadow);
+    /* A part of the bar. The field for a new note looks like a card instead. */
+    background: var(--hover);
     color: var(--text-muted);
   }
   .search:focus-within {
@@ -89,10 +89,9 @@
     text-overflow: ellipsis;
     appearance: none;
   }
-  @media (pointer: coarse) {
-    .search {
-      height: 44px;
-    }
+  input::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
   }
   input::-webkit-search-cancel-button {
     display: none;

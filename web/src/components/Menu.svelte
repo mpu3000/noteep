@@ -95,7 +95,7 @@
     flex-direction: column;
     gap: 2px;
     min-height: 100%;
-    padding: 12px;
+    padding: 12px 12px var(--bottom);
   }
   a {
     display: flex;

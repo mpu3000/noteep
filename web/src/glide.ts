@@ -54,6 +54,8 @@ const copyOf = (dialog: HTMLElement) => {
     left: `${box.left}px`,
     width: `${box.width}px`,
     height: `${box.height}px`,
+    // The note may have been pulled down, `box` counts with that.
+    transform: 'none',
   })
   // A copy has only what is written in the page, not what was typed or scrolled.
   const fields = copy.querySelectorAll('input')

@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdown, serializeMarkdown } from './markdown.ts'
-import {
-  settleTasks,
-  taskItems,
-  taskText,
-  toggleTask,
-  withoutChecks,
-  withoutDone,
-} from './tasks.ts'
+import { parseMarkdown } from './markdown.ts'
+import { settleTasks, taskItems, taskText, toggleTask } from './tasks.ts'
 
 const body = `# kept
 
@@ -65,15 +58,5 @@ describe('checklists on cards', () => {
     expect(texts(settleTasks(list, [4, 3]))).toBe('adebc')
     // Nothing checked is above it.
     expect(settleTasks(list, [0])).toBe(list)
-  })
-
-  it('removes checked items, but nothing unfinished', () => {
-    const list = '- [x] a\n- [x] b\n  - [ ] open\n  - [x] done\n- [ ] c\n  - [x] only'
-    const clean = (body: string) => serializeMarkdown(withoutDone(parseMarkdown(body)))
-    expect(clean(list)).toBe('- [x] b\n  - [ ] open\n- [ ] c')
-    expect(clean('text\n\n- [x] a\n- [x] b')).toBe('text')
-    expect(serializeMarkdown(withoutChecks(parseMarkdown(list)))).toBe(
-      list.replaceAll('[x]', '[ ]'),
-    )
   })
 })

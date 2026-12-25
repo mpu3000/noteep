@@ -21,7 +21,22 @@ html {
   line-height: 1.5;
 }
 
+/* The page under a window stands still, and does not get wider without its scrollbar. */
+html {
+  scrollbar-gutter: stable;
+}
+
+html:has(dialog:modal) {
+  overflow: hidden;
+  /* The place of the scrollbar, which the backdrop does not cover. */
+  background: color-mix(in srgb, var(--background), #000 45%);
+}
+
 body {
+  min-height: 100dvh;
+  /* Round corners and cutouts of a phone. The top and the bottom are up to what is there. */
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
   background: var(--background);
   color: var(--text);
 }
@@ -84,7 +99,12 @@ button.icon {
 
   button.icon {
     min-width: 44px;
-    padding: 12px;
+    padding: 9px;
+  }
+
+  button.icon > svg {
+    width: 24px;
+    height: 24px;
   }
 }
 
@@ -102,7 +122,7 @@ dialog::backdrop {
 
 /* A note and what belongs to it. On a phone it takes the whole screen. */
 dialog.window {
-  width: min(var(--width), calc(100vw - 32px));
+  width: min(var(--width), 100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
   max-width: none;
   max-height: 84dvh;
   /* Fixed at the top, so a growing note does not move the text that is being written. */
@@ -115,9 +135,15 @@ dialog.window {
     height: 100dvh;
     max-height: none;
     margin: 0;
+    padding-top: env(safe-area-inset-top);
     border: 0;
     border-radius: 0;
   }
+}
+
+/* It is a card again while a finger pulls it down. */
+dialog.window[data-pulled] {
+  border-radius: 16px;
 }
 
 /* The tick is drawn from left to right. */
@@ -409,12 +435,13 @@ li[data-drag='moved'] {
 }
 
 @media (pointer: coarse) {
+  /* Smaller text would make an iPhone zoom in. */
   .ProseMirror {
-    font-size: 17px;
+    font-size: 16px;
   }
 
   .ProseMirror li[data-checked] > div > p {
-    padding: 6px 0;
+    padding: 7px 0;
   }
 
   /* From the edge of the screen to the text, as high as the row. */

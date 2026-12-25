@@ -30,7 +30,7 @@
   [role='status'] {
     position: fixed;
     right: 16px;
-    bottom: var(--notice-bottom, 16px);
+    bottom: var(--notice-bottom, calc(4px + var(--bottom)));
     left: 16px;
     z-index: 3;
     max-width: 480px;

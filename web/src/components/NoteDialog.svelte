@@ -1,5 +1,6 @@
 <script lang="ts">
   import { closeAround } from '../close-around.ts'
+  import { pullDown } from '../pull-down.ts'
   import { onMount, untrack } from 'svelte'
   import type { AttachmentRef } from '../../../shared/attachments.ts'
   import { MAX_TITLE_LENGTH, type NoteMeta } from '../../../shared/types.ts'
@@ -119,6 +120,7 @@
   class="window note"
   bind:this={dialog}
   {@attach closeAround(onclose)}
+  {@attach pullDown(onclose)}
   tabindex="-1"
   data-color={note?.color ?? initialMeta?.color ?? 'default'}
   aria-label={t('noteDialog')}
@@ -269,16 +271,22 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  @media (pointer: coarse) {
+    .title {
+      padding-bottom: 0;
+      font-size: 19px;
+    }
+  }
   @media (max-width: 640px) {
     dialog {
       /* Above the bar with actions. */
-      --notice-bottom: 64px;
+      --notice-bottom: calc(60px + var(--bottom));
     }
     .content {
       height: 100%;
     }
     .bottom {
-      padding: 3px 6px 3px 16px;
+      padding: 4px 10px var(--bottom) 20px;
     }
   }
 </style>
