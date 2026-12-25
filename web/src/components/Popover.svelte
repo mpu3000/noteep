@@ -57,6 +57,7 @@
   }}
 >
   <button
+    type="button"
     class={text ? 'row' : 'icon'}
     bind:this={button}
     aria-label={label}

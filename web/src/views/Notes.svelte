@@ -3,9 +3,7 @@
   import { onMount } from 'svelte'
   import { newId } from '../../../shared/ids.ts'
   import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
-  import ColorNameDialog from '../components/ColorNameDialog.svelte'
   import Icon from '../components/Icon.svelte'
-  import LabelsDialog from '../components/LabelsDialog.svelte'
   import Menu from '../components/Menu.svelte'
   import NoteCard from '../components/NoteCard.svelte'
   import NoteDialog from '../components/NoteDialog.svelte'
@@ -13,6 +11,7 @@
   import SaveStatus from '../components/SaveStatus.svelte'
   import SearchField from '../components/SearchField.svelte'
   import UserSettings from '../components/UserSettings.svelte'
+  import ViewTitle from '../components/ViewTitle.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
   import { reorder } from '../reorder.ts'
@@ -32,8 +31,6 @@
   let scrollY = $state(0)
   /** The field for a new note is out of sight. */
   const scrolled = $derived(scrollY > 80)
-  let editingLabels = $state(false)
-  let namingColor = $state(false)
   let query = $state('')
   const words = $derived(searchWords(query))
   const isSearching = $derived(query.trim() !== '')
@@ -254,29 +251,10 @@
           </button>
         </div>
       {/if}
-      {#if heading}
-        <div class="heading">
-          <h1>{heading}</h1>
-          {#if route.view.name === 'label' && notes.labels.includes(route.view.label)}
-            <button
-              class="icon"
-              aria-label={t('editLabels')}
-              title={t('editLabels')}
-              onclick={() => (editingLabels = true)}
-            >
-              <Icon name="edit" />
-            </button>
-          {:else if route.view.name === 'color'}
-            <button
-              class="icon"
-              aria-label={t('nameColor')}
-              title={t('nameColor')}
-              onclick={() => (namingColor = true)}
-            >
-              <Icon name="edit" />
-            </button>
-          {/if}
-        </div>
+      {#if route.view.name === 'label' || route.view.name === 'color'}
+        <ViewTitle {notes} view={route.view} />
+      {:else if heading}
+        <div class="heading"><h1>{heading}</h1></div>
       {/if}
       {#if route.view.name === 'trash'}
         <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
@@ -331,12 +309,6 @@
 {#if route.noteId && (notes.loaded || route.openedHere)}
   <NoteDialog {notes} id={route.noteId} {initialMeta} {checklist} onclose={() => route.close()} />
 {/if}
-
-{#if namingColor && route.view.name === 'color'}
-  <ColorNameDialog {notes} color={route.view.color} onclose={() => (namingColor = false)} />
-{/if}
-
-{#if editingLabels}<LabelsDialog {notes} onclose={() => (editingLabels = false)} />{/if}
 
 {#if !route.noteId}<div class={{ raised: canCreate }}><Notice /></div>{/if}
 

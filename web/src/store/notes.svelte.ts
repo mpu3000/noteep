@@ -115,6 +115,8 @@ export class NotesStore {
   #labelIcons = $state.raw<[string, LabelIcon][]>([])
   readonly #iconOf = $derived(new Map(this.#labelIcons))
   #keptLabels = $state.raw<string[]>([])
+  /** Grows with every change of colors and labels made here. */
+  #looksVersion = 0
   /** Two narrow cards in a row on a phone instead of one. */
   twoOnPhone = $state(false)
   /** The choice that the server does not have yet. */
@@ -351,6 +353,7 @@ export class NotesStore {
   /** Throws when the server did not save it. */
   async setLabelIcon(label: string, icon: LabelIcon): Promise<void> {
     await this.api.setLabelIcon(label, icon)
+    this.#looksVersion++
     this.#labelIcons = [...new Map(this.#labelIcons).set(label, icon)]
   }
 
@@ -361,6 +364,7 @@ export class NotesStore {
   /** A kept label stays in the menu without any note. Throws when the server did not save it. */
   async keepLabel(label: string, keep: boolean): Promise<void> {
     await this.api.keepLabel(label, keep)
+    this.#looksVersion++
     const others = this.#keptLabels.filter((other) => other !== label)
     this.#keptLabels = keep ? [...others, label] : others
   }
@@ -396,6 +400,7 @@ export class NotesStore {
   /** An empty name brings back the usual one. Throws when the server did not save it. */
   async renameColor(color: Color, name: string): Promise<void> {
     await this.api.renameColor(color, name)
+    this.#looksVersion++
     const clean = name.trim().replace(/\s+/g, ' ')
     this.colorNames = { ...this.colorNames, [color]: clean || undefined }
   }
@@ -548,14 +553,20 @@ export class NotesStore {
     await (this.#opening ??= this.#open())
     try {
       await this.#sendTwoOnPhone()
+      const looksVersion = this.#looksVersion
       const answer = await this.api.sync(this.#cursor)
       this.#reached()
-      const { cursor, reset, notes, deleted, colorNames, labelIcons, keptLabels, twoOnPhone } =
-        answer
+      const { cursor, reset, notes, deleted, twoOnPhone } = answer
       const lost = reset ? this.#resendLost(answer) : new Set<string>()
-      if (!isSame(colorNames, this.colorNames)) this.colorNames = colorNames
-      if (!isSame(labelIcons, this.#labelIcons)) this.#labelIcons = labelIcons
-      if (!isSame(keptLabels, this.#keptLabels)) this.#keptLabels = keptLabels
+      if (looksVersion === this.#looksVersion) {
+        const { colorNames, labelIcons, keptLabels } = answer
+        if (!isSame(colorNames, this.colorNames)) this.colorNames = colorNames
+        if (!isSame(labelIcons, this.#labelIcons)) this.#labelIcons = labelIcons
+        if (!isSame(keptLabels, this.#keptLabels)) this.#keptLabels = keptLabels
+      } else {
+        // Changed here while the answer was on its way, so it may be older.
+        this.#syncAgain()
+      }
       if (this.#unsentTwoOnPhone === null) this.twoOnPhone = twoOnPhone
       if (reset) {
         const ids = new Set(notes.map((note) => note.id))
@@ -580,9 +591,9 @@ export class NotesStore {
         notes: received,
         deleted,
         cursor: isComplete ? cursor : '',
-        colorNames,
-        labelIcons,
-        keptLabels,
+        colorNames: this.colorNames,
+        labelIcons: this.#labelIcons,
+        keptLabels: this.#keptLabels,
         twoOnPhone: this.twoOnPhone,
       })
       void this.#keepThumbnails()

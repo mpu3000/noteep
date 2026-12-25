@@ -53,10 +53,10 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat. Nový štítek jde založit i bez poznámky rovnou v menu: v místě pod štítky se po najetí myší objeví linka s plusem (na telefonu je vidět stále), klepnutí z ní udělá řádek pro psaní. Takový štítek zůstane v menu, dokud ho uživatel nesmaže.
 - Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
 - Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
-- Štítky a barvy v menu nemají mezinadpisy. Úprava štítků se otevírá tužkou u nadpisu, když je štítek otevřený.
+- Štítky a barvy v menu nemají mezinadpisy. Otevřený štítek se upravuje tužkou u nadpisu: nadpis se změní na políčko a vedle něj je výběr ikony a smazání. Okno se všemi štítky není.
 - Barvy: kliknutí na barvu filtruje. Druhé kliknutí na barvu poznámky ji zase odbarví. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
-- Štítku jde v úpravě štítků vybrat ikonu z pevné sady. Ukazuje se v menu, patří uživateli a platí na všech zařízeních.
-- Barvu jde pojmenovat tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
+- Štítku jde při úpravě vybrat ikonu z pevné sady. Ukazuje se v menu, patří uživateli a platí na všech zařízeních.
+- Barvu jde pojmenovat stejně, tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
 - Archiv a Koš
 - Nastavení a pod ním úplně dole přihlášený uživatel. Klepnutí na něj nabídne vzhled, správu uživatelů (jen adminovi) a odhlášení.
 - Na mobilu se menu skrývá za hamburger. Otevře se i tahem prstu doprava kdekoli na obrazovce a tahem doleva se zavře. Samotný okraj nestačí, telefony ho používají pro krok zpět.

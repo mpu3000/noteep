@@ -156,3 +156,33 @@ it.each(Array.from({ length: 24 }, (_, i) => i + 1))(
     for (const store of devices) await store.forget()
   },
 )
+
+it('an answer older than a change of labels does not take the change back', async () => {
+  const store = device('a')
+  await store.keepLabel('Trips', true)
+  await store.sync()
+
+  // The server answers before the change, but the answer arrives after it.
+  const request = globalThis.fetch
+  let arrive = () => {}
+  const held = new Promise<void>((resolve) => (arrive = resolve))
+  let isAnswered = () => {}
+  const answered = new Promise<void>((resolve) => (isAnswered = resolve))
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    const response = await request(path, init)
+    if (path.startsWith('/api/sync')) {
+      isAnswered()
+      await held
+    }
+    return response
+  })
+  const syncing = store.sync()
+  await answered
+  await store.keepLabel('Travel', true)
+  await store.keepLabel('Trips', false)
+  arrive()
+  await syncing
+  expect(store.labels).toEqual(['Travel'])
+  await store.sync()
+  expect(store.labels).toEqual(['Travel'])
+})

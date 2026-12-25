@@ -9,6 +9,7 @@
 <div>
   {#each LABEL_ICONS as icon (icon)}
     <button
+      type="button"
       class="icon"
       aria-label={t(`icon_${icon}`)}
       title={t(`icon_${icon}`)}
