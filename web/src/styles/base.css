@@ -141,6 +141,17 @@ dialog.window {
   }
 }
 
+/* The notes around it step back. A phone shows the window alone and the blur would slow it down. */
+@media not ((pointer: coarse) or (max-width: 640px)) {
+  dialog.window {
+    box-shadow: 0 16px 48px rgb(0 0 0 / 35%);
+  }
+
+  dialog.window::backdrop {
+    backdrop-filter: blur(4px);
+  }
+}
+
 /* It is a card again while a finger pulls it down. */
 dialog.window[data-pulled] {
   border-radius: 16px;

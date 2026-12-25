@@ -80,6 +80,10 @@ test('the page under an open note stands still', async ({ page, app }) => {
   await setup(page, app)
   for (let i = 1; i <= 9; i++) await write(page, `note ${i}\nline\nline\nline`)
   await card(page, 'note 9').click()
+  const blur = await dialog(page).evaluate(
+    (element) => getComputedStyle(element, '::backdrop').backdropFilter,
+  )
+  expect(blur).toBe('blur(4px)')
   await page.mouse.move(40, 200)
   await page.mouse.wheel(0, 300)
   await page.waitForTimeout(200)

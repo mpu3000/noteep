@@ -19,9 +19,10 @@ const asCard = (note: DOMRect, card: DOMRect, radius: string): Keyframe => {
     clipPath: `inset(0 0 ${hidden}px round ${radius})`,
   }
 }
+/** With the shadow around it. */
 const asNote = (radius: string): Keyframe => ({
   transform: 'none',
-  clipPath: `inset(0 round ${radius})`,
+  clipPath: `inset(-64px round ${radius})`,
 })
 
 /** An opened note grows from its card. */
