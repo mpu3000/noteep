@@ -161,7 +161,6 @@
   "emptySearch": "Nothing found",
   "history": "Older versions",
   "historyEmpty": "There are no older versions yet. The text is kept before you change it, at most once a minute.",
-  "historyCompare": "Compare with the current note",
   "historySame": "Same as the current note",
   "historyBroken": "The file of this version is damaged, so it cannot be restored. This is its content.",
   "restoreVersion": "Restore this version",

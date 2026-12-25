@@ -12,7 +12,6 @@ declare global {
 const THEME_KEY = 'noteep:theme'
 const LOOK_KEY = 'noteep:look'
 const LANGUAGE_KEY = 'noteep:language'
-const COMPARE_KEY = 'noteep:whole-versions'
 
 const read = (key: string) => {
   try {
@@ -35,7 +34,6 @@ const write = (key: string, value: string | null) => {
 class Settings {
   #theme = $state<Theme>('system')
   #look = $state<Look>('default')
-  #compareVersions = $state(read(COMPARE_KEY) === null)
   readonly language = read(LANGUAGE_KEY)
 
   constructor() {
@@ -61,16 +59,6 @@ class Settings {
     this.#look = look
     write(LOOK_KEY, look === 'default' ? null : look)
     applyLook(this.#theme, look)
-  }
-
-  /** Older versions show what is different, or just the version itself. */
-  get compareVersions() {
-    return this.#compareVersions
-  }
-
-  set compareVersions(value: boolean) {
-    this.#compareVersions = value
-    write(COMPARE_KEY, value ? null : '1')
   }
 
   /** Null follows the browser. Texts are read once, so the page starts again. */

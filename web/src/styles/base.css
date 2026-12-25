@@ -32,6 +32,11 @@ html:has(dialog:modal) {
   background: color-mix(in srgb, var(--background), #000 45%);
 }
 
+/* One window above another. */
+html:has(dialog:modal ~ dialog:modal, dialog:modal dialog:modal) {
+  background: color-mix(in srgb, var(--background), #000 70%);
+}
+
 body {
   min-height: 100dvh;
   /* Round corners and cutouts of a phone. The top and the bottom are up to what is there. */
@@ -110,8 +115,10 @@ button.icon {
 
 dialog {
   padding: 0;
-  border: 1px solid var(--border-strong);
+  /* What is behind it is darker, so only a dark window needs an edge, a faint one. */
+  border: 1px solid light-dark(transparent, rgb(255 255 255 / 14%));
   border-radius: var(--radius);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 35%);
   background: var(--surface);
   color: var(--text);
 }
@@ -143,10 +150,6 @@ dialog.window {
 
 /* The notes around it step back. A phone shows the window alone and the blur would slow it down. */
 @media not ((pointer: coarse) or (max-width: 640px)) {
-  dialog.window {
-    box-shadow: 0 16px 48px rgb(0 0 0 / 35%);
-  }
-
   dialog.window::backdrop {
     backdrop-filter: blur(4px);
   }

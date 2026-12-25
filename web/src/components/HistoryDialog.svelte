@@ -2,13 +2,12 @@
   import { closeAround } from '../close-around.ts'
   import { pullDown } from '../pull-down.ts'
   import { onMount } from 'svelte'
+  import { normalizeBody, normalizeTitle } from '../../../shared/normalize.ts'
   import type { Note, Version } from '../../../shared/types.ts'
   import { api, errorText } from '../api.ts'
-  import { diffNotes } from '../diff.ts'
   import { formatDayTime, t } from '../i18n.ts'
   import { route } from '../route.svelte.ts'
   import { session } from '../session.svelte.ts'
-  import { settings } from '../settings.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Icon from './Icon.svelte'
   import NoteBody from './NoteBody.svelte'
@@ -21,17 +20,11 @@
   let busy = $state(false)
   let error = $state('')
 
-  const compared = $derived(
-    versions?.map((version) => {
-      const lines = version.broken ? [] : diffNotes(note, version)
-      const count = (change: string) => lines.filter((line) => line.change === change).length
-      const [added, removed] = [count('added'), count('removed')]
-      const isSame = !version.broken && added + removed === 0
-      return { version, lines, added, removed, isSame }
-    }),
-  )
-  const current = $derived(compared?.find(({ version }) => version.id === selected))
-  const signs = { same: '', added: '+', removed: '−' }
+  const shown = $derived(versions?.find(({ id }) => id === selected))
+  const isCurrent = ({ title, body, broken }: Version) =>
+    !broken &&
+    normalizeTitle(title) === normalizeTitle(note.title) &&
+    normalizeBody(body) === normalizeBody(note.body)
 
   /** The text before restoring is the newest version. */
   const undo = async (id: string) => {
@@ -91,54 +84,32 @@
       </button>
     </div>
 
-    {#if compared?.length}
+    {#if versions?.length}
       <div class="columns">
         <ul class="versions">
-          {#each compared as { version: { id, updated }, added, removed, isSame } (id)}
+          {#each versions as version (version.id)}
             <li>
               <button
-                class={{ current: isSame }}
-                title={isSame ? t('historySame') : undefined}
-                aria-current={id === selected}
+                class={{ current: isCurrent(version) }}
+                title={isCurrent(version) ? t('historySame') : undefined}
+                aria-current={version.id === selected}
                 onclick={() => {
-                  selected = id
+                  selected = version.id
                   error = ''
                 }}
               >
-                <span>{formatDayTime(updated)}</span>
-                <span class="counts">
-                  {#if added}<span>+{added}</span>{/if}
-                  {#if removed}<span>−{removed}</span>{/if}
-                </span>
+                {formatDayTime(version.updated)}
               </button>
             </li>
           {/each}
         </ul>
         <div class="version">
-          {#if current?.version.broken}
+          {#if shown?.broken}
             <p>{t('historyBroken')}</p>
-            <pre>{current.version.body}</pre>
-          {:else if current}
-            <label>
-              <input type="checkbox" bind:checked={settings.compareVersions} />
-              {t('historyCompare')}
-            </label>
-            {#if settings.compareVersions}
-              <div class="lines">
-                {#each current.lines as line, index (index)}
-                  <div class={['line', line.change]}>
-                    <span class="sign">{signs[line.change]}</span>
-                    <div class={`depth-${Math.min(line.depth, 4)}`}>
-                      {#if line.doc}<NoteBody body={line.doc} images />
-                      {:else}<h3>{line.title}</h3>{/if}
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            {:else}
-              {#if current.version.title}<h3>{current.version.title}</h3>{/if}
-              <NoteBody body={current.version.body} images />
-            {/if}
+            <pre>{shown.body}</pre>
+          {:else if shown}
+            {#if shown.title}<h3>{shown.title}</h3>{/if}
+            <NoteBody body={shown.body} images />
           {/if}
         </div>
       </div>
@@ -147,9 +118,9 @@
     {/if}
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    {#if current && !current.version.broken}
+    {#if shown && !shown.broken}
       <div class="bottom">
-        <button class="primary" disabled={busy || current.isSame} onclick={restore}>
+        <button class="primary" disabled={busy || isCurrent(shown)} onclick={restore}>
           {t('restoreVersion')}
         </button>
       </div>
@@ -195,19 +166,9 @@
     overflow-y: auto;
   }
   .versions button {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
     width: 100%;
     padding: 8px 12px;
     text-align: left;
-  }
-  .counts {
-    display: flex;
-    gap: 6px;
-    color: var(--text-muted);
-    font-size: 14px;
-    white-space: nowrap;
   }
   .versions button[aria-current='true'] {
     background: var(--pressed);
@@ -223,47 +184,8 @@
     padding: 16px 20px;
     overflow-y: auto;
   }
-  label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  label input {
-    width: 16px;
-    height: 16px;
-  }
   .version :global(img) {
     cursor: default;
-  }
-  .line {
-    display: grid;
-    grid-template-columns: 24px 1fr;
-    padding: 3px 8px 3px 0;
-  }
-  .line > div {
-    min-width: 0;
-  }
-  .sign {
-    font-weight: 700;
-    text-align: center;
-  }
-  .added {
-    background: var(--added);
-  }
-  .removed {
-    background: var(--removed);
-  }
-  .depth-1 {
-    margin-left: 24px;
-  }
-  .depth-2 {
-    margin-left: 48px;
-  }
-  .depth-3 {
-    margin-left: 72px;
-  }
-  .depth-4 {
-    margin-left: 96px;
   }
   pre {
     font-size: 13px;
@@ -303,11 +225,6 @@
     .bottom {
       padding-bottom: calc(4px + var(--bottom));
       margin-top: auto;
-    }
-  }
-  @media (pointer: coarse) {
-    label {
-      min-height: 44px;
     }
   }
 </style>

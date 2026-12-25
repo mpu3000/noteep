@@ -92,7 +92,7 @@
   </button>
 {/snippet}
 
-{#snippet heading()}
+{#snippet banner()}
   {#if note?.conflict && editable}
     <div class="conflict" role="status">
       <Icon name="warning" />
@@ -100,6 +100,9 @@
       <button onclick={() => (conflictOpen = true)}>{t('conflictCompare')}</button>
     </div>
   {/if}
+{/snippet}
+
+{#snippet heading()}
   <input
     class="title"
     placeholder={t('titlePlaceholder')}
@@ -157,6 +160,7 @@
         noteId={id}
         {editable}
         {close}
+        {banner}
         {heading}
         labels={note?.labels ?? initialMeta?.labels ?? []}
         onremovelabel={note ? removeLabel : undefined}
@@ -252,6 +256,11 @@
     padding: 12px 20px 4px;
     border: 0;
     outline: 0;
+    /* The text scrolls under it. */
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
     font-size: 20px;
     font-weight: 700;
   }
@@ -272,8 +281,10 @@
     overflow-wrap: anywhere;
   }
   @media (pointer: coarse) {
+    /* A small screen is needed for the text. */
     .title {
-      padding-bottom: 0;
+      position: static;
+      padding: 18px 20px 0;
       font-size: 19px;
     }
   }

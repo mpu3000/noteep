@@ -14,8 +14,6 @@
   --pressed: light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 18%));
   --link: light-dark(#0b4f96, #9cc8f7);
   --danger: light-dark(#a3211a, #ffb4ab);
-  --added: light-dark(#d9f0d6, #1f4a26);
-  --removed: light-dark(#fbdcd8, #5c2622);
   --warning: light-dark(#ffdf85, #6a5000);
   /* What was found. Strong enough to be seen on a yellow note too. */
   --mark: light-dark(#ffcf33, #f0c63c);
@@ -24,8 +22,11 @@
   --radius: 6px;
   /* The bar at the top of the page. */
   --header: calc(56px + env(safe-area-inset-top));
-  /* Under controls at the bottom of a phone, so that round corners do not cut them. */
-  --bottom: max(12px, env(safe-area-inset-bottom));
+  /*
+   * Under controls at the bottom of a phone. Icons have some space around them already, so a part of
+   * what the phone asks for is enough.
+   */
+  --bottom: max(8px, env(safe-area-inset-bottom) - 14px);
   /* What the user has chosen, and the most important button. */
   --accent: var(--text);
   --on-accent: var(--page);
@@ -34,7 +35,6 @@
   --card-border: var(--border);
   --card-shadow: none;
   --bar-border: var(--border);
-  --field-border: var(--border-strong);
 }
 
 :root[data-theme='light'] {
@@ -53,7 +53,6 @@
   --card-border: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 8%));
   --card-shadow: 0 1px 2px rgb(0 0 0 / 7%), 0 2px 6px rgb(0 0 0 / 4%);
   --bar-border: transparent;
-  --field-border: var(--card-border);
 }
 
 :root[data-look='blue'] {

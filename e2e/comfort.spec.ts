@@ -482,7 +482,7 @@ test.describe('with a finger', () => {
     const { pull } = await finger(page)
     const top = () => page.evaluate(() => scrollY)
 
-    await expect(card(page, 'note 7').locator('.body')).toHaveCSS('font-size', '15px')
+    await expect(card(page, 'note 7').locator('.body')).toHaveCSS('font-size', '14px')
     await card(page, 'note 7').getByRole('button', { name: /^Open/ }).tap()
     // Smaller text would make an iPhone zoom in.
     await expect(dialog(page).locator('.ProseMirror')).toHaveCSS('font-size', '16px')
@@ -500,9 +500,11 @@ test.describe('with a finger', () => {
 
     // In a long note a finger scrolls first.
     await card(page, 'row 0').getByRole('button', { name: /^Open/ }).tap()
-    const scroller = dialog(page).locator('.editor')
+    const scroller = dialog(page).locator('.scroller')
     await pull(600, 200)
     await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100)
+    // The title scrolls with the text.
+    await expect(dialog(page).getByRole('textbox', { name: 'Title' })).not.toBeInViewport()
     await pull(300, 420)
     await expect(dialog(page)).toBeVisible()
     await scroller.evaluate((element) => element.scrollTo(0, 0))
@@ -524,12 +526,12 @@ test.describe('with a finger', () => {
     const insets = { top: 0, right: 0, bottom: 34, left: 0 }
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
     const text = card(page, 'note').locator('.body')
-    await expect(text).toHaveCSS('font-size', '15px')
+    await expect(text).toHaveCSS('font-size', '14px')
     await page.getByRole('button', { name: 'Two cards in a row' }).tap()
-    await expect(text).toHaveCSS('font-size', '15px')
+    await expect(text).toHaveCSS('font-size', '14px')
     for (const name of ['Take a note…', 'New checklist']) {
       const box = (await page.getByRole('button', { name }).boundingBox())!
-      expect(box.y + box.height).toBeLessThanOrEqual(800 - 34)
+      expect(box.y + box.height).toBeLessThanOrEqual(800 - 20)
     }
 
     await card(page, 'note').getByRole('button', { name: /^Open/ }).tap()
@@ -539,7 +541,7 @@ test.describe('with a finger', () => {
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
       expect(box.x).toBeGreaterThanOrEqual(8)
       expect(box.x + box.width).toBeLessThanOrEqual(382)
-      expect(box.y + box.height).toBeLessThanOrEqual(800 - 34)
+      expect(box.y + box.height).toBeLessThanOrEqual(800 - 20)
       expect((await icon.locator('svg').boundingBox())!.width).toBe(24)
     }
 
@@ -555,13 +557,46 @@ test.describe('with a finger', () => {
     await expect(note.getByRole('button', { name: 'Checklist' })).toBeVisible()
   })
 
+  test('text tools slide in and nothing waits for them', async ({ page, app }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await setup(page, app)
+    await page.getByRole('button', { name: 'Take a note…' }).tap()
+    // They do not move while the note opens.
+    const moving = () =>
+      dialog(page)
+        .locator('.toolbar')
+        .evaluate(
+          (tools) =>
+            [...tools.children].flatMap((tool) =>
+              tool.getAnimations().filter((animation) => !(animation instanceof CSSTransition)),
+            ).length,
+        )
+    await expect(dialog(page)).toBeVisible()
+    expect(await moving()).toBe(0)
+    const started = await dialog(page)
+      .getByRole('button', { name: 'Text format' })
+      .evaluate(async (button: HTMLElement) => {
+        button.click()
+        await new Promise(requestAnimationFrame)
+        return button.parentElement!.getAnimations({ subtree: true }).map((animation) => {
+          const { duration, delay } = animation.effect!.getTiming()
+          return Number(duration) + (delay ?? 0)
+        })
+      })
+    expect(started.length).toBeGreaterThanOrEqual(5)
+    expect(Math.max(...started)).toBeLessThanOrEqual(200)
+    await dialog(page).getByRole('button', { name: 'Bold' }).tap()
+    await page.keyboard.type('fat')
+    await expect.poll(() => app.onlyBody()).toBe('**fat**\n')
+  })
+
   test('a line being written is not in the faded edge', async ({ page, app }) => {
     await setup(page, app)
     await page.getByRole('button', { name: 'Take a note…' }).tap()
     for (let i = 0; i < 40; i++) await page.keyboard.type(`${i}\n`)
     await page.keyboard.type('last')
     const line = (await editor(page).getByText('last').boundingBox())!
-    const box = (await dialog(page).locator('.editor').boundingBox())!
+    const box = (await dialog(page).locator('.scroller').boundingBox())!
     expect(box.y + box.height - line.y - line.height).toBeGreaterThanOrEqual(30)
   })
 

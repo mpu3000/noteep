@@ -655,11 +655,14 @@
     height: 44px;
     margin: 0 auto 28px;
     padding-right: 3px;
-    border: 1px solid var(--field-border);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     background: var(--page);
     box-shadow: var(--card-shadow);
-    color: var(--text-muted);
+    font-weight: 500;
+  }
+  .new .text :global(svg) {
+    color: var(--accent);
   }
   .new .text {
     display: flex;

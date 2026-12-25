@@ -75,7 +75,7 @@ const drag = (view: EditorView) => {
   /** The end of dragging is not a tap. */
   let justDragged = false
 
-  const scroller = () => view.dom.parentElement!
+  const scroller = () => view.dom.closest<HTMLElement>('.scroller')!
   const isCurrent = () =>
     rows.length === item?.parentElement?.children.length &&
     rows.every((row) => row.parentElement === item?.parentElement)

@@ -3,6 +3,7 @@
   import { TextSelection } from '@tiptap/pm/state'
   import { onMount, tick, untrack, type Snippet } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
+  import { fly } from 'svelte/transition'
   import { attachmentPath, type AttachmentRef } from '../../../shared/attachments.ts'
   import { normalizeBody } from '../../../shared/normalize.ts'
   import type { IconName } from '../components/Icon.svelte'
@@ -10,6 +11,7 @@
   import Labels from '../components/Labels.svelte'
   import ImageViewer from '../components/ImageViewer.svelte'
   import { t } from '../i18n.ts'
+  import { duration } from '../motion.ts'
   import { settleItems } from './checklist-sink.ts'
   import { extensions } from './extensions.ts'
   import {
@@ -38,7 +40,9 @@
     onremovelabel?: ((label: string) => void) | undefined
     /** Next to the tools. */
     close: Snippet
-    /** Between the tools and the text. */
+    /** Between the tools and the text, always visible. */
+    banner: Snippet
+    /** Right above the text. */
     heading: Snippet
   }
   let {
@@ -52,10 +56,11 @@
     onlate,
     onremovelabel,
     close,
+    banner,
     heading,
   }: Props = $props()
 
-  const SCROLL_SPACE = { top: 14, right: 0, bottom: 40, left: 0 }
+  const SCROLL_SPACE = { top: 56, right: 0, bottom: 40, left: 0 }
 
   let element: HTMLElement
   let editor = $state.raw<Editor>()
@@ -72,6 +77,14 @@
   /** On a phone the tools for text take the place of the others, so that all of them can be big. */
   const phone = new MediaQuery('(pointer: coarse) and (max-width: 640px)')
   let formatting = $state(false)
+  /** When the note opens, the tools are simply there. */
+  let switched = false
+  const slide = (index: number) => ({
+    // Text tools come out of the button that shows them, the others return from the other side.
+    x: formatting ? -20 : 20,
+    duration: switched ? duration(140) : 0,
+    delay: switched ? duration(index * 15) : 0,
+  })
   let linkOpen = $state(false)
   let linkUrl = $state('')
   let linkError = $state(false)
@@ -273,9 +286,10 @@
   const checklist: Tool = { name: 'taskList', run: () => chain().toggleTaskList().run() }
 </script>
 
-{#snippet tool({ name, run }: Tool)}
+{#snippet tool({ name, run }: Tool, index = 0)}
   <button
     class="icon"
+    in:fly|global={slide(index)}
     aria-label={t(name)}
     title={t(name)}
     aria-pressed={active[name]}
@@ -286,8 +300,8 @@
   </button>
 {/snippet}
 
-{#snippet imageButton(name: 'addImage' | 'takePhoto')}
-  <label class={['icon', name]} title={t(name)}>
+{#snippet imageButton(name: 'addImage' | 'takePhoto', index: number)}
+  <label class={['icon', name]} title={t(name)} in:fly|global={slide(index)}>
     <!-- Sent formats are listed, so that an iPhone converts HEIC by itself. -->
     <input
       type="file"
@@ -310,18 +324,21 @@
         title={t('textFormat')}
         aria-expanded={formatting}
         onmousedown={(event) => event.preventDefault()}
-        onclick={() => (formatting = !formatting)}
+        onclick={() => {
+          switched = true
+          formatting = !formatting
+        }}
       >
         <Icon name="format" />
       </button>
     {/if}
     {#if !phone.current || formatting}
-      {#each textTools as item (item.name)}{@render tool(item)}{/each}
+      {#each textTools as item, index (item.name)}{@render tool(item, index)}{/each}
     {/if}
     {#if !phone.current || !formatting}
       {@render tool(checklist)}
-      {@render imageButton('addImage')}
-      {@render imageButton('takePhoto')}
+      {@render imageButton('addImage', 1)}
+      {@render imageButton('takePhoto', 2)}
     {/if}
   </div>
   {@render close()}
@@ -348,9 +365,12 @@
   </form>
 {/if}
 
-{@render heading()}
+{@render banner()}
 
-<div class="editor" bind:this={element}></div>
+<div class="scroller">
+  {@render heading()}
+  <div class="editor" bind:this={element}></div>
+</div>
 
 <div class="labels"><Labels {labels} onremove={editable ? onremovelabel : undefined} /></div>
 
@@ -359,15 +379,22 @@
 {/if}
 
 <style>
+  .scroller {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 166px;
+    overflow-y: auto;
+    /* The title is there. */
+    scroll-padding-top: 56px;
+  }
   .editor {
     /* The text fills the whole place, so a click below it works too. */
     display: grid;
+    flex: 1 0 auto;
     /* As high as the text, or its padding would be lost under a long one. */
     grid-template-rows: minmax(max-content, 1fr);
     grid-template-columns: minmax(0, 1fr);
-    flex: 1;
-    min-height: 120px;
-    overflow-y: auto;
   }
   .editor > :global(.ProseMirror) {
     padding: 4px 20px 16px;
@@ -445,12 +472,12 @@
   }
   @media (pointer: coarse) {
     /* The text fades at the edges instead of being cut in the middle of a line. */
-    .editor {
+    .scroller {
       scroll-padding: 14px 0 40px;
       mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 32px), transparent);
     }
     .editor > :global(.ProseMirror) {
-      padding: 14px 20px 40px;
+      padding: 10px 20px 40px;
     }
     label {
       display: grid;

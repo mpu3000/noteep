@@ -350,20 +350,17 @@
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
-    .body {
-      font-size: 15px;
-    }
     /* The whole row on the left belongs to the box, up to the edge of the card. */
     .body :global(input:enabled::before) {
       inset: -6px -10px -6px -12px;
     }
     .body :global(.tasks input) {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       margin-top: 6px;
     }
     .body :global(.tasks > li > div > p) {
-      padding: 4.75px 0;
+      padding: 4.5px 0;
     }
   }
   /* With a mouse they hang below the card, so they take no space until they are needed. */

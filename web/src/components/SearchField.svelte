@@ -69,8 +69,8 @@
     height: 44px;
     padding-left: 12px;
     border-radius: var(--radius);
-    /* A part of the bar. The field for a new note looks like a card instead. */
-    background: var(--hover);
+    /* Quiet, the field for a new note is more important. */
+    background: color-mix(in srgb, var(--hover) 50%, transparent);
     color: var(--text-muted);
   }
   .search:focus-within {

@@ -64,10 +64,10 @@ const copyOf = (dialog: HTMLElement) => {
     if (field.type === 'checkbox') fields[index]!.checked = field.checked
     else if (field.type !== 'file') fields[index]!.value = field.value
   })
-  const scroll = dialog.querySelector('.editor')?.scrollTop ?? 0
+  const scroll = dialog.querySelector('.scroller')?.scrollTop ?? 0
   return (target: DOMRect | undefined) => {
     document.body.append(copy)
-    copy.querySelector('.editor')?.scrollTo(0, scroll)
+    copy.querySelector('.scroller')?.scrollTo(0, scroll)
     const frames =
       target && isVisible(target)
         ? [
