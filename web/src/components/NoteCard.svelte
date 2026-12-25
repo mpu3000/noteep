@@ -31,7 +31,7 @@
   /** Letters that fit in a line of a card. */
   const PER_LINE = 32
   const PER_NARROW_LINE = 20
-  const TASK = /^\s*[-*+] \[([ xX])\] /gm
+  const TASK = /^\s*[-*+] \[[ xX]\] /gm
 
   const MAX_IMAGES = 4
   const images = $derived(note.broken ? [] : findAttachments(note.body))
@@ -55,13 +55,10 @@
   /** What the card says about the part that it does not show. */
   const more = $derived.by(() => {
     if (!preview.isCut) return ''
-    const all = [...text.slice(start).matchAll(TASK)]
-    const shown = taskItems(preview.doc)
-    const count = all.length - shown.length
-    if (count <= 0) return t('moreText')
-    const open = all.filter(([, mark]) => mark === ' ').length
-    const isDone = open === shown.filter((item) => !item.attrs?.checked).length
-    return t(isDone ? 'moreDone' : 'moreItems', { count: String(count) })
+    const count = (text.slice(start).match(TASK)?.length ?? 0) - taskItems(preview.doc).length
+    if (count > 0) return t('moreItems', { count: String(count) })
+    // A text cut in the middle says it by itself.
+    return plainText(preview.doc.content).endsWith('…') ? '' : '…'
   })
   /** A note can be only photos. */
   const hasContent = $derived(
@@ -228,9 +225,8 @@
     line-height: 1.35;
   }
   .rest {
-    margin-top: 6px;
+    margin-top: 4px;
     color: var(--text-muted);
-    font-weight: 600;
   }
   .body {
     min-width: 0;

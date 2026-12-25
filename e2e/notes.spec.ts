@@ -329,7 +329,7 @@ test('a card shows only the start of a long note', async ({ page, app }) => {
   await close(page)
   const card = page.getByRole('article')
   await expect(card.getByRole('checkbox')).toHaveCount(10)
-  await expect(card.getByText('+ 4 more')).toBeVisible()
+  await expect(card.getByText('+ 4', { exact: true })).toBeVisible()
   // A word from the hidden part is still found and shown.
   await page.getByRole('searchbox').fill('item 13')
   await expect(card.getByText('item 13')).toBeVisible()

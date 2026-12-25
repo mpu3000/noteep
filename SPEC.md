@@ -38,7 +38,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Kartička ukazuje nadpis, začátek textu, první obrázek jako náhled, štítky a barvu pozadí.
 - Na kartě jsou po najetí myší akce: připnout, barva, štítky, archivovat a smazat. Na dotykových zařízeních jsou jen v otevřené poznámce.
 - Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo.
-- Karta ukazuje asi prvních 10 řádků textu nebo položek. Pod nimi je napsáno, že poznámka pokračuje, u checklistu i kolik položek chybí.
+- Karta ukazuje asi prvních 10 řádků textu nebo položek. Delší text končí třemi tečkami, u checklistu je pod nimi tlumeně počet skrytých položek („+ 12“). Nic dalšího, celá karta je klikací.
 - Na dotykové obrazovce mají ovládací prvky plochu kolem 44 px, text otevřené poznámky 17 px a karet 16 px (dvě karty vedle sebe 14 px). Odškrtnutí položky nikdy neotevře klávesnici.
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje.
