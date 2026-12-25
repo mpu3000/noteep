@@ -24,6 +24,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Editor je WYSIWYG, ne surový Markdown. Ukládá ale do Markdownu.
 - Editor nesmí nic ztratit: Markdown, který nepodporuje (např. nadpis, tabulka nebo kód z ručně upraveného souboru), nechá beze změny jako obyčejný text. Samotné otevření poznámky nikdy nic neuloží.
 - Obrázky jdou vložit kamkoli do textu: vložením ze schránky, přetažením nebo tlačítkem. Na mobilu to tlačítko nabídne i fotoaparát. Když kliknu na fotku otevře se na fullscreen.
+- Položky checklistu jde v otevřené poznámce přesouvat tažením: na počítači za úchyt, který se objeví po najetí myší, na telefonu po podržení prstu na položce. Při psaní na telefonu má úchyt položka s kurzorem, protože podržení tam vybírá text. Z klávesnice Alt a šipky. Položka se přesouvá v rámci svého seznamu a bere s sebou vnořené.
 - Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu.
 - Otevřená poznámka má formátování nahoře nad textem. Dole je historie a akce s poznámkou (připnout, barva, štítky, archiv, koš).
 - Štítek jde z otevřené poznámky odebrat křížkem.
@@ -37,9 +38,11 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Kartička ukazuje nadpis, začátek textu, první obrázek jako náhled, štítky a barvu pozadí.
 - Na kartě jsou po najetí myší akce: připnout, barva, štítky, archivovat a smazat. Na dotykových zařízeních jsou jen v otevřené poznámce.
 - Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo.
+- Karta ukazuje asi prvních 10 řádků textu nebo položek. Delší text končí třemi tečkami, u checklistu je pod nimi tlumeně počet skrytých položek („+ 12“). Nic dalšího, celá karta je klikací.
+- Na dotykové obrazovce mají ovládací prvky plochu kolem 44 px, text otevřené poznámky 17 px a karet 16 px (dvě karty vedle sebe 14 px). Odškrtnutí položky nikdy neotevře klávesnici.
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje.
-- Na telefonu je jedna karta na řádek, v nastavení jde zapnout dvě. Novou poznámku tam zakládá plovoucí tlačítko.
+- Na telefonu je jedna karta na řádek, ikonou v horní liště jde přepnout na dvě. Volba patří uživateli a platí na všech jeho telefonech. Novou poznámku tam zakládá plovoucí tlačítko.
 - Řazení podle poslední úpravy, nejnovější nahoře. Připnuté poznámky jde přetahovat (na dotykovém zařízení po delším podržení, z klávesnice Shift a šipky). Okolní karty při tažení rovnou uhýbají. Po prvním přetažení drží své místo i po úpravě, nově připnutá je první.
 - Na počítači se po odrolování objeví stejná plovoucí tlačítka pro novou poznámku a checklist jako na telefonu.
 - Víc obrázků v poznámce ukáže kartička jako mřížku nejvýš čtyř, u dalších je jejich počet („+2“).
@@ -47,16 +50,22 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 ### Levé menu
 
 - Všechny poznámky (All notes)
-- Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat.
+- Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat. Nový štítek jde založit i bez poznámky rovnou v menu: v místě pod štítky se po najetí myší objeví linka s plusem (na telefonu je vidět stále), klepnutí z ní udělá řádek pro psaní. Takový štítek zůstane v menu, dokud ho uživatel nesmaže.
 - Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
 - Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
-- Štítky a barvy v menu nemají mezinadpisy. Úprava štítků se otevírá tužkou u nadpisu, když je štítek otevřený.
+- Štítky a barvy v menu nemají mezinadpisy. Otevřený štítek se upravuje tužkou u nadpisu: nadpis se změní na políčko a vedle něj je výběr ikony a smazání. Okno se všemi štítky není.
 - Barvy: kliknutí na barvu filtruje. Druhé kliknutí na barvu poznámky ji zase odbarví. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
-- Štítku jde v úpravě štítků vybrat ikonu z pevné sady. Ukazuje se v menu, patří uživateli a platí na všech zařízeních.
-- Barvu jde pojmenovat tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
+- Štítku jde při úpravě vybrat ikonu z pevné sady. Ukazuje se v menu, patří uživateli a platí na všech zařízeních.
+- Barvu jde pojmenovat stejně, tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
 - Archiv a Koš
-- Nastavení, úplně dole
-- Na mobilu se menu skrývá za hamburger.
+- Nastavení a pod ním úplně dole přihlášený uživatel. Klepnutí na něj nabídne vzhled, správu uživatelů (jen adminovi) a odhlášení.
+- Na mobilu se menu skrývá za hamburger. Otevře se i tahem prstu doprava kdekoli na obrazovce a tahem doleva se zavře. Samotný okraj nestačí, telefony ho používají pro krok zpět.
+
+### Nastavení
+
+- Pořadí: This device (vzhled, jazyk), Account (odhlášení), Security (heslo, 2FA, ostatní zařízení), Import and export, Server (jen admin). Dole je verze, čas sestavení a odkaz na zdrojový kód.
+- Správa uživatelů má vlastní stránku. Akce s účtem jsou v nabídce za třemi tečkami, mazání je poslední a červené.
+- Odhlášení ostatních zařízení chce potvrzení, protože z nich smaže poznámky.
 
 ### Archiv a koš
 
@@ -150,13 +159,13 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 ## Ukládání dat na disku
 
-Zdrojem pravdy pro poznámky jsou soubory. Server je při startu načte do paměti, žádný index na disku není. V SQLite (`app.db`) jsou jen účty, sessions, názvy barev, ikony štítků a seznam trvale smazaných poznámek.
+Zdrojem pravdy pro poznámky jsou soubory. Server je při startu načte do paměti, žádný index na disku není. V SQLite (`app.db`) jsou jen účty, sessions, názvy barev, štítky založené bez poznámky, ikony štítků a seznam trvale smazaných poznámek.
 
 ### Struktura složky `/data`
 
 ```
 /data/
-  app.db                          # účty, sessions, 2FA, názvy barev, ikony štítků, trvale smazané poznámky
+  app.db                          # účty, sessions, 2FA, názvy barev, štítky a jejich ikony, trvale smazané poznámky
   app.backup.db                   # denní konzistentní kopie app.db
   secret.key                      # klíč k TOTP tajemstvím (od fáze 4)
   deleted/<user-id>/              # data smazaných uživatelů
@@ -198,7 +207,7 @@ Recept, který chci zkusit:
 - Zápis je atomický: zapsat do dočasného souboru, fsync a pak přejmenovat. Když dojde místo, původní soubor zůstane nedotčený a klient ukáže, že uloženo není.
 - Neznámá pole ve frontmatteru se zachovají.
 - `pin_order` je místo mezi připnutými poznámkami. V souboru je, jen když uživatel pořadí změnil.
-- Štítky jsou jen řetězce ve frontmatteru. Seznam štítků v menu se skládá z načtených poznámek.
+- Štítky jsou jen řetězce ve frontmatteru. Seznam štítků v menu se skládá z načtených poznámek a ze štítků založených v menu, které jsou v `app.db`.
 
 ### Obrázky
 

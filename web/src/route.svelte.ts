@@ -2,7 +2,7 @@ import { isId } from '../../shared/ids.ts'
 import { COLORS, type Color } from '../../shared/types.ts'
 
 export type View =
-  | { name: 'notes' | 'conflicts' | 'archive' | 'trash' | 'settings' }
+  | { name: 'notes' | 'conflicts' | 'archive' | 'trash' | 'settings' | 'users' }
   | { name: 'label'; label: string }
   | { name: 'color'; color: Color }
 
@@ -15,7 +15,13 @@ export const hrefTo = (view: View): string => {
 
 const parseView = (path: string): View => {
   const [name, value = ''] = path.replace(/^#\/?/, '').split('/')
-  if (name === 'conflicts' || name === 'archive' || name === 'trash' || name === 'settings') {
+  if (
+    name === 'conflicts' ||
+    name === 'archive' ||
+    name === 'trash' ||
+    name === 'settings' ||
+    name === 'users'
+  ) {
     return { name }
   }
   if (name === 'color' && COLORS.includes(value as Color)) {

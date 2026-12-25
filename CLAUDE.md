@@ -21,8 +21,8 @@ and imports with the `.ts` extension.
 - `shared/`: types and rules used on both sides
 - `server/notes/`: `format.ts` (file format), `store.ts` (all file access), `service.ts` (rules for
   edits), `merge.ts` (three-way merge by lines), `history.ts`, `changes.ts` and
-  `live-routes.ts` (tell open pages that something has changed), `looks.ts` (names of colors, icons of
-  labels), `routes.ts`
+  `live-routes.ts` (tell open pages that something has changed), `looks.ts` (names of colors, labels
+  without a note, icons of labels, layout of cards), `routes.ts`
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
   `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)
@@ -33,10 +33,14 @@ and imports with the `.ts` extension.
 - `web/src/service-worker.ts`: the app and images without a connection. Only in the build, not in dev
 - `web/src/editor/markdown.ts`: Markdown converter. `images.ts`: images in the editor.
   `tasks.ts`: checklists on cards
+- `web/src/editor/checklist-item.ts` (its element with a box and a handle), `checklist-drag.ts`
+  (moving), `checklist-sink.ts` (checked ones go to the end). `web/src/preview.ts`: how much of a note
+  a card shows
 - `web/src/import/`: `takeout.svelte.ts` (ZIP and the import), `keep.ts` (Keep note to Markdown),
   `stable-id.ts` (the same source always gets the same id). `server/export.ts`: ZIP with notes
 - `web/src/search.ts`: search. `diff.ts`: comparison of versions
-- `web/src/masonry.ts`: layout of cards. `reorder.ts`: dragging of pinned ones
+- `web/src/masonry.ts`: layout of cards. `reorder.ts`: dragging of pinned ones. `swipe.ts`: menu on a
+  phone
 - `web/src/route.svelte.ts`: current view and open note in the address
 - `locales/`: all UI texts
 - `e2e/app.ts`: starts and stops a real server for each test

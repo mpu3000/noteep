@@ -105,6 +105,10 @@ export interface SyncResponse {
   colorNames: ColorNames
   /** Pairs, because a label can be called anything. */
   labelIcons: [string, LabelIcon][]
+  /** Labels that exist even when no note has them. */
+  keptLabels: string[]
+  /** Two narrow cards in a row on a phone instead of one. */
+  twoOnPhone: boolean
 }
 
 /** An older version of a note. */

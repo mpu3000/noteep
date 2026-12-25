@@ -88,6 +88,11 @@
     text-overflow: ellipsis;
     appearance: none;
   }
+  @media (pointer: coarse) {
+    .search {
+      height: 44px;
+    }
+  }
   input::-webkit-search-cancel-button {
     display: none;
   }

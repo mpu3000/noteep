@@ -92,8 +92,15 @@
   /* A finger needs more space than a mouse. */
   @media (pointer: coarse) {
     button {
+      position: relative;
       width: 36px;
       height: 32px;
+      min-height: 0;
+    }
+    button::before {
+      position: absolute;
+      inset: -6px -4px;
+      content: '';
     }
   }
   .quiet :is(a, span) {
@@ -101,6 +108,13 @@
     border-color: var(--border);
     color: var(--text-muted);
     font-size: 12px;
+  }
+  /* Too small for a finger. A tap opens the note, the labels are in the menu. */
+  @media (pointer: coarse) {
+    .quiet :is(a, span) {
+      font-size: 13px;
+      pointer-events: none;
+    }
   }
   a {
     position: relative;

@@ -1,34 +1,36 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  let {
-    title,
-    text = '',
-    children,
-  }: { title: string; text?: string; children?: Snippet } = $props()
+  interface Props {
+    title: string
+    /** A snippet when there is a link in it. */
+    text?: string | Snippet
+    children?: Snippet
+  }
+  let { title, text = '', children }: Props = $props()
 </script>
 
 <div class="row">
-  <div class="about">
-    <p>{title}</p>
-    {#if text}<p class="text">{text}</p>{/if}
-  </div>
-  <div class="buttons">{@render children?.()}</div>
+  <p class="title">{title}</p>
+  {#if text}
+    <p class="text">
+      {#if typeof text === 'string'}{text}{:else}{@render text()}{/if}
+    </p>
+  {/if}
+  {#if children}<div class={['buttons', { beside: text }]}>{@render children()}</div>{/if}
 </div>
 
 <style>
   .row {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
+    column-gap: 16px;
     max-width: 620px;
     padding: 12px 0;
     border-bottom: 1px solid var(--border);
   }
-  .about {
-    flex: 1 1 140px;
+  .title {
     overflow-wrap: anywhere;
   }
   .text {
@@ -36,11 +38,25 @@
     color: var(--text-muted);
   }
   .buttons {
+    grid-row: 1;
+    grid-column: 2;
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
   }
-  .buttons :global(button) {
+  .beside {
+    grid-row: 1 / 3;
+  }
+  .buttons :global(> button) {
     border-color: var(--border-strong);
+  }
+  /* The text would be only a narrow column beside the button. */
+  @media (max-width: 599px) {
+    .beside {
+      grid-row: 1;
+    }
+    .text {
+      grid-column: 1 / 3;
+      margin-top: 4px;
+    }
   }
 </style>

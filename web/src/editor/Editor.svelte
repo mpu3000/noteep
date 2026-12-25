@@ -401,4 +401,19 @@
     color: var(--danger);
     font-size: 14px;
   }
+  /* Eight tools and the closing button in one row, each as big as the screen allows. */
+  @media (pointer: coarse) and (max-width: 640px) {
+    .top {
+      padding: 3px 6px;
+    }
+    .toolbar > * {
+      display: grid;
+      flex: 1;
+      place-items: center;
+      min-width: 0;
+      max-width: 44px;
+      height: 44px;
+      padding: 0;
+    }
+  }
 </style>

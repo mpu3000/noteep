@@ -5,8 +5,11 @@
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import CopyButton from './CopyButton.svelte'
+  import { hrefTo } from '../route.svelte.ts'
   import Field from './Field.svelte'
   import FormDialog from './FormDialog.svelte'
+  import Icon from './Icon.svelte'
+  import Popover from './Popover.svelte'
   import SettingsRow from './SettingsRow.svelte'
 
   let { user: me }: { user: User } = $props()
@@ -74,19 +77,40 @@
   }
 </script>
 
+{#snippet action(text: string, close: () => void, run: () => void, danger = false)}
+  <button
+    class={['item', { danger }]}
+    onclick={() => {
+      close()
+      run()
+    }}
+  >
+    {text}
+  </button>
+{/snippet}
+
 <section aria-labelledby="users">
-  <h2 id="users">{t('users')}</h2>
+  <div class="heading">
+    <a class="back" href={hrefTo({ name: 'settings' })} aria-label={t('backToSettings')}>
+      <Icon name="back" />
+    </a>
+    <h1 id="users">{t('users')}</h1>
+  </div>
   {#each users as user (user.id)}
     <SettingsRow
       title={user.id === me.id ? `${user.username} (${t('you')})` : user.username}
       text={about(user)}
     >
       {#if user.id !== me.id}
-        <button onclick={() => resetPassword(user)}>{t('resetPassword')}</button>
-        {#if user.twoFactor}
-          <button onclick={() => turnOffTwoFactor(user)}>{t('turnOffTwoFactorOf')}</button>
-        {/if}
-        <button onclick={() => remove(user)}>{t('deleteUser')}</button>
+        <Popover icon="more" atEnd label={t('actionsFor', { name: user.username })}>
+          {#snippet children(close)}
+            {@render action(t('resetPassword'), close, () => resetPassword(user))}
+            {#if user.twoFactor}
+              {@render action(t('turnOffTwoFactorOf'), close, () => turnOffTwoFactor(user))}
+            {/if}
+            {@render action(t('deleteAccount'), close, () => remove(user), true)}
+          {/snippet}
+        </Popover>
       {/if}
     </SettingsRow>
   {/each}
@@ -122,9 +146,23 @@
 {/if}
 
 <style>
-  h2 {
-    margin-top: 40px;
-    font-size: 18px;
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  .back {
+    margin-left: -8px;
+    padding: 8px;
+    border-radius: var(--radius);
+    color: inherit;
+  }
+  .back:hover {
+    background: var(--hover);
   }
   form {
     display: flex;
@@ -146,5 +184,11 @@
     font-size: 18px;
     font-weight: 600;
     user-select: all;
+  }
+  @media (pointer: coarse) {
+    .back {
+      margin-left: -12px;
+      padding: 12px;
+    }
   }
 </style>

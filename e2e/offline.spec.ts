@@ -243,6 +243,7 @@ test('a device signed out from elsewhere deletes its notes but not unsent change
   const other = await secondDevice(context, app)
   await other.goto(`${app.url}/#/settings`)
   await other.getByRole('button', { name: 'Sign out others' }).click()
+  await other.getByRole('alertdialog').getByRole('button', { name: 'Sign out others' }).click()
   await expect(other.getByText('Other devices were signed out')).toBeVisible()
   await context.close()
 

@@ -10,6 +10,9 @@ interface Pending {
   due: number
 }
 
+/** Set by a transaction that only moves an item. The user has chosen the place, so it stays there. */
+export const ITEM_MOVED = 'checklistItemMoved'
+
 const key = new PluginKey<Pending[]>('checklistSink')
 
 /** Slides list items from their old places to the new ones after `move` changes their order. */
@@ -80,12 +83,19 @@ export const ChecklistSink = Extension.create({
             const done = tr.getMeta(key) as Pending | undefined
             let result = pending.filter((item) => item !== done)
             if (!tr.docChanged) return result
+            const isMove = tr.getMeta(ITEM_MOVED) !== undefined
             // Positions shift with every edit in front of the item.
             result = result
               .map((item) => ({ ...item, mapped: tr.mapping.mapResult(item.pos) }))
+              .filter(({ mapped }) => !(isMove && mapped.deletedAfter))
               .filter(({ mapped }) => state.doc.nodeAt(mapped.pos)?.attrs.checked === true)
               .map(({ mapped, due }) => ({ pos: mapped.pos, due }))
-            if (done || tr.getMeta('preventUpdate') !== undefined || tr.getMeta('history$')) {
+            if (
+              done ||
+              isMove ||
+              tr.getMeta('preventUpdate') !== undefined ||
+              tr.getMeta('history$')
+            ) {
               return result
             }
             const back = tr.mapping.invert()

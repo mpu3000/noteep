@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { close, editor, expect, saved, setup, test } from './app.ts'
+import { close, editor, expect, saved, setup, signIn, test } from './app.ts'
 
 const write = async (page: Page, text: string) => {
   await page.keyboard.press('c')
@@ -56,19 +56,101 @@ test('labels can be created, filtered, renamed and deleted', async ({ page, app 
   await page.reload()
   await expect(page.getByRole('article')).toHaveCount(2)
 
-  await page.getByRole('button', { name: 'Edit labels' }).click()
-  await page.getByRole('textbox').fill('Groceries')
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Edit the label' }).click()
+  const name = page.getByRole('textbox', { name: 'Name of the label' })
+  await expect(name).toHaveValue('Shop / <b>50%</b>')
+  await page.keyboard.type('Nothing')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shop / <b>50%</b>')
+  await page.getByRole('button', { name: 'Edit the label' }).click()
+  await page.keyboard.type('Groceries')
+  // Leaving the field saves it.
+  await page.mouse.click(700, 600)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Groceries')
   await expect(page.getByRole('article')).toHaveCount(2)
   await expect.poll(() => file(app, 'bread')).toContain('Groceries')
 
-  await page.getByRole('button', { name: 'Edit labels' }).click()
-  await page.getByRole('button', { name: 'Delete the label Groceries' }).click()
+  await page.getByRole('button', { name: 'Edit the label' }).click()
+  await page.getByRole('button', { name: 'Delete the label' }).click()
+  await answer(page, 'Cancel')
+  await expect(name).toBeVisible()
+  await page.getByRole('button', { name: 'Delete the label' }).click()
   await answer(page, 'Remove label')
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('article')).toHaveCount(3)
   await expect.poll(() => file(app, 'bread')).not.toContain('Groceries')
+})
+
+test('a label can be made in the menu without a note', async ({ page, app }) => {
+  await setup(page, app)
+  const link = (name: string) =>
+    page.getByRole('navigation').getByRole('link', { name, exact: true })
+  const add = page.getByRole('navigation').getByRole('button', { name: 'New label' })
+  const field = page.getByRole('navigation').getByRole('textbox', { name: 'New label' })
+  // Until there is a label, the line is always seen. Later only under the mouse.
+  await expect(add).toHaveCSS('opacity', '1')
+  await add.click()
+  await expect(field).toBeFocused()
+  await page.keyboard.type('Trips')
+  await page.keyboard.press('Enter')
+  await expect(link('Trips')).toBeFocused()
+  await page.mouse.move(600, 400)
+  await expect(add).toHaveCSS('opacity', '0')
+  await add.hover()
+  await expect(add).toHaveCSS('opacity', '1')
+
+  // Escape throws the text away, leaving the field saves it.
+  await add.click()
+  await page.keyboard.type('Nothing')
+  await page.keyboard.press('Escape')
+  await expect(add).toBeFocused()
+  await add.click()
+  await expect(field).toHaveValue('')
+  await page.keyboard.type('Bills')
+  await link('All notes').click()
+  await expect(link('Bills')).toBeVisible()
+  await expect(link('Nothing')).toHaveCount(0)
+  // Without the server the text stays for another try.
+  await page.context().setOffline(true)
+  await add.click()
+  await page.keyboard.type('Later')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: /./ }).first()).toBeVisible()
+  await expect(field).toHaveValue('Later')
+  await page.context().setOffline(false)
+  await page.keyboard.press('Escape')
+
+  await page.reload()
+  await link('Trips').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trips')
+
+  // A note written there has it, and the label stays without the note too.
+  await write(page, 'pack')
+  await expect.poll(() => file(app, 'pack')).toContain('labels: [Trips]')
+  await act(page, 'pack', 'Delete')
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await expect(link('Trips')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edit the label' }).click()
+  const name = page.getByRole('textbox', { name: 'Name of the label' })
+  await name.fill('Travel')
+  // The server keeps the list of such labels, so without it nothing changes.
+  await page.context().setOffline(true)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: /./ }).first()).toBeVisible()
+  await expect(name).toHaveValue('Travel')
+  await expect(link('Trips')).toBeVisible()
+  await page.context().setOffline(false)
+  await page.keyboard.press('Enter')
+  await expect(link('Travel')).toBeVisible()
+  await expect(link('Trips')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit the label' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Delete the label' }).click()
+  await answer(page, 'Remove label')
+  await expect(link('Travel')).toHaveCount(0)
+  await page.reload()
+  await expect(link('All notes')).toBeVisible()
+  await expect(link('Travel')).toHaveCount(0)
 })
 
 test('joining two labels needs a confirmation', async ({ page, app }) => {
@@ -80,17 +162,18 @@ test('joining two labels needs a confirmation', async ({ page, app }) => {
     await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
   }
-  await expect(page.getByRole('button', { name: 'Edit labels' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit the label' })).toHaveCount(0)
   await menu(page, 'Work')
-  await page.getByRole('button', { name: 'Edit labels' }).click()
-  const field = page.getByRole('textbox', { name: 'Rename the label Work' })
+  await page.getByRole('button', { name: 'Edit the label' }).click()
+  const field = page.getByRole('textbox', { name: 'Name of the label' })
   await field.fill('home')
   await page.keyboard.press('Enter')
   await answer(page, 'Cancel')
   await expect(field).toHaveValue('Work')
   await field.fill('home')
-  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
   await answer(page, 'Join labels')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home')
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Work' })).toHaveCount(0)
   await expect.poll(() => file(app, 'note Work')).toContain('Home')
 })
@@ -161,9 +244,9 @@ test('a color can have a name', async ({ page, app }) => {
   await menu(page, 'Teal')
   const rename = async (name: string) => {
     await page.getByRole('button', { name: 'Name the color' }).click()
-    await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill(name)
+    await page.getByRole('textbox', { name: 'Name of the color' }).fill(name)
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name.trim())
   }
   await rename('  Urgent ')
   await page.reload()
@@ -176,7 +259,7 @@ test('a color can have a name', async ({ page, app }) => {
   await page.getByRole('button', { name: 'Remove name' }).click()
   await expect(page.getByRole('heading', { name: 'Teal' })).toBeVisible()
   await page.getByRole('button', { name: 'Name the color' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Name of the color' })).toHaveValue('')
   await expect(page.getByRole('button', { name: 'Remove name' })).toHaveCount(0)
 })
 
@@ -313,13 +396,14 @@ test('a label can have an icon, which stays when it is renamed', async ({ page, 
     page.getByRole('navigation').getByRole('link', { name }).locator('path').getAttribute('d')
   const usual = await icon('constructor')
   await menu(page, 'constructor')
-  await page.getByRole('button', { name: 'Edit labels' }).click()
+  await page.getByRole('button', { name: 'Edit the label' }).click()
   await page.getByRole('button', { name: 'Icon of the label constructor' }).click()
   await page.getByRole('button', { name: 'Shopping' }).click()
   await expect.poll(() => icon('constructor')).not.toBe(usual)
   const cart = await icon('constructor')
-  await page.keyboard.press('Escape')
-  await page.getByRole('dialog').getByRole('textbox').fill('Shop')
+  // The menu with icons closes by itself and the name can be written.
+  await expect(page.getByRole('textbox', { name: 'Name of the label' })).toBeFocused()
+  await page.keyboard.type('Shop')
   await page.keyboard.press('Enter')
   await expect.poll(() => icon('Shop')).toBe(cart)
   await saved(page).catch(() => {})
@@ -372,7 +456,11 @@ test('Escape in a menu of an open note closes only the menu', async ({ page, app
   await card(page, 'note').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Labels' }).click()
-  await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeInViewport({
+  // The button is there only when there is something to add.
+  const add = dialog.getByRole('button', { name: 'Add', exact: true })
+  await expect(add).toHaveCount(0)
+  await dialog.getByRole('textbox', { name: 'New label' }).fill('Home')
+  await expect(add).toBeInViewport({
     ratio: 1,
   })
   await page.keyboard.press('Escape')
@@ -435,7 +523,7 @@ test('appearance can be switched and stays', async ({ page, app }) => {
     expect(page.locator('body')).toHaveCSS('background-color', color)
   await background('rgb(27, 29, 31)')
   await menu(page, 'Settings')
-  await page.getByLabel('Appearance').selectOption('Light')
+  await page.getByRole('radio', { name: 'Light' }).check()
   await background('rgb(255, 255, 255)')
   await page.reload()
   await background('rgb(255, 255, 255)')
@@ -549,7 +637,7 @@ test('the window of a note stays in place while the note grows', async ({ page, 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
 
-  test('cards have no buttons and can stand two in a row', async ({ page, app }) => {
+  test('cards have no buttons and can stand two in a row', async ({ page, app, browser }) => {
     await setup(page, app)
     for (const text of ['one', 'two']) {
       await page.getByRole('button', { name: 'Take a note…' }).tap()
@@ -564,18 +652,128 @@ test.describe('on a phone', () => {
         .getByRole('article')
         .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).offsetLeft))
     expect(new Set(await lefts()).size).toBe(1)
-    await page.goto(`${app.url}/#/settings`)
-    await page.getByLabel('Two cards in a row on a phone').check()
-    await page.goto(`${app.url}/#/`)
+    await page.getByRole('button', { name: 'Two cards in a row' }).tap()
     await expect.poll(async () => new Set(await lefts()).size).toBe(2)
     await page.reload()
     await expect.poll(async () => new Set(await lefts()).size).toBe(2)
+
+    // Another phone of the same user shows it too, at once.
+    const context = await browser.newContext({
+      baseURL: app.url,
+      viewport: { width: 390, height: 800 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    const other = await context.newPage()
+    await other.goto('/')
+    await signIn(other)
+    await expect(other.getByRole('button', { name: 'One card in a row' })).toBeVisible()
+    // Without a connection it changes here and is sent later.
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'One card in a row' }).tap()
+    await expect.poll(async () => new Set(await lefts()).size).toBe(1)
+    await page.context().setOffline(false)
+    await expect(other.getByRole('button', { name: 'Two cards in a row' })).toBeVisible()
+    await context.close()
+    await expect.poll(async () => new Set(await lefts()).size).toBe(1)
 
     await card(page, 'one').tap()
     await page.getByRole('dialog').getByRole('button', { name: 'Archive' }).tap()
     await expect(page.getByRole('article')).toHaveCount(1)
     await page.getByRole('button', { name: 'Undo' }).tap()
     await expect(page.getByRole('article')).toHaveCount(2)
+  })
+
+  test('checklists are easy to use with a finger', async ({ page, app }) => {
+    await setup(page, app)
+    await write(page, 'above')
+    await page.getByRole('button', { name: 'New checklist' }).tap()
+    for (const name of ['one', 'two', 'three']) {
+      await page.keyboard.type(name)
+      if (name !== 'three') await page.keyboard.press('Enter')
+    }
+    await close(page)
+    await card(page, 'one').tap({ position: { x: 200, y: 20 } })
+    const dialog = page.getByRole('dialog')
+    const items = dialog.getByRole('listitem')
+    await expect(items).toHaveText(['one', 'two', 'three'])
+    const isWriting = () => page.evaluate(() => document.activeElement!.matches('.ProseMirror'))
+
+    // The keyboard stays closed, and a finger does not have to hit the box exactly.
+    const box = (await items.nth(1).boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(43)
+    await page.touchscreen.tap(8, box.y + 6)
+    await expect(dialog.getByRole('checkbox', { name: 'two' })).toBeChecked()
+    expect(await isWriting()).toBe(false)
+    await page.touchscreen.tap(8, box.y + 6)
+
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y === undefined ? [] : [{ x: 150, y }],
+      })
+    const drag = async (from: number, to: number, hold: number) => {
+      await touch('touchStart', from)
+      await page.waitForTimeout(hold)
+      for (let step = 1; step <= 6; step++)
+        await touch('touchMove', from + ((to - from) * step) / 6)
+      await touch('touchEnd')
+    }
+    const middle = box.y + box.height / 2
+    // Without holding it first, it would be scrolling.
+    await drag(middle, middle + 60, 0)
+    await expect(items).toHaveText(['one', 'two', 'three'])
+    await drag(middle, middle + 60, 500)
+    await expect(items).toHaveText(['one', 'three', 'two'])
+    expect(await isWriting()).toBe(false)
+    // A tap still starts writing, and the item gets a handle.
+    await items.first().getByText('one').tap()
+    await expect.poll(isWriting).toBe(true)
+    await expect(items.first().getByTitle('Drag to move')).toBeVisible()
+    await expect(items.last().getByTitle('Drag to move')).toBeHidden()
+  })
+
+  test('the menu opens and closes by moving a finger', async ({ page, app }) => {
+    await setup(page, app)
+    await write(page, 'a note under the finger')
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      })
+    const swipe = async (from: [number, number], to: [number, number], pause = 0) => {
+      await touch('touchStart', ...from)
+      for (let step = 1; step <= 10; step++) {
+        const at = (axis: 0 | 1) => from[axis] + ((to[axis] - from[axis]) * step) / 10
+        await touch('touchMove', at(0), at(1))
+        await page.waitForTimeout(16)
+      }
+      await page.waitForTimeout(pause)
+      await touch('touchEnd')
+    }
+    const menu = page.getByRole('navigation')
+    const box = (await page.getByRole('article').boundingBox())!
+    const y = box.y + 10
+
+    await swipe([60, y], [320, y])
+    await expect(menu).toBeVisible()
+    // It is not a tap on the note.
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(menu).toBeInViewport({ ratio: 0.99 })
+    await swipe([280, 400], [40, 400])
+    await expect(menu).toHaveCount(0)
+
+    // Up and down is scrolling, and a short slow movement does not count.
+    await swipe([60, 600], [110, 300])
+    await swipe([60, y], [130, y], 200)
+    await expect(menu).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await card(page, 'a note').tap()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await swipe([60, 400], [320, 400])
+    await expect(menu).toHaveCount(0)
   })
 })
 

@@ -2,7 +2,9 @@
   import { t } from '../i18n.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
+  import AddLabel from './AddLabel.svelte'
   import Icon, { type IconName } from './Icon.svelte'
+  import UserMenu from './UserMenu.svelte'
 
   interface Props {
     notes: NotesStore
@@ -18,7 +20,8 @@
     return [...notes.colors, view.color]
   })
   const unnamed = $derived(colors.filter((color) => !notes.colorNames[color]))
-  const current = $derived(hrefTo(route.view))
+  /** Users are a part of the settings. */
+  const current = $derived(hrefTo(route.view.name === 'users' ? { name: 'settings' } : route.view))
   const isCurrent = (view: View) => (hrefTo(view) === current ? 'page' : undefined)
 </script>
 
@@ -43,6 +46,8 @@
       {/each}
     </div>
   {/if}
+
+  <div class="add"><AddLabel {notes} /></div>
 
   <!-- A color with a name is a place like a label, the others are only small squares. -->
   {#if colors.length > 0}
@@ -78,7 +83,10 @@
     {@render item({ name: 'archive' }, 'archive', t('viewArchive'))}
     {@render item({ name: 'trash' }, 'trash', t('viewTrash'))}
   </div>
-  <div class="last">{@render item({ name: 'settings' }, 'settings', t('viewSettings'))}</div>
+  <div class="last">
+    {@render item({ name: 'settings' }, 'settings', t('viewSettings'))}
+    <UserMenu user={notes.user} onusers={() => onchoose({ name: 'users' })} />
+  </div>
 </nav>
 
 <style>
@@ -127,6 +135,10 @@
     gap: 2px;
     margin-top: 16px;
   }
+  /* It takes the place of the space between groups. */
+  .add + .group {
+    margin-top: 0;
+  }
   .colors {
     display: flex;
     flex-wrap: wrap;
@@ -148,14 +160,20 @@
   }
   /* A finger needs more space than a mouse. */
   @media (pointer: coarse) {
+    nav a:not(.color) {
+      min-height: 48px;
+    }
     .color {
-      padding: 9px;
+      padding: 12px;
     }
     .colors {
-      padding: 0 3px;
+      padding: 0;
     }
   }
   .last {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     margin-top: auto;
     padding-top: 16px;
   }

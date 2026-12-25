@@ -5,6 +5,7 @@ import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 const PUBLIC_DIR = 'web/public'
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 
 /** Tells the service worker which files belong to this version of the app. */
 const appFiles = (): Plugin => ({
@@ -37,6 +38,10 @@ const appFiles = (): Plugin => ({
 export default defineConfig({
   root: 'web',
   plugins: [svelte(), appFiles()],
+  define: {
+    NOTEEP_VERSION: JSON.stringify(version),
+    NOTEEP_BUILD_TIME: JSON.stringify(new Date().toISOString()),
+  },
   build: {
     outDir: '../dist',
     emptyOutDir: true,

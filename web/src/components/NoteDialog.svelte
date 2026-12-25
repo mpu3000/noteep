@@ -282,5 +282,8 @@
     .content {
       height: 100%;
     }
+    .bottom {
+      padding: 3px 6px 3px 16px;
+    }
   }
 </style>

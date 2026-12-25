@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { MAX_LABEL_LENGTH } from '../../../shared/types.ts'
-  import { t } from '../i18n.ts'
-  import { cleanLabel } from '../labels.ts'
+  import NewLabel from './NewLabel.svelte'
 
   interface Props {
     all: string[]
@@ -10,60 +8,72 @@
   }
   let { all, value, onchange }: Props = $props()
 
-  let text = $state('')
-
   const toggle = (label: string) =>
     onchange(value.includes(label) ? value.filter((item) => item !== label) : [...value, label])
-
-  const add = (event: SubmitEvent) => {
-    event.preventDefault()
-    const label = cleanLabel(text, all)
-    text = ''
-    if (label && !value.includes(label)) onchange([...value, label])
-  }
 </script>
 
-{#each all as label (label)}
-  <label>
-    <input type="checkbox" checked={value.includes(label)} onchange={() => toggle(label)} />
-    <span>{label}</span>
-  </label>
-{/each}
-<form onsubmit={add}>
-  <input
-    type="text"
-    aria-label={t('newLabel')}
-    placeholder={t('newLabel')}
-    maxlength={MAX_LABEL_LENGTH}
-    bind:value={text}
+<div class="picker">
+  {#if all.length > 0}
+    <div class="list">
+      {#each all as label (label)}
+        <label>
+          <input type="checkbox" checked={value.includes(label)} onchange={() => toggle(label)} />
+          <span>{label}</span>
+        </label>
+      {/each}
+    </div>
+  {/if}
+  <NewLabel
+    {all}
+    onadd={(label) => {
+      if (!value.includes(label)) onchange([...value, label])
+    }}
   />
-  <button disabled={!text.trim()}>{t('addLabel')}</button>
-</form>
+</div>
 
 <style>
+  /* Rows reach almost to the edge of the panel, as in a menu. */
+  .picker {
+    width: 240px;
+    margin: -8px;
+  }
+  .list {
+    /* The field for a new one stays in sight. */
+    max-height: min(320px, 45dvh);
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+    overflow-y: auto;
+  }
   label {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 6px 4px;
-    overflow-wrap: anywhere;
-  }
-  input[type='checkbox'] {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    margin: 0;
-    accent-color: var(--text);
-  }
-  form {
-    display: flex;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  input[type='text'] {
-    width: 180px;
-    padding: 7px 10px;
-    border: 1px solid var(--border-strong);
+    gap: 12px;
+    min-height: 40px;
+    padding: 8px 10px;
     border-radius: var(--radius);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  label:hover {
+    background: var(--hover);
+  }
+  label:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    outline: 0;
+    accent-color: var(--text);
+    cursor: inherit;
+  }
+  @media (pointer: coarse) {
+    label {
+      min-height: 48px;
+    }
   }
 </style>

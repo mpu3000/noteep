@@ -1,34 +1,36 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity'
   import { onMount } from 'svelte'
   import { newId } from '../../../shared/ids.ts'
   import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
-  import ColorNameDialog from '../components/ColorNameDialog.svelte'
   import Icon from '../components/Icon.svelte'
-  import LabelsDialog from '../components/LabelsDialog.svelte'
   import Menu from '../components/Menu.svelte'
   import NoteCard from '../components/NoteCard.svelte'
   import NoteDialog from '../components/NoteDialog.svelte'
   import Notice from '../components/Notice.svelte'
   import SaveStatus from '../components/SaveStatus.svelte'
   import SearchField from '../components/SearchField.svelte'
+  import UserSettings from '../components/UserSettings.svelte'
+  import ViewTitle from '../components/ViewTitle.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
   import { reorder } from '../reorder.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import { search, searchWords } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
-  import { settings } from '../settings.svelte.ts'
+  import { swipeMenu } from '../swipe.ts'
   import Settings from './Settings.svelte'
 
   let { notes }: { notes: NotesStore } = $props()
 
   /** Only for small screens, on a wide one the menu is always there. */
   let menuOpen = $state(false)
+  const phone = new MediaQuery('max-width: 451px')
+  let menu: HTMLElement
+  let shade: HTMLElement
   let scrollY = $state(0)
   /** The field for a new note is out of sight. */
   const scrolled = $derived(scrollY > 80)
-  let editingLabels = $state(false)
-  let namingColor = $state(false)
   let query = $state('')
   const words = $derived(searchWords(query))
   const isSearching = $derived(query.trim() !== '')
@@ -98,8 +100,9 @@
     return name === 'notes' ? 'emptyNotes' : 'emptyFilter'
   })
 
+  const inSettings = $derived(route.view.name === 'settings' || route.view.name === 'users')
   const canCreate = $derived(
-    !['conflicts', 'archive', 'trash', 'settings'].includes(route.view.name),
+    !inSettings && !['conflicts', 'archive', 'trash'].includes(route.view.name),
   )
   /** A note created in a filtered view belongs to it. */
   const initialMeta = $derived.by((): Partial<NoteMeta> | undefined => {
@@ -140,11 +143,11 @@
   const choose = (view: View) => {
     menuOpen = false
     // Other places can be combined with the search.
-    if (view.name === 'notes' || view.name === 'settings') query = ''
+    if (['notes', 'settings', 'users'].includes(view.name)) query = ''
   }
 
   const startSearch = () => {
-    if (route.view.name === 'settings') route.go({ name: 'notes' })
+    if (inSettings) route.go({ name: 'notes' })
     scrollTo(0, 0)
   }
 
@@ -169,7 +172,16 @@
       if (wide.matches) menuOpen = false
     }
     wide.addEventListener('change', close)
-    return () => wide.removeEventListener('change', close)
+    const stopSwiping = swipeMenu({
+      menu,
+      shade,
+      isOpen: () => menuOpen,
+      setOpen: (open) => (menuOpen = open),
+    })
+    return () => {
+      wide.removeEventListener('change', close)
+      stopSwiping()
+    }
   })
 </script>
 
@@ -191,26 +203,40 @@
   </div>
   <SearchField
     bind:query
-    place={route.view.name === 'settings' ? '' : heading}
+    place={heading}
     onfocus={() => (menuOpen = false)}
     oninput={startSearch}
   />
+  {#if !inSettings}
+    <button
+      class="icon columns"
+      aria-label={t(notes.twoOnPhone ? 'oneColumn' : 'twoColumns')}
+      title={t(notes.twoOnPhone ? 'oneColumn' : 'twoColumns')}
+      onclick={() => notes.setTwoOnPhone(!notes.twoOnPhone)}
+    >
+      <Icon name={notes.twoOnPhone ? 'oneColumn' : 'twoColumns'} />
+    </button>
+  {/if}
   <div class="status"><SaveStatus status={notes.status} waiting={notes.waiting} /></div>
 </header>
 
 <!-- On a small screen it slides over the notes, the bar with its button stays visible. -->
-<aside id="menu" class={{ open: menuOpen }}>
+<aside id="menu" class={{ open: menuOpen }} bind:this={menu}>
   <Menu {notes} onchoose={choose} />
 </aside>
-{#if menuOpen}
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="shade" onclick={() => (menuOpen = false)}></div>
-{/if}
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div
+  class={['shade', { open: menuOpen }]}
+  bind:this={shade}
+  onclick={() => (menuOpen = false)}
+></div>
 
 <main inert={menuOpen}>
   <div class="page">
-    {#if route.view.name === 'settings'}
-      <Settings />
+    {#if route.view.name === 'users' && notes.user.isAdmin}
+      <UserSettings user={notes.user} />
+    {:else if inSettings}
+      <Settings {notes} />
     {:else}
       {#if canCreate && !isSearching}
         <div class="new">
@@ -225,29 +251,10 @@
           </button>
         </div>
       {/if}
-      {#if heading}
-        <div class="heading">
-          <h1>{heading}</h1>
-          {#if route.view.name === 'label' && notes.labels.includes(route.view.label)}
-            <button
-              class="icon"
-              aria-label={t('editLabels')}
-              title={t('editLabels')}
-              onclick={() => (editingLabels = true)}
-            >
-              <Icon name="edit" />
-            </button>
-          {:else if route.view.name === 'color'}
-            <button
-              class="icon"
-              aria-label={t('nameColor')}
-              title={t('nameColor')}
-              onclick={() => (namingColor = true)}
-            >
-              <Icon name="edit" />
-            </button>
-          {/if}
-        </div>
+      {#if route.view.name === 'label' || route.view.name === 'color'}
+        <ViewTitle {notes} view={route.view} />
+      {:else if heading}
+        <div class="heading"><h1>{heading}</h1></div>
       {/if}
       {#if route.view.name === 'trash'}
         <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
@@ -257,11 +264,12 @@
           {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
           <div
             class="grid"
-            {@attach masonry(settings.twoOnPhone)}
+            {@attach masonry(notes.twoOnPhone)}
             {@attach canReorder(section) && reorder(movePinned)}
           >
             {#each section.notes as note (note.id)}
               <NoteCard
+                narrow={phone.current && notes.twoOnPhone}
                 {notes}
                 {note}
                 {words}
@@ -302,12 +310,6 @@
   <NoteDialog {notes} id={route.noteId} {initialMeta} {checklist} onclose={() => route.close()} />
 {/if}
 
-{#if namingColor && route.view.name === 'color'}
-  <ColorNameDialog {notes} color={route.view.color} onclose={() => (namingColor = false)} />
-{/if}
-
-{#if editingLabels}<LabelsDialog {notes} onclose={() => (editingLabels = false)} />{/if}
-
 {#if !route.noteId}<div class={{ raised: canCreate }}><Notice /></div>{/if}
 
 <style>
@@ -335,6 +337,15 @@
   }
   .hamburger {
     margin-left: -8px;
+  }
+  .columns {
+    margin-right: -8px;
+  }
+  /* The same width as in `masonry.ts`, there it is without the padding of the page. */
+  @media (min-width: 452px) {
+    .columns {
+      display: none;
+    }
   }
   .status {
     position: absolute;
@@ -369,24 +380,54 @@
     top: 56px;
     bottom: 0;
     left: 0;
-    display: none;
     width: 248px;
     border-right: 1px solid var(--border);
-    overflow-y: auto;
-  }
-  aside.open {
-    z-index: 4;
-    display: block;
-    width: min(300px, 85vw);
     background: var(--surface);
-    overscroll-behavior: contain;
+    overflow-y: auto;
   }
   .shade {
     position: fixed;
     inset: 56px 0 0;
     z-index: 3;
     background: rgb(0 0 0 / 45%);
+    opacity: 0;
+    pointer-events: none;
     touch-action: none;
+  }
+  .shade.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  /* On a small screen it waits beside the screen, see `swipe.ts`. */
+  @media (max-width: 899px) {
+    aside {
+      z-index: 4;
+      width: min(300px, 85vw);
+      transform: translateX(-100%);
+      visibility: hidden;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
+    aside.open {
+      transform: none;
+      visibility: visible;
+    }
+    aside:global([data-moving]) {
+      visibility: visible;
+    }
+    main {
+      touch-action: pan-y pinch-zoom;
+    }
+  }
+  @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+    aside:not(:global([data-moving])) {
+      transition:
+        transform 200ms ease-out,
+        visibility 200ms;
+    }
+    .shade:not(:global([data-moving])) {
+      transition: opacity 200ms ease-out;
+    }
   }
   main {
     padding: 24px 16px 96px;
@@ -399,8 +440,8 @@
     .hamburger {
       display: none;
     }
-    aside {
-      display: block;
+    .shade {
+      display: none;
     }
     main {
       margin-left: 248px;
