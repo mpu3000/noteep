@@ -3,13 +3,13 @@
 
   interface Props {
     all: string[]
-    value: string[]
-    onchange: (labels: string[]) => void
+    /** Those that at least one of the notes has. */
+    some: string[]
+    /** Those that all the notes have. */
+    everywhere: string[]
+    onchange: (label: string, on: boolean) => void
   }
-  let { all, value, onchange }: Props = $props()
-
-  const toggle = (label: string) =>
-    onchange(value.includes(label) ? value.filter((item) => item !== label) : [...value, label])
+  let { all, some, everywhere, onchange }: Props = $props()
 </script>
 
 <div class="picker">
@@ -17,18 +17,18 @@
     <div class="list">
       {#each all as label (label)}
         <label>
-          <input type="checkbox" checked={value.includes(label)} onchange={() => toggle(label)} />
+          <input
+            type="checkbox"
+            checked={everywhere.includes(label)}
+            indeterminate={some.includes(label) && !everywhere.includes(label)}
+            onchange={() => onchange(label, !everywhere.includes(label))}
+          />
           <span>{label}</span>
         </label>
       {/each}
     </div>
   {/if}
-  <NewLabel
-    {all}
-    onadd={(label) => {
-      if (!value.includes(label)) onchange([...value, label])
-    }}
-  />
+  <NewLabel {all} onadd={(label) => onchange(label, true)} />
 </div>
 
 <style>
@@ -68,7 +68,6 @@
     height: 18px;
     margin: 0;
     outline: 0;
-    accent-color: var(--text);
     cursor: inherit;
   }
   @media (pointer: coarse) {

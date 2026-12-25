@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { closeAround } from '../close-around.ts'
   import { onMount } from 'svelte'
   import type { Note, Version } from '../../../shared/types.ts'
   import { api, errorText } from '../api.ts'
   import { diffNotes } from '../diff.ts'
   import { formatDayTime, t } from '../i18n.ts'
+  import { route } from '../route.svelte.ts'
   import { session } from '../session.svelte.ts'
   import { settings } from '../settings.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
@@ -55,6 +57,7 @@
     }
   }
 
+  onMount(() => route.layer(onclose))
   onMount(async () => {
     dialog.showModal()
     try {
@@ -68,16 +71,14 @@
   })
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
+  class="window"
   bind:this={dialog}
+  {@attach closeAround(onclose)}
   aria-labelledby="history"
   oncancel={(event) => {
     event.preventDefault()
     onclose()
-  }}
-  onclick={(event) => {
-    if (event.target === dialog) onclose()
   }}
 >
   <div class="content">
@@ -156,18 +157,7 @@
 
 <style>
   dialog {
-    width: min(880px, calc(100vw - 32px));
-    max-width: none;
-    max-height: 84dvh;
-    margin: 8dvh auto auto;
-    padding: 0;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 45%);
+    --width: 880px;
   }
   .content {
     display: flex;
@@ -239,7 +229,6 @@
   label input {
     width: 16px;
     height: 16px;
-    accent-color: var(--text);
   }
   .version :global(img) {
     cursor: default;
@@ -293,15 +282,7 @@
     padding: 10px 20px;
     border-top: 1px solid var(--border);
   }
-  @media (max-width: 599px) {
-    dialog {
-      width: 100vw;
-      height: 100dvh;
-      max-height: none;
-      margin: 0;
-      border: 0;
-      border-radius: 0;
-    }
+  @media (max-width: 640px) {
     .content {
       height: 100%;
     }

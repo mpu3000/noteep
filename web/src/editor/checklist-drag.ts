@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core'
 import { Plugin, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
+import { isStill } from '../motion.ts'
 import { ITEM_MOVED } from './checklist-sink.ts'
 
 /** Shorter than the time after which phones start to select a text. */
@@ -162,7 +163,7 @@ const drag = (view: EditorView) => {
     moveItem(view, view.posAtDOM(list, 0), oldPlace, place)
     const row = list.children[place]
     const shift = before - (row?.getBoundingClientRect().top ?? before)
-    if (shift === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (shift === 0 || isStill()) return
     row!.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], {
       duration: SLIDE_MS,
       easing: 'ease-out',

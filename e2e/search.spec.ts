@@ -125,7 +125,7 @@ test('found words are highlighted on cards, not in the open note', async ({ page
   const files = [...(await app.files()).values()].join()
   expect(files).toContain('- [x] sýr niva')
 
-  await long.getByRole('button', { name: 'Long' }).click()
+  await long.getByRole('button', { name: 'Open note Long' }).click()
   await expect(page.getByRole('dialog')).toContainText('sýr niva')
   await expect(page.getByRole('dialog').locator('mark')).toHaveCount(0)
 })

@@ -3,20 +3,24 @@
   import AccountSettings from '../components/AccountSettings.svelte'
   import DataSettings from '../components/DataSettings.svelte'
   import SettingsRow from '../components/SettingsRow.svelte'
-  import ThemePicker from '../components/ThemePicker.svelte'
+  import Preference from '../components/Preference.svelte'
+  import ShortcutsDialog from '../components/ShortcutsDialog.svelte'
   import { formatDayTime, languages, t } from '../i18n.ts'
   import { hrefTo } from '../route.svelte.ts'
   import { settings } from '../settings.svelte.ts'
   import { BUILD_TIME, SOURCE_URL, VERSION } from '../source.ts'
 
   let { notes }: { notes: NotesStore } = $props()
+
+  let shortcutsOpen = $state(false)
 </script>
 
 <h1>{t('viewSettings')}</h1>
 
 <section aria-labelledby="device">
   <h2 id="device">{t('thisDevice')}</h2>
-  <SettingsRow title={t('theme')}><ThemePicker /></SettingsRow>
+  <SettingsRow title={t('theme')}><Preference name="theme" {notes} /></SettingsRow>
+  <SettingsRow title={t('look')}><Preference name="look" {notes} /></SettingsRow>
   {#if languages.length > 1}
     <SettingsRow title={t('languageLabel')}>
       <select
@@ -29,6 +33,18 @@
       </select>
     </SettingsRow>
   {/if}
+</section>
+
+<section aria-labelledby="notes">
+  <h2 id="notes">{t('notesSettings')}</h2>
+  <SettingsRow title={t('swipe')} text={t('swipeText')}>
+    <Preference name="swipe" {notes} />
+  </SettingsRow>
+  <div class="keys">
+    <SettingsRow title={t('shortcuts')}>
+      <button onclick={() => (shortcutsOpen = true)}>{t('shortcutsShow')}</button>
+    </SettingsRow>
+  </div>
 </section>
 
 <AccountSettings user={notes.user} />
@@ -48,7 +64,15 @@
   <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a>
 </p>
 
+{#if shortcutsOpen}<ShortcutsDialog onclose={() => (shortcutsOpen = false)} />{/if}
+
 <style>
+  /* A phone has no keyboard to use them with. */
+  @media not (hover: hover) {
+    .keys {
+      display: none;
+    }
+  }
   h1 {
     font-size: 24px;
   }

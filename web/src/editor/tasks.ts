@@ -46,19 +46,56 @@ export const toggleTask = (
   return { body: serializeMarkdown(doc), checked }
 }
 
-/** Moves the items at the given indexes to the ends of their lists, in the given order. */
-export const sinkTasks = (body: string, indexes: number[]): string => {
+/**
+ * Puts the items at the given indexes where they belong: checked ones to the ends of their lists, in
+ * the given order, unchecked ones above the first checked one.
+ */
+export const settleTasks = (body: string, indexes: number[]): string => {
   const doc = parseMarkdown(body)
   const all = taskItems(doc)
   const moved = indexes.map((index) => all[index]).filter((item) => item !== undefined)
   const walk = (blocks: Block[]) => {
     for (const block of blocks) {
       if (block.type === 'paragraph' || block.type === 'image') continue
-      const ending = moved.filter((item) => block.content.includes(item))
-      block.content = [...block.content.filter((item) => !ending.includes(item)), ...ending]
+      const ending = moved.filter((item) => item.attrs?.checked && block.content.includes(item))
+      const others = block.content.filter((item) => !ending.includes(item))
+      const first = others.findIndex((item) => item.attrs?.checked)
+      const isRising = (item: ListItem, index: number) =>
+        first >= 0 && index > first && !item.attrs?.checked && moved.includes(item)
+      const rising = others.filter(isRising)
+      const rest = others.filter((item, index) => !isRising(item, index))
+      if (rising.length > 0) rest.splice(first, 0, ...rising)
+      block.content = [...rest, ...ending]
       for (const item of block.content) walk(item.content)
     }
   }
   walk(doc.content)
   return serializeMarkdown(doc)
+}
+
+/** A checked item with something unchecked under it stays, nothing unfinished may disappear. */
+const isDone = (item: ListItem): boolean =>
+  item.attrs?.checked === true &&
+  item.content.every(
+    (block) => block.type === 'paragraph' || block.type === 'image' || block.content.every(isDone),
+  )
+
+/** The same text without checked items. */
+export const withoutDone = (doc: Doc): Doc => {
+  const clean = (blocks: Block[]): Block[] =>
+    blocks.flatMap((block): Block[] => {
+      if (block.type === 'paragraph' || block.type === 'image') return [block]
+      const content = block.content
+        .filter((item) => !isDone(item))
+        .map((item) => ({ ...item, content: clean(item.content) }))
+      return content.length > 0 ? [{ ...block, content }] : []
+    })
+  return { ...doc, content: clean(doc.content) }
+}
+
+/** The same text with nothing checked. */
+export const withoutChecks = (doc: Doc): Doc => {
+  const copy = structuredClone(doc)
+  for (const item of taskItems(copy)) item.attrs = { checked: false }
+  return copy
 }

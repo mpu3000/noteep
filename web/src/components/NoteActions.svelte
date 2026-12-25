@@ -3,6 +3,7 @@
   import { errorText } from '../api.ts'
   import { confirmation } from '../confirm.svelte.ts'
   import { t } from '../i18n.ts'
+  import { moveNotes, type Move } from '../move-notes.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import ColorPicker from './ColorPicker.svelte'
@@ -12,35 +13,51 @@
 
   interface Props {
     notes: NotesStore
-    note: Note
-    /** The note has left the place where it was shown. */
+    /** One note, or all that are selected. */
+    list: Note[]
+    /** The notes have left the place where they were shown. */
     onmoved?: () => void
   }
-  let { notes, note, onmoved }: Props = $props()
+  let { notes, list, onmoved }: Props = $props()
 
-  const pinLabel = $derived(t(note.pinned ? 'unpin' : 'pin'))
-  const update = (meta: Partial<NoteMeta>) => notes.update(note.id, meta)
-  /** Moves the note elsewhere and offers a way back, because it disappears from here. */
-  const move = (meta: Partial<NoteMeta>, text: string) => {
-    const { id, pinned, pinOrder, archived, trashedAt } = note
-    update(meta)
-    session.notify(text, {
-      label: t('undo'),
-      run: () => notes.update(id, { pinned, pinOrder, archived, trashedAt }),
-    })
+  const pinned = $derived(list.every((note) => note.pinned))
+  const archived = $derived(list.every((note) => note.archived))
+  const trashed = $derived(list.some((note) => note.trashedAt))
+  const color = $derived(list.every((note) => note.color === list[0]?.color) && list[0]?.color)
+  const labels = $derived(new Set(list.flatMap((note) => note.labels)))
+  const everywhere = $derived(
+    [...labels].filter((label) => list.every((note) => note.labels.includes(label))),
+  )
+
+  const update = (meta: Partial<NoteMeta>) => {
+    for (const { id } of list) notes.update(id, meta)
+  }
+  const move = (where: Move, more?: Partial<NoteMeta>) => {
+    moveNotes(notes, list, where, more)
     onmoved?.()
   }
 
   const pin = () => {
-    if (note.pinned) update({ pinned: false })
-    else if (note.archived) move({ pinned: true, archived: false }, t('noticeUnarchived'))
-    else update({ pinned: true })
+    if (pinned) update({ pinned: false })
+    else if (archived) move('unarchive', { pinned: true })
+    else update({ pinned: true, archived: false })
+  }
+
+  const setLabel = (label: string, on: boolean) => {
+    for (const note of list) {
+      if (note.labels.includes(label) === on) continue
+      const others = note.labels.filter((other) => other !== label)
+      notes.update(note.id, { labels: on ? [...others, label] : others })
+    }
   }
 
   const deleteForever = async () => {
-    if (!(await confirmation.ask(t('deleteForeverConfirm'), t('deleteForever')))) return
+    const count = list.length
+    const question =
+      count === 1 ? t('deleteForeverConfirm') : t('deleteForeverManyConfirm', { count })
+    if (!(await confirmation.ask(question, t('deleteForever'), true))) return
     try {
-      await notes.deleteForever(note.id)
+      for (const { id } of [...list]) await notes.deleteForever(id)
       // An older offer to undo would not work any more.
       session.notify('')
       onmoved?.()
@@ -57,35 +74,39 @@
 {/snippet}
 
 <div class="actions">
-  {#if note.trashedAt}
-    {@render action('restore', t('restore'), () => move({ trashedAt: null }, t('noticeRestored')))}
+  {#if trashed}
+    {@render action('restore', t('restore'), () => move('restore'))}
     {@render action('trash', t('deleteForever'), deleteForever)}
   {:else}
-    <button class="icon" aria-label={pinLabel} title={pinLabel} onclick={pin}>
-      <Icon name="pin" filled={note.pinned} />
+    <button
+      class="icon"
+      aria-label={t(pinned ? 'unpin' : 'pin')}
+      title={t(pinned ? 'unpin' : 'pin')}
+      onclick={pin}
+    >
+      <Icon name="pin" filled={pinned} />
     </button>
     <Popover icon="color" label={t('color')}>
-      <ColorPicker {notes} value={note.color} onchange={(color) => update({ color })} />
+      {#snippet children(close)}
+        <ColorPicker
+          {notes}
+          value={color || null}
+          onchange={(color) => {
+            close()
+            update({ color })
+          }}
+        />
+      {/snippet}
     </Popover>
     <Popover icon="label" label={t('labels')}>
-      <LabelPicker
-        all={notes.labels}
-        value={note.labels}
-        onchange={(labels) => update({ labels })}
-      />
+      <LabelPicker all={notes.labels} some={[...labels]} {everywhere} onchange={setLabel} />
     </Popover>
-    {#if note.archived}
-      {@render action('unarchive', t('unarchive'), () =>
-        move({ archived: false }, t('noticeUnarchived')),
-      )}
+    {#if archived}
+      {@render action('unarchive', t('unarchive'), () => move('unarchive'))}
     {:else}
-      {@render action('archive', t('archive'), () =>
-        move({ archived: true, pinned: false }, t('noticeArchived')),
-      )}
+      {@render action('archive', t('archive'), () => move('archive'))}
     {/if}
-    {@render action('trash', t('moveToTrash'), () =>
-      move({ trashedAt: new Date().toISOString() }, t('noticeTrashed')),
-    )}
+    {@render action('trash', t('moveToTrash'), () => move('delete'))}
   {/if}
 </div>
 

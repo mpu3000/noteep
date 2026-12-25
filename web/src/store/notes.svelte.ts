@@ -3,6 +3,7 @@ import { newId } from '../../../shared/ids.ts'
 import { normalizeBody, normalizeTitle } from '../../../shared/normalize.ts'
 import {
   attachmentPath,
+  attachmentUrl,
   findAttachments,
   newAttachmentFile,
   type AttachmentRef,
@@ -15,12 +16,13 @@ import {
   type LabelIcon,
   type Note,
   type NoteMeta,
+  type Preferences,
   type Resolution,
   type SyncResponse,
   type User,
 } from '../../../shared/types.ts'
 import { ApiError, apiFor } from '../api.ts'
-import { sinkTasks, toggleTask } from '../editor/tasks.ts'
+import { settleTasks, toggleTask } from '../editor/tasks.ts'
 import { t } from '../i18n.ts'
 import {
   DraftStorage,
@@ -43,6 +45,7 @@ const RETRY_MAX_MS = 60_000
 const KEEPALIVE_MAX_LENGTH = 15_000
 const MAX_SENT = 10
 const MAX_PARALLEL_SAVES = 4
+const SIZES_DELAY_MS = 1000
 const UPLOAD_RETRY_MS = [1000, 5000]
 
 export type SaveStatus = 'saved' | 'saving' | 'retrying' | 'offline' | 'rejected'
@@ -53,9 +56,9 @@ const sameText = (a: Text, b: Text) =>
 
 const textOf = ({ title, body }: Text): Text => ({ title, body })
 
-const SINK_DELAY_MS = 3000
+const SETTLE_DELAY_MS = 3000
 
-interface CheckedTasks {
+interface ToggledTasks {
   /** The text they belong to. Anything else means that the note was edited meanwhile. */
   body: string
   indexes: number[]
@@ -90,7 +93,7 @@ export class NotesStore {
   readonly #timers = new Map<string, { timer: ReturnType<typeof setTimeout>; since: number }>()
   /** The server uses it to say that something has changed. */
   #live: EventSource | null = null
-  readonly #checkedTasks = new Map<string, CheckedTasks>()
+  readonly #toggledTasks = new Map<string, ToggledTasks>()
   /** Notes that keep their place although they were changed, by the time they are sorted by. */
   readonly #heldPlaces = new SvelteMap<string, string>()
   #cursor = ''
@@ -111,16 +114,19 @@ export class NotesStore {
   /** Images stored in this browser that will be sent when there is a connection. */
   #waitingImages = $state(0)
   loaded = $state(false)
+  readonly #imageSizes = new SvelteMap<string, [number, number]>()
+  /** Their thumbnails did not load. */
+  readonly #unmeasured = new Set<string>()
+  #sizesTimer: ReturnType<typeof setTimeout> | undefined
   colorNames = $state.raw<ColorNames>({})
   #labelIcons = $state.raw<[string, LabelIcon][]>([])
   readonly #iconOf = $derived(new Map(this.#labelIcons))
   #keptLabels = $state.raw<string[]>([])
   /** Grows with every change of colors and labels made here. */
   #looksVersion = 0
-  /** Two narrow cards in a row on a phone instead of one. */
-  twoOnPhone = $state(false)
-  /** The choice that the server does not have yet. */
-  #unsentTwoOnPhone: boolean | null = null
+  #preferences = $state.raw<Preferences>({ twoOnPhone: false, swipeDeletes: false })
+  /** Choices that the server does not have yet. */
+  #unsentPreferences: Partial<Preferences> = {}
 
   /** Changes that are only in this browser so far. */
   readonly waiting: number = $derived(this.#drafts.size + this.#waitingImages)
@@ -282,28 +288,29 @@ export class NotesStore {
     const note = this.get(id)
     const result = note && toggleTask(note.body, index, text)
     if (!result) return false
-    const waiting = this.#checkedTasks.get(id)
+    const waiting = this.#toggledTasks.get(id)
     clearTimeout(waiting?.timer)
     const isCurrent = waiting && normalizeBody(waiting.body) === normalizeBody(note.body)
     const indexes = (isCurrent ? waiting.indexes : []).filter((item) => item !== index)
-    if (result.checked) indexes.push(index)
+    indexes.push(index)
     if (!this.#heldPlaces.has(id)) this.#heldPlaces.set(id, note.updated)
     this.edit(id, { title: note.title, body: result.body })
-    const timer = setTimeout(() => this.sinkCheckedTasks(id), SINK_DELAY_MS)
-    this.#checkedTasks.set(id, { body: result.body, indexes, timer })
+    const timer = setTimeout(() => this.settleTasks(id), SETTLE_DELAY_MS)
+    this.#toggledTasks.set(id, { body: result.body, indexes, timer })
     return true
   }
 
-  /** Moves the items checked on a card right away. */
-  sinkCheckedTasks(id: string) {
-    const waiting = this.#checkedTasks.get(id)
+  /** Moves the items checked or unchecked on a card right away. */
+  settleTasks(id: string) {
+    const waiting = this.#toggledTasks.get(id)
     if (!waiting) return
     clearTimeout(waiting.timer)
-    this.#checkedTasks.delete(id)
+    this.#toggledTasks.delete(id)
     const note = this.get(id)
     if (!note || note.trashedAt || waiting.indexes.length === 0) return
     if (normalizeBody(note.body) !== normalizeBody(waiting.body)) return
-    this.edit(id, { title: note.title, body: sinkTasks(note.body, waiting.indexes) })
+    const body = settleTasks(note.body, waiting.indexes)
+    if (body !== note.body) this.edit(id, { title: note.title, body })
   }
 
   /** Lets changed notes move to where they belong. */
@@ -379,18 +386,27 @@ export class NotesStore {
   }
 
   /** Shown at once, the server gets it with the next sync. */
-  setTwoOnPhone(on: boolean) {
-    this.twoOnPhone = on
-    this.#unsentTwoOnPhone = on
+  setPreferences(change: Partial<Preferences>) {
+    this.#preferences = { ...this.#preferences, ...change }
+    this.#unsentPreferences = { ...this.#unsentPreferences, ...change }
     this.#syncAgain()
   }
 
-  async #sendTwoOnPhone() {
-    const on = this.#unsentTwoOnPhone
-    if (on === null) return
-    await this.api.setTwoOnPhone(on)
-    // It may have been changed again meanwhile.
-    if (this.#unsentTwoOnPhone === on) this.#unsentTwoOnPhone = null
+  get preferences(): Preferences {
+    return this.#preferences
+  }
+
+  async #sendPreferences() {
+    const change = this.#unsentPreferences
+    if (Object.keys(change).length === 0) return
+    await this.api.setPreferences(change)
+    // They may have been changed again meanwhile.
+    if (this.#unsentPreferences === change) this.#unsentPreferences = {}
+  }
+
+  #receivePreferences(preferences: Preferences) {
+    const next = { ...preferences, ...this.#unsentPreferences }
+    if (!isSame(next, this.#preferences)) this.#preferences = next
   }
 
   colorName(color: Color): string {
@@ -504,6 +520,24 @@ export class NotesStore {
     return (this.#syncing ??= this.#sync().finally(() => (this.#syncing = null)))
   }
 
+  imageSize(file: string): [number, number] | undefined {
+    return this.#imageSizes.get(file)
+  }
+
+  /** Next time the card has its height before the image loads. */
+  rememberImageSize(file: string, width: number, height: number) {
+    if (width === 0 || this.#imageSizes.has(file)) return
+    this.#imageSizes.set(file, [width, height])
+    clearTimeout(this.#sizesTimer)
+    this.#sizesTimer = setTimeout(() => {
+      const used = new Set(
+        this.all.flatMap((note) => findAttachments(note.body)).map(({ file }) => file),
+      )
+      const kept = [...this.#imageSizes].filter(([name]) => used.has(name))
+      if (!this.#stopped) void this.#local.saveImageSizes(new Map(kept))
+    }, SIZES_DELAY_MS)
+  }
+
   /** Returns false when something could not be saved. */
   async saveEverything(): Promise<boolean> {
     await Promise.all([this.#sendImages(), ...[...this.#drafts.keys()].map((id) => this.save(id))])
@@ -525,9 +559,10 @@ export class NotesStore {
     this.#stopped = true
     this.#stopListening()
     clearTimeout(this.#retryTimer)
+    clearTimeout(this.#sizesTimer)
     for (const { timer } of this.#timers.values()) clearTimeout(timer)
-    for (const { timer } of this.#checkedTasks.values()) clearTimeout(timer)
-    this.#checkedTasks.clear()
+    for (const { timer } of this.#toggledTasks.values()) clearTimeout(timer)
+    this.#toggledTasks.clear()
     this.#drafts.clear()
     this.#storage.clear()
     this.#local.close()
@@ -541,10 +576,11 @@ export class NotesStore {
     if (!copy) return
     // A save may have been faster.
     for (const note of copy.notes) if (!this.#notes.has(note.id)) this.#notes.set(note.id, note)
+    for (const [file, size] of copy.imageSizes) this.#imageSizes.set(file, size)
     this.colorNames = copy.colorNames
     this.#labelIcons = copy.labelIcons
     this.#keptLabels = copy.keptLabels ?? []
-    if (this.#unsentTwoOnPhone === null) this.twoOnPhone = copy.twoOnPhone ?? false
+    if (copy.preferences) this.#receivePreferences(copy.preferences)
     this.#cursor = copy.cursor
     this.loaded = true
   }
@@ -552,11 +588,11 @@ export class NotesStore {
   async #sync() {
     await (this.#opening ??= this.#open())
     try {
-      await this.#sendTwoOnPhone()
+      await this.#sendPreferences()
       const looksVersion = this.#looksVersion
       const answer = await this.api.sync(this.#cursor)
       this.#reached()
-      const { cursor, reset, notes, deleted, twoOnPhone } = answer
+      const { cursor, reset, notes, deleted, preferences } = answer
       const lost = reset ? this.#resendLost(answer) : new Set<string>()
       if (looksVersion === this.#looksVersion) {
         const { colorNames, labelIcons, keptLabels } = answer
@@ -567,7 +603,7 @@ export class NotesStore {
         // Changed here while the answer was on its way, so it may be older.
         this.#syncAgain()
       }
-      if (this.#unsentTwoOnPhone === null) this.twoOnPhone = twoOnPhone
+      this.#receivePreferences(preferences)
       if (reset) {
         const ids = new Set(notes.map((note) => note.id))
         for (const id of [...this.#notes.keys()]) {
@@ -594,7 +630,7 @@ export class NotesStore {
         colorNames: this.colorNames,
         labelIcons: this.#labelIcons,
         keptLabels: this.#keptLabels,
-        twoOnPhone: this.twoOnPhone,
+        preferences: this.#preferences,
       })
       void this.#keepThumbnails()
     } catch (error) {
@@ -648,8 +684,27 @@ export class NotesStore {
     if (this.#keepingThumbnails) return
     this.#keepingThumbnails = true
     const bodies = this.all.filter((note) => !note.broken).map((note) => note.body)
-    await this.#local.keepThumbnails(bodies.flatMap(findAttachments))
+    const images = bodies.flatMap(findAttachments)
+    await this.#local.keepThumbnails(images)
+    await this.#measureImages(images)
     this.#keepingThumbnails = false
+  }
+
+  /** Images further down the page or from another device, before somebody scrolls to them. */
+  async #measureImages(images: AttachmentRef[]) {
+    if (typeof Image === 'undefined') return
+    for (const ref of images) {
+      if (this.#stopped || this.#offline) return
+      if (this.#imageSizes.has(ref.file) || this.#unmeasured.has(ref.file)) continue
+      const image = new Image()
+      image.src = attachmentUrl(ref, true)
+      try {
+        await image.decode()
+        this.rememberImageSize(ref.file, image.naturalWidth, image.naturalHeight)
+      } catch {
+        this.#unmeasured.add(ref.file)
+      }
+    }
   }
 
   #sendImages(): Promise<void> {

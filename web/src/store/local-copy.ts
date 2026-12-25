@@ -1,6 +1,6 @@
 import { Dexie, type Table } from 'dexie'
 import { attachmentUrl, type AttachmentRef } from '../../../shared/attachments.ts'
-import type { ColorNames, LabelIcon, Note } from '../../../shared/types.ts'
+import type { ColorNames, LabelIcon, Note, Preferences } from '../../../shared/types.ts'
 
 /** Some browsers never answer when their storage is damaged. */
 const OPEN_TIMEOUT_MS = 3000
@@ -10,7 +10,7 @@ export interface Looks {
   labelIcons: [string, LabelIcon][]
   /** These are missing in a copy from an older version. */
   keptLabels?: string[]
-  twoOnPhone?: boolean
+  preferences?: Preferences
 }
 
 /** An image added without a connection, waiting to be sent. */
@@ -18,6 +18,9 @@ interface Upload extends AttachmentRef {
   id: string
   image: Blob
 }
+
+/** Width and height by the name of a file. The place for an image is ready before it loads. */
+export type ImageSizes = Map<string, [number, number]>
 
 interface Saved extends Looks {
   key: 'sync'
@@ -59,6 +62,8 @@ export class LocalCopy {
   readonly #db: Dexie
   readonly #notes: Table<Note, string>
   readonly #state: Table<Saved, string>
+  /** In the same table, so they are removed together. */
+  readonly #sizes: Table<{ key: 'sizes'; imageSizes: ImageSizes }, string>
   readonly #uploads: Table<Upload, string>
   /** Thumbnails the server does not have. */
   readonly #missing = new Set<string>()
@@ -69,15 +74,19 @@ export class LocalCopy {
     this.#db.version(1).stores({ notes: 'id', state: 'key', uploads: 'id' })
     this.#notes = this.#db.table('notes')
     this.#state = this.#db.table('state')
+    this.#sizes = this.#db.table('state')
     this.#uploads = this.#db.table('uploads')
   }
 
   /** Null when there is no complete copy. */
-  async load(): Promise<({ notes: Note[] } & Saved) | null> {
+  async load(): Promise<({ notes: Note[]; imageSizes: ImageSizes } & Saved) | null> {
     const read = attempt(null, () =>
       this.#db.transaction('r', this.#notes, this.#state, async () => {
         const saved = await this.#state.get('sync')
-        return saved ? { ...saved, notes: await this.#notes.toArray() } : null
+        if (!saved) return null
+        const sizes = await this.#sizes.get('sizes')
+        const imageSizes = sizes?.imageSizes ?? new Map()
+        return { ...saved, notes: await this.#notes.toArray(), imageSizes }
       }),
     )
     const timeout = new Promise<null>((resolve) => setTimeout(resolve, OPEN_TIMEOUT_MS, null))
@@ -114,6 +123,10 @@ export class LocalCopy {
         if (!stored || stored.revision < note.revision) await this.#notes.put(note)
       }),
     )
+  }
+
+  async saveImageSizes(imageSizes: ImageSizes): Promise<void> {
+    await attempt('', () => this.#sizes.put({ key: 'sizes', imageSizes }))
   }
 
   deleteNote(id: string): Promise<void> {

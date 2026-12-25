@@ -1,3 +1,5 @@
+import { duration } from './motion.ts'
+
 /** How far a finger has to move before it is clear where it is going. */
 const DECIDE = 10
 /** Pixels per millisecond. A quick flick is enough, the menu does not have to be pulled half way. */
@@ -96,3 +98,115 @@ export const swipeMenu = ({ menu, shade, isOpen, setOpen }: Drawer): (() => void
     removeEventListener('touchcancel', ontouchcancel)
   }
 }
+
+/** Part of the width of a card after which it goes away. */
+const FAR = 0.4
+const MIN_DISTANCE = 40
+const LEAVE_MS = 140
+
+export interface SwipedCard {
+  id: string
+  box: DOMRect
+  /** Lifting the finger now moves the note. */
+  isFar: boolean
+}
+
+interface CardSwipe {
+  /** Whether the note can be moved this way right now. */
+  canSwipe: (id: string) => boolean
+  onchange: (card: SwipedCard | null) => void
+  ondone: (id: string) => void
+}
+
+/** Lets a card be pulled to the left. What happens to the note is shown under it. */
+export const swipeCards =
+  ({ canSwipe, onchange, ondone }: CardSwipe) =>
+  (page: HTMLElement): (() => void) => {
+    let card: HTMLElement | null = null
+    let box = new DOMRect()
+    let start = { x: 0, y: 0 }
+    let last = { x: 0, time: 0 }
+    let speed = 0
+    let moving = false
+
+    const isFar = () => last.x - start.x < -box.width * FAR
+
+    const slide = async (to: number) => {
+      const { transform } = card!.style
+      const frames = [{ transform }, { transform: `translateX(${to}px)` }]
+      await card!
+        .animate(frames, { duration: duration(LEAVE_MS), easing: 'ease-out' })
+        .finished.catch(() => {})
+    }
+
+    const finish = async (done: boolean) => {
+      const swiped = card
+      if (!moving || !swiped) {
+        card = null
+        return
+      }
+      moving = false
+      const { id } = swiped.dataset
+      await slide(done ? -box.width - box.left : 0)
+      card = null
+      swiped.style.transform = ''
+      delete swiped.dataset.swiped
+      onchange(null)
+      if (done && canSwipe(id!)) ondone(id!)
+    }
+
+    const ontouchstart = (event: TouchEvent) => {
+      if (event.touches.length > 1) return void finish(false)
+      if (card) return
+      const touched = (event.target as Element).closest<HTMLElement>('article[data-id]')
+      if (!touched || !canSwipe(touched.dataset.id!)) return
+      const { clientX: x, clientY: y } = event.touches[0]!
+      card = touched
+      start = { x, y }
+      last = { x, time: event.timeStamp }
+      speed = 0
+    }
+
+    const ontouchmove = (event: TouchEvent) => {
+      if (!card) return
+      const { clientX: x, clientY: y } = event.touches[0]!
+      if (!moving) {
+        const [right, down] = [x - start.x, y - start.y]
+        if (Math.hypot(right, down) < DECIDE) return
+        const isDrag = page.querySelector('[data-dragging]') !== null
+        // To the right it is the menu, see `swipeMenu`.
+        if (isDrag || right > 0 || -right < Math.abs(down) * 1.5) {
+          card = null
+          return
+        }
+        moving = true
+        start = { x, y }
+        box = card.getBoundingClientRect()
+        card.dataset.swiped = ''
+      } else if (!event.cancelable) return
+      event.preventDefault()
+      const time = event.timeStamp
+      if (time > last.time) speed = (x - last.x) / (time - last.time)
+      last = { x, time }
+      card.style.transform = `translateX(${Math.min(0, x - start.x)}px)`
+      onchange({ id: card.dataset.id!, box, isFar: isFar() })
+    }
+
+    const ontouchend = (event: TouchEvent) => {
+      if (event.timeStamp - last.time > 100) speed = 0
+      const isFlick = speed < -FLICK && last.x - start.x < -MIN_DISTANCE
+      void finish(speed < FLICK && (isFar() || isFlick))
+    }
+    const ontouchcancel = () => void finish(false)
+
+    page.addEventListener('touchstart', ontouchstart, { passive: true })
+    page.addEventListener('touchmove', ontouchmove, { passive: false })
+    page.addEventListener('touchend', ontouchend)
+    page.addEventListener('touchcancel', ontouchcancel)
+    return () => {
+      page.removeEventListener('touchstart', ontouchstart)
+      page.removeEventListener('touchmove', ontouchmove)
+      page.removeEventListener('touchend', ontouchend)
+      page.removeEventListener('touchcancel', ontouchcancel)
+    }
+  }

@@ -1,21 +1,21 @@
-<script lang="ts">
-  import { t } from '../i18n.ts'
-  import { settings, type Theme } from '../settings.svelte.ts'
+<script lang="ts" generics="T extends string">
+  interface Props {
+    label: string
+    options: { value: T; text: string }[]
+    value: T
+    fill?: boolean
+  }
+  let { label, options, value = $bindable(), fill = false }: Props = $props()
 
-  const themes: { value: Theme; text: string }[] = [
-    { value: 'system', text: t('themeSystem') },
-    { value: 'light', text: t('themeLight') },
-    { value: 'dark', text: t('themeDark') },
-  ]
-  // It can be on the page twice, in the menu and in the settings.
+  // The same choice can be on the page twice, in the menu and in the settings.
   const name = $props.id()
 </script>
 
-<div role="radiogroup" aria-label={t('theme')}>
-  {#each themes as { value, text } (value)}
+<div role="radiogroup" aria-label={label} class={{ fill }}>
+  {#each options as option (option.value)}
     <label>
-      <input type="radio" {name} {value} bind:group={settings.theme} />
-      <span>{text}</span>
+      <input type="radio" {name} value={option.value} bind:group={value} />
+      <span>{option.text}</span>
     </label>
   {/each}
 </div>
@@ -45,6 +45,15 @@
     display: block;
     padding: 7px 14px;
     text-align: center;
+  }
+  /* As wide as the place it is in, with options of the same width. */
+  .fill label {
+    flex-basis: 0;
+  }
+  .fill span {
+    padding-inline: 0;
+    font-size: 14px;
+    line-height: 24px;
   }
   /* Follows the rounded border around. */
   label:first-child,

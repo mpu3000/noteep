@@ -71,6 +71,7 @@ const MIGRATIONS = [
      label TEXT NOT NULL,
      PRIMARY KEY (user_id, label)
    ) STRICT, WITHOUT ROWID;`,
+  `ALTER TABLE users ADD COLUMN swipe_deletes INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')

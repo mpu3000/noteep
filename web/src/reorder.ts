@@ -1,5 +1,6 @@
 import { tick } from 'svelte'
 import { gridOf } from './masonry.ts'
+import { duration } from './motion.ts'
 
 const MOUSE_DISTANCE = 6
 /** A finger that moves sooner is scrolling. */
@@ -19,7 +20,7 @@ const STICKINESS = 12
  * it only reports the new place, the owner of the data changes the order.
  */
 export const reorder =
-  (onmove: (from: number, to: number, after: boolean) => void) =>
+  (onmove: (from: number, to: number, after: boolean) => void, canStart = () => true) =>
   (container: HTMLElement): (() => void) => {
     let item: HTMLElement | null = null
     let dragging = false
@@ -97,9 +98,8 @@ export const reorder =
         card.style.transform = ''
         const to = card.getBoundingClientRect()
         const shift = `translate(${from.left - to.left}px, ${from.top - to.top}px)`
-        const still = matchMedia('(prefers-reduced-motion: reduce)').matches
         card.animate([{ transform: shift }, { transform: 'none' }], {
-          duration: still ? 0 : SLIDE_MS,
+          duration: duration(SLIDE_MS),
           easing: 'ease-out',
         })
         setTimeout(() => {
@@ -159,7 +159,7 @@ export const reorder =
       // A second finger means zooming.
       if (item) return finish()
       const place = event.target as HTMLElement
-      if (event.button !== 0 || place.closest('a, input, .actions')) return
+      if (event.button !== 0 || !canStart() || place.closest('a, input, .actions, .select')) return
       item = items().find((element) => element.contains(place)) ?? null
       if (!item) return
       const { left, top } = item.getBoundingClientRect()

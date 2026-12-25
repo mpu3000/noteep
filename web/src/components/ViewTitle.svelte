@@ -146,7 +146,7 @@
     }
     const { label } = view
     const question = t('deleteLabelConfirm', { label })
-    if (await confirmation.ask(question, t('removeLabel'))) await changeLabel(label, null)
+    if (await confirmation.ask(question, t('deleteLabel'), true)) await changeLabel(label, null)
     busy = false
   }
 </script>

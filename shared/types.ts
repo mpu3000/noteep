@@ -95,6 +95,14 @@ export interface PutNoteRequest {
 /** What to do with the two versions of a note in conflict. */
 export type Resolution = 'this' | 'other' | 'both'
 
+/** What a user has chosen for all their devices. */
+export interface Preferences {
+  /** Two narrow cards in a row on a phone instead of one. */
+  twoOnPhone: boolean
+  /** Pulling a card to the left deletes the note instead of archiving it. */
+  swipeDeletes: boolean
+}
+
 export interface SyncResponse {
   cursor: string
   /** The cursor was unknown and `notes` is the full list. */
@@ -107,8 +115,7 @@ export interface SyncResponse {
   labelIcons: [string, LabelIcon][]
   /** Labels that exist even when no note has them. */
   keptLabels: string[]
-  /** Two narrow cards in a row on a phone instead of one. */
-  twoOnPhone: boolean
+  preferences: Preferences
 }
 
 /** An older version of a note. */

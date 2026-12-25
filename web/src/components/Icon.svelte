@@ -57,6 +57,8 @@
     signOut: 'M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4',
     more: 'M12 5v1.8M12 11.1v1.8M12 17.2V19',
     back: 'M20 12H5M11 6l-6 6 6 6',
+    previous: 'M15 5l-7 7 7 7',
+    next: 'M9 5l7 7-7 7',
     oneColumn: 'M5 4.5h14v6H5zM5 13.5h14v6H5z',
     twoColumns: 'M4 4.5h6.5v15H4zM13.5 4.5H20v15h-6.5z',
     warning: 'M12 4L2.5 20h19zM12 10v5M12 17v1',

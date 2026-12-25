@@ -1,6 +1,9 @@
 :root {
   color-scheme: light dark;
+  /* Cards, windows and fields. */
   --page: light-dark(#ffffff, #1b1d1f);
+  /* What is behind them. */
+  --background: var(--page);
   --surface: var(--page);
   --text: light-dark(#1d2125, #e8eaec);
   --text-muted: light-dark(#52585f, #b4babf);
@@ -19,14 +22,63 @@
   --mark-text: #1d2125;
   --focus: light-dark(#0b57a4, #9cc8f7);
   --radius: 6px;
+  /* What the user has chosen, and the most important button. */
+  --accent: var(--text);
+  --on-accent: var(--page);
+  --current: var(--pressed);
+  --on-current: var(--text);
+  --card-border: var(--border);
+  --card-shadow: none;
+  --bar-border: var(--border);
+  --field: var(--hover);
+  --field-border: var(--border-strong);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
 }
 
-:root[data-theme='dark'] {
+:root:is([data-theme='dark'], [data-theme='black']) {
   color-scheme: dark;
+}
+
+/* Cards lie on a background of another color. */
+:root[data-look] {
+  --background: light-dark(#f3f4f6, #141618);
+  --page: light-dark(#ffffff, #1f2224);
+  --radius: 10px;
+  --card-border: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 8%));
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 7%), 0 2px 6px rgb(0 0 0 / 4%);
+  --bar-border: transparent;
+  --field: var(--page);
+  --field-border: var(--card-border);
+}
+
+:root[data-look='blue'] {
+  --accent: light-dark(#0b57a4, #9cc8f7);
+  --on-accent: light-dark(#ffffff, #10202f);
+  --current: light-dark(#d6e6f7, #1d3a56);
+  --on-current: light-dark(#0b4a8c, #b5d6f9);
+}
+
+:root[data-look='paper'] {
+  --background: light-dark(#f6f3ee, #181614);
+  --page: light-dark(#fffdfa, #24211e);
+  --accent: light-dark(#a03c1c, #f3b08f);
+  --on-accent: light-dark(#ffffff, #2f170d);
+  --current: light-dark(#f4ddd2, #4a2a1c);
+  --on-current: light-dark(#8a3115, #f6c3a9);
+  --focus: light-dark(#a03c1c, #f3b08f);
+}
+
+/* Pixels of an OLED screen are off. */
+:root[data-theme='black'] {
+  --background: #000000;
+  --page: #000000;
+}
+
+:root[data-theme='black'][data-look] {
+  --page: #131517;
 }
 
 [data-color='default'] {

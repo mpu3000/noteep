@@ -9,9 +9,10 @@
   import Labels from '../components/Labels.svelte'
   import ImageViewer from '../components/ImageViewer.svelte'
   import { t } from '../i18n.ts'
-  import { sinkCheckedItems } from './checklist-sink.ts'
+  import { settleItems } from './checklist-sink.ts'
   import { extensions } from './extensions.ts'
   import {
+    allImages,
     foreignImages,
     insertImages,
     leaveImage,
@@ -19,6 +20,8 @@
     replaceImage,
     type OpenedImage,
   } from './images.ts'
+  import { session } from '../session.svelte.ts'
+  import { taskItems, withoutChecks, withoutDone } from './tasks.ts'
   import { isSafeUrl, parseMarkdown, serializeMarkdown, type Doc } from './markdown.ts'
 
   interface Props {
@@ -65,10 +68,14 @@
     orderedList: false,
     taskList: false,
   })
+  let hasChecked = $state(false)
+  /** An offer to undo is for the last change only. */
+  let canUndo = false
   let linkOpen = $state(false)
   let linkUrl = $state('')
   let linkError = $state(false)
-  let opened = $state.raw<OpenedImage | null>(null)
+  /** Images in the viewer, all of the note. */
+  let opened = $state.raw<{ images: OpenedImage[]; start: number } | null>(null)
   let files = $state<FileList>()
   const copying = new Set<string>()
 
@@ -105,6 +112,29 @@
     } else editor.commands.setContent(doc, { emitUpdate: false })
   }
 
+  const findChecked = (editor: Editor) =>
+    taskItems(editor.getJSON() as Doc).some((item) => item.attrs?.checked)
+
+  const forgetUndo = () => {
+    if (canUndo) session.notify('')
+    canUndo = false
+  }
+
+  /** Changes the whole checklist. A phone has no Ctrl+Z, so it can be undone in the message. */
+  const changeList = (change: (doc: Doc) => Doc, text: string) => {
+    const { state, dispatch } = editor!.view
+    const next = editor!.schema.nodeFromJSON(
+      open(serializeMarkdown(change(editor!.getJSON() as Doc))),
+    )
+    const start = state.doc.content.findDiffStart(next.content)
+    const end = state.doc.content.findDiffEnd(next.content)
+    if (start === null || !end) return
+    const overlap = Math.max(0, start - Math.min(end.a, end.b))
+    dispatch(state.tr.replace(start, end.a + overlap, next.slice(start, end.b + overlap)))
+    session.notify(text, { label: t('undo'), run: () => editor?.commands.undo() })
+    canUndo = true
+  }
+
   const insertFiles = async (list: File[], pos: number) => {
     const view = editor!.view
     if (!view.editable) return
@@ -130,12 +160,13 @@
     current = body
     const created = new Editor({
       element,
-      extensions: extensions({ onOpen: (image) => (opened = image), onFiles: insertFiles }),
+      extensions: extensions({ onOpen: openImage, onFiles: insertFiles }),
       editable: untrack(() => editable),
       content: open(body),
       injectCSS: false,
       editorProps: { attributes: { class: 'note-text', 'aria-label': t('bodyPlaceholder') } },
       onUpdate: ({ editor }) => {
+        forgetUndo()
         current = serializeMarkdown(editor.getJSON() as Doc)
         onchange(current)
         adoptImages(editor)
@@ -143,6 +174,7 @@
       onTransaction: ({ editor, transaction }) => {
         // Also sent while the page removes the editor, when no state may change.
         if (transaction.getMeta('blur')) return
+        if (transaction.docChanged) hasChecked = findChecked(editor)
         for (const name of Object.keys(active) as (keyof typeof active)[]) {
           active[name] = editor.isActive(name)
         }
@@ -153,8 +185,10 @@
       created.commands.setTextSelection(created.state.doc.content.size)
     }
     editor = created
+    hasChecked = findChecked(created)
     return () => {
-      sinkCheckedItems(created.view)
+      forgetUndo()
+      settleItems(created.view)
       created.destroy()
     }
   })
@@ -178,8 +212,12 @@
     untrack(() => void insertFiles(list, editor!.state.selection.to))
   })
 
-  const closeImage = (remove: boolean) => {
-    const image = opened!
+  const openImage = ({ pos }: OpenedImage) => {
+    const images = allImages(editor!.state.doc)
+    opened = { images, start: images.findIndex((image) => image.pos === pos) }
+  }
+
+  const closeImage = (image: OpenedImage, remove: boolean) => {
     opened = null
     if (!editable) return
     if (remove) removeImage(editor!.view, image)
@@ -190,6 +228,13 @@
 
   /** Focuses at once. The built-in command waits for a frame and fast typing would get lost. */
   export const focus = () => editor?.view.focus()
+
+  /** From the title to the first line. */
+  export const focusStart = () => {
+    const { state, dispatch } = editor!.view
+    dispatch(state.tr.setSelection(TextSelection.atStart(state.doc)).scrollIntoView())
+    focus()
+  }
 
   /** Prepares the first item. Until something is written, there is nothing to save. */
   export const startChecklist = () => {
@@ -309,10 +354,21 @@
 
 <div class="editor" bind:this={element}></div>
 
+{#if editable && hasChecked}
+  <div class="checked">
+    <button onclick={() => changeList(withoutChecks, t('noticeUnchecked'))}>
+      {t('uncheckAll')}
+    </button>
+    <button onclick={() => changeList(withoutDone, t('noticeCheckedDeleted'))}>
+      {t('deleteChecked')}
+    </button>
+  </div>
+{/if}
+
 <div class="labels"><Labels {labels} onremove={editable ? onremovelabel : undefined} /></div>
 
 {#if opened}
-  <ImageViewer src={opened.src} removable={editable} onclose={closeImage} />
+  <ImageViewer {...opened} removable={editable} onclose={closeImage} />
 {/if}
 
 <style>
@@ -376,6 +432,18 @@
     .takePhoto {
       display: none;
     }
+  }
+  .checked {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0 12px 8px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+  .checked button {
+    padding: 5px 8px;
   }
   .labels:has(:global(li)) {
     padding: 0 20px 12px;

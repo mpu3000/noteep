@@ -5,7 +5,8 @@
 
   interface Props {
     notes: NotesStore
-    value: Color
+    /** Null when the notes differ. */
+    value: Color | null
     onchange: (color: Color) => void
   }
   let { notes, value, onchange }: Props = $props()

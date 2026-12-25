@@ -22,7 +22,7 @@ html {
 }
 
 body {
-  background: var(--surface);
+  background: var(--background);
   color: var(--text);
 }
 
@@ -67,9 +67,8 @@ button:disabled {
 }
 
 button.primary {
-  padding: 10px 16px;
-  background: var(--text);
-  color: var(--surface);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -86,6 +85,160 @@ button.icon {
   button.icon {
     min-width: 44px;
     padding: 12px;
+  }
+}
+
+dialog {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+/* A note and what belongs to it. On a phone it takes the whole screen. */
+dialog.window {
+  width: min(var(--width), calc(100vw - 32px));
+  max-width: none;
+  max-height: 84dvh;
+  /* Fixed at the top, so a growing note does not move the text that is being written. */
+  margin: 8dvh auto auto;
+}
+
+@media (max-width: 640px) {
+  dialog.window {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* The tick is drawn from left to right. */
+input[type='checkbox'] {
+  display: inline-grid;
+  flex: none;
+  grid-template: 100% / 100%;
+  margin: 0;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 4px;
+  background: none;
+  appearance: none;
+}
+
+input[type='checkbox']::after {
+  margin: 15%;
+  background: linear-gradient(var(--on-accent), var(--on-accent)) no-repeat 0 0 / 0 100%;
+  clip-path: polygon(16% 46%, 2% 61%, 38% 94%, 100% 21%, 86% 8%, 37% 65%);
+  content: '';
+}
+
+input[type='checkbox']:is(:checked, :indeterminate) {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input[type='checkbox']:is(:checked, :indeterminate)::after {
+  background-size: 100% 100%;
+}
+
+/* Some of the chosen notes have it, some do not. */
+input[type='checkbox']:indeterminate::after {
+  clip-path: inset(42% 5%);
+}
+
+@media (forced-colors: active) {
+  input[type='checkbox'] {
+    appearance: auto;
+  }
+}
+
+/* Everything that moves is short and never holds back a click. */
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  a,
+  input[type='checkbox'] {
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      opacity 120ms,
+      scale 120ms;
+  }
+
+  button:is(.icon, .primary, .press):active {
+    scale: 0.94;
+  }
+
+  input[type='checkbox']:checked::after {
+    transition: background-size 150ms ease-out;
+  }
+
+  .note-text li > div > p {
+    transition: color 150ms;
+  }
+
+  article[data-color],
+  dialog.note {
+    transition: background-color 180ms;
+  }
+
+  dialog[open] {
+    animation: rise 160ms ease-out;
+  }
+
+  dialog[open]::backdrop {
+    animation: appear 160ms;
+  }
+
+  dialog.leaving {
+    position: fixed;
+    z-index: 6;
+    max-height: none;
+    margin: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    animation: none;
+  }
+
+  [popover]:popover-open {
+    animation: unfold 120ms ease-out;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* Usually there is no time to read it, so a quick start does not flash. */
+.late {
+  animation: late 0s 400ms both;
+}
+
+@keyframes late {
+  from {
+    visibility: hidden;
   }
 }
 
@@ -155,7 +308,6 @@ button.icon {
   width: 16px;
   height: 16px;
   margin: 0.25em 0 0;
-  accent-color: var(--text);
 }
 
 .note-text li[data-checked='true'] > div > p,
@@ -196,7 +348,7 @@ button.icon {
 }
 
 .note-text li > label input {
-  display: block;
+  display: grid;
   cursor: inherit;
 }
 
@@ -262,13 +414,13 @@ li[data-drag='moved'] {
   }
 
   .ProseMirror li[data-checked] > div > p {
-    padding: 9px 0;
+    padding: 6px 0;
   }
 
   /* From the edge of the screen to the text, as high as the row. */
   .ProseMirror li > label {
     margin: 0 -10px 0 -20px;
-    padding: 11px 10px 11px 20px;
+    padding: 8px 10px 8px 20px;
   }
 
   .ProseMirror li > label input[type='checkbox'] {
@@ -281,7 +433,7 @@ li[data-drag='moved'] {
     right: -20px;
     left: auto;
     width: 44px;
-    height: 44px;
+    height: 38px;
     visibility: hidden;
   }
 

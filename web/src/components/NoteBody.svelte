@@ -2,6 +2,7 @@
   import { attachmentUrl, parseAttachmentPath } from '../../../shared/attachments.ts'
   import { cubicInOut } from 'svelte/easing'
   import { flip } from 'svelte/animate'
+  import { tick } from 'svelte'
   import {
     isSafeUrl,
     parseMarkdown,
@@ -13,6 +14,8 @@
   } from '../editor/markdown.ts'
   import { taskItems, taskText } from '../editor/tasks.ts'
   import { t } from '../i18n.ts'
+  import { duration } from '../motion.ts'
+  import { strike } from '../strike.ts'
   import { splitByMatches, type Part } from '../search.ts'
   import Highlight from './Highlight.svelte'
 
@@ -31,7 +34,7 @@
   const doc = $derived(typeof body === 'string' ? parseMarkdown(body) : body)
   const tasks = $derived(taskItems(doc))
   const move = {
-    duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350,
+    duration: () => duration(350),
     easing: cubicInOut,
   }
   /** Items are recognized by their content, so that a moved one slides to its new place. */
@@ -85,8 +88,12 @@
           checked={item.attrs.checked}
           disabled={!ontoggle}
           onchange={(event) => {
-            if (ontoggle?.(tasks.indexOf(item), taskText(item))) return
-            event.currentTarget.checked = item.attrs!.checked
+            const box = event.currentTarget
+            if (!ontoggle?.(tasks.indexOf(item), taskText(item))) {
+              box.checked = item.attrs!.checked
+            } else if (box.checked) {
+              void tick().then(() => strike(box.nextElementSibling?.firstElementChild))
+            }
           }}
         />
       {/if}

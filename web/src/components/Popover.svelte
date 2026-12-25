@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
+  import { route } from '../route.svelte.ts'
   import Icon, { type IconName } from './Icon.svelte'
 
   interface Props {
@@ -20,6 +21,7 @@
   let button: HTMLButtonElement
   let panel: HTMLElement
   let open = $state(false)
+  $effect(() => (open ? route.layer(close) : undefined))
 
   /** Below the button, or above it when there is no room, and always inside the window. */
   const place = () => {

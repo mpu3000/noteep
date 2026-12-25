@@ -1,0 +1,496 @@
+import type { Page } from '@playwright/test'
+import sharp from 'sharp'
+import { close, editor, expect, saved, setup, test } from './app.ts'
+
+const write = async (page: Page, text: string) => {
+  await page.getByRole('button', { name: 'Take a note…' }).click()
+  await page.keyboard.type(text)
+  await saved(page)
+  await close(page)
+}
+const card = (page: Page, text: string) => page.getByRole('article').filter({ hasText: text })
+const cards = (page: Page) => page.getByRole('article')
+const dialog = (page: Page) => page.getByRole('dialog')
+const menu = (page: Page, name: string) =>
+  page.getByRole('navigation').getByRole('link', { name, exact: true }).click()
+
+test('the back button closes only what is on top', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'first')
+  await menu(page, 'Archive')
+  await menu(page, 'All notes')
+  await card(page, 'first').click()
+  await dialog(page)
+    .getByRole('button', { name: /^Saved/ })
+    .click()
+  await expect(dialog(page)).toHaveCount(2)
+  await page.goBack()
+  await expect(dialog(page)).toHaveCount(1)
+  await dialog(page).getByRole('button', { name: 'Color' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Blue' })).toBeVisible()
+  await page.goBack()
+  await expect(dialog(page).getByRole('button', { name: 'Blue' })).toHaveCount(0)
+  await expect(dialog(page)).toBeVisible()
+  await page.goBack()
+  await expect(dialog(page)).toHaveCount(0)
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Archive')
+
+  // A closed menu does not leave a step behind.
+  await page.setViewportSize({ width: 390, height: 800 })
+  const hamburger = page.getByRole('button', { name: 'Menu', exact: true })
+  await hamburger.click()
+  await expect(page.getByRole('navigation')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Archive')
+  await hamburger.click()
+  await menu(page, 'Trash')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trash')
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Archive')
+})
+
+test('selecting a text up to the outside does not close the note', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'some words')
+  await card(page, 'some words').click()
+  const box = (await editor(page).locator('p').boundingBox())!
+  await page.mouse.move(box.x + 60, box.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(20, box.y + 10, { steps: 5 })
+  await page.mouse.up()
+  await expect(dialog(page)).toBeVisible()
+  await page.mouse.click(20, 300)
+  await expect(dialog(page)).toHaveCount(0)
+})
+
+test('every place opens at the top and a note returns to where it was', async ({ page, app }) => {
+  await page.setViewportSize({ width: 390, height: 500 })
+  await setup(page, app)
+  for (let i = 1; i <= 6; i++) await write(page, `note ${i}\nline\nline\nline`)
+  await page.mouse.wheel(0, 400)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300)
+  const before = await page.evaluate(() => scrollY)
+  await card(page, 'note 3').click()
+  await close(page)
+  expect(await page.evaluate(() => scrollY)).toBe(before)
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await menu(page, 'Settings')
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(before)
+})
+
+test('writing goes from the title to the text and Ctrl+Enter closes it', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await dialog(page).getByPlaceholder('Title').click()
+  for (const key of ['Enter', 'ArrowDown']) {
+    await dialog(page).getByPlaceholder('Title').focus()
+    await page.keyboard.type('T')
+    await page.keyboard.press(key)
+    await page.keyboard.type('x')
+  }
+  await expect(dialog(page).getByPlaceholder('Title')).toHaveValue('TT')
+  await expect(editor(page)).toHaveText('xx')
+  await page.keyboard.press('Control+Enter')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect.poll(() => app.onlyBody()).toBe('xx\n')
+})
+
+test('several notes can be changed at once', async ({ page, app }) => {
+  await setup(page, app)
+  for (const text of ['one', 'two', 'three', 'four']) await write(page, text)
+  const bar = page.getByRole('toolbar', { name: 'selected' })
+
+  await card(page, 'four').click({ modifiers: ['Control'] })
+  await expect(bar).toHaveAccessibleName('1 selected')
+  await card(page, 'two').click({ modifiers: ['Shift'] })
+  await expect(bar).toHaveAccessibleName('3 selected')
+  // A click no longer opens a note.
+  await card(page, 'three').click()
+  await expect(bar).toHaveAccessibleName('2 selected')
+  await expect(dialog(page)).toHaveCount(0)
+
+  await bar.getByRole('button', { name: 'Labels' }).click()
+  await bar.getByRole('textbox', { name: 'New label' }).fill('Home')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(bar).toBeVisible()
+  await expect(card(page, 'Home')).toHaveCount(2)
+  await card(page, 'three').click()
+  await bar.getByRole('button', { name: 'Labels' }).click()
+  const home = bar.getByRole('checkbox', { name: 'Home' })
+  await expect(home).toBeChecked({ indeterminate: true })
+  await home.click()
+  await expect(home).toBeChecked()
+  await expect(card(page, 'Home')).toHaveCount(3)
+  await page.keyboard.press('Escape')
+
+  await bar.getByRole('button', { name: 'Color' }).click()
+  await bar.getByRole('button', { name: 'Blue' }).click()
+  await expect(page.locator('article[data-color=blue]')).toHaveCount(3)
+  await bar.getByRole('button', { name: 'Archive' }).click()
+  await expect(bar).toHaveCount(0)
+  await expect(cards(page)).toHaveCount(1)
+  await expect(page.getByText('3 notes archived')).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(cards(page)).toHaveCount(4)
+
+  // Escape and the back button only end the selection.
+  for (const end of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
+    await card(page, 'one').hover()
+    await card(page, 'one').getByRole('button', { name: 'Select note one' }).click()
+    await expect(bar).toBeVisible()
+    await end()
+    await expect(bar).toHaveCount(0)
+    await expect(cards(page)).toHaveCount(4)
+  }
+})
+
+test('the trash can be emptied', async ({ page, app }) => {
+  await setup(page, app)
+  for (const text of ['one', 'two', 'kept']) await write(page, text)
+  for (const text of ['one', 'two']) {
+    await card(page, text).hover()
+    await card(page, text).getByRole('button', { name: 'Delete' }).click()
+  }
+  await expect(cards(page)).toHaveCount(1)
+  await menu(page, 'Trash')
+  await expect(cards(page)).toHaveCount(2)
+  await page.getByRole('button', { name: 'Empty trash' }).click()
+  const question = page.getByRole('alertdialog')
+  await expect(question).toContainText('(2)')
+  await question.getByRole('button', { name: 'Empty trash' }).click()
+  await expect(cards(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Empty trash' })).toHaveCount(0)
+  await expect.poll(async () => (await app.files()).size).toBe(1)
+})
+
+test('a whole checklist can be unchecked or cleaned up', async ({ page, app }) => {
+  await setup(page, app)
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await page.keyboard.type('one\ntwo\nthree')
+  const items = editor(page).getByRole('listitem')
+  await expect(dialog(page).getByRole('button', { name: 'Uncheck all' })).toHaveCount(0)
+  await items.nth(1).getByRole('checkbox').check()
+  await items.nth(2).getByRole('checkbox').check()
+  await dialog(page).getByRole('button', { name: 'Delete checked' }).click()
+  await expect(items).toHaveText(['one'])
+  await expect.poll(() => app.onlyBody()).toBe('- [ ] one\n')
+  await dialog(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(items).toHaveText(['one', 'two', 'three'])
+  await dialog(page).getByRole('button', { name: 'Uncheck all' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Uncheck all' })).toHaveCount(0)
+  await expect.poll(() => app.onlyBody()).toBe('- [ ] one\n- [ ] two\n- [ ] three\n')
+  // An offer to undo is gone with the next edit.
+  await items.first().getByText('one').click()
+  await page.keyboard.type('!')
+  await expect(dialog(page).getByRole('button', { name: 'Undo' })).toHaveCount(0)
+})
+
+test('shortcuts are listed after a question mark', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('?')
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+  await page.getByRole('searchbox').click()
+  await page.keyboard.type('?')
+  await expect(page.getByRole('searchbox')).toHaveValue('?')
+  await expect(dialog(page)).toHaveCount(0)
+})
+
+test('images of a note can be browsed', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  const files = await Promise.all(
+    ['red', 'green', 'blue'].map(async (background) => ({
+      name: `${background}.png`,
+      mimeType: 'image/png',
+      buffer: await sharp({ create: { width: 300, height: 200, channels: 3, background } })
+        .png()
+        .toBuffer(),
+    })),
+  )
+  await page.getByLabel('Add image').setInputFiles(files)
+  const images = editor(page).locator('img:not(.ProseMirror-separator)')
+  await expect(images).toHaveCount(3)
+  const urls = await images.evaluateAll((all) => all.map((img) => (img as HTMLImageElement).src))
+  await images.nth(1).click()
+  const viewer = page.getByRole('dialog', { name: 'Image' })
+  await expect(viewer.getByText('2 / 3')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(viewer.getByText('3 / 3')).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Next image' })).toHaveCount(0)
+  await viewer.getByRole('button', { name: 'Previous image' }).click()
+  await viewer.getByRole('button', { name: 'Previous image' }).click()
+  await expect(viewer.getByText('1 / 3')).toBeVisible()
+  // The one that is shown is removed, not the one that was opened.
+  await viewer.getByRole('button', { name: 'Remove image' }).click()
+  await expect(images).toHaveCount(2)
+  const left = await images.evaluateAll((all) => all.map((img) => (img as HTMLImageElement).src))
+  expect(left).toEqual(urls.slice(1))
+})
+
+test('styles and black are kept and readable', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'note')
+  const background = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor)
+  await page.getByRole('button', { name: 'admin' }).click()
+  const panel = page.getByRole('group', { name: 'admin' })
+  await panel.getByRole('radio', { name: 'Black' }).check()
+  expect(await background('body')).toBe('rgb(0, 0, 0)')
+  await panel.getByRole('radio', { name: 'Paper' }).check()
+  await page.reload()
+  await expect(card(page, 'note')).toBeVisible()
+  expect(await background('body')).toBe('rgb(0, 0, 0)')
+  expect(await background('article')).not.toBe('rgb(0, 0, 0)')
+  await menu(page, 'Settings')
+  await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Paper' })).toBeChecked()
+
+  /** Contrast of the text and its background, both as the browser draws them. */
+  const contrasts = () =>
+    page.evaluate(() => {
+      const canvas = document.createElement('canvas').getContext('2d')!
+      const light = (color: string) => {
+        // Some colors only darken what is under them.
+        for (const layer of [getComputedStyle(document.body).backgroundColor, color]) {
+          canvas.fillStyle = layer
+          canvas.fillRect(0, 0, 1, 1)
+        }
+        const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) => {
+          const part = value / 255
+          return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+      }
+      const probe = document.body.appendChild(document.createElement('span'))
+      const value = (name: string) => {
+        probe.style.color = `var(${name})`
+        return light(getComputedStyle(probe).color)
+      }
+      const pairs = [
+        ['--text', '--background'],
+        ['--text-muted', '--background'],
+        ['--text-muted', '--page'],
+        ['--on-accent', '--accent'],
+        ['--on-current', '--current'],
+        ['--page', '--danger'],
+        ['--danger', '--page'],
+        ['--link', '--page'],
+      ].map(([a, b]) => {
+        const [high, low] = [value(a!), value(b!)].toSorted((x, y) => y - x)
+        return [`${a} on ${b}`, (high! + 0.05) / (low! + 0.05)] as const
+      })
+      probe.remove()
+      return pairs
+    })
+  for (const theme of ['Light', 'Dark', 'Black']) {
+    await page.getByRole('radio', { name: theme }).check()
+    for (const look of ['Default', 'Layers', 'Blue', 'Paper']) {
+      await page.getByRole('radio', { name: look }).check()
+      for (const [pair, contrast] of await contrasts()) {
+        expect(contrast, `${pair}, ${theme}, ${look}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  }
+})
+
+test('animations hold nothing back and leave nothing behind', async ({ page, app }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await setup(page, app)
+  for (const text of ['one', 'two', 'three']) await write(page, text)
+  await page.evaluate(() => {
+    const seen = new Set<string>()
+    const watch = () => {
+      for (const animation of document.getAnimations()) {
+        const target = (animation.effect as KeyframeEffect).target!
+        if (target.matches('dialog.note:not(.leaving)')) seen.add('open')
+        if (target.matches('dialog.leaving')) seen.add('close')
+        if (target.matches('article') && animation.id === 'glide') seen.add('glide')
+        if (target.matches('article p')) seen.add('strike')
+      }
+      document.body.dataset.seen = [...seen].toSorted().join(' ')
+      requestAnimationFrame(watch)
+    }
+    watch()
+  })
+  await card(page, 'two').click()
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await card(page, 'three').hover()
+  await card(page, 'three').getByRole('button', { name: 'Archive' }).click()
+  await expect(cards(page)).toHaveCount(2)
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await page.keyboard.type('milk')
+  await close(page)
+  await card(page, 'milk').getByRole('checkbox').check()
+  await expect(page.locator('body')).toHaveAttribute('data-seen', 'close glide open strike')
+})
+
+test('cards with photos stand in their places from the start', async ({ page, app }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await setup(page, app)
+  await page.getByRole('button', { name: 'Two cards in a row' }).click()
+  for (const [index, height] of [900, 200, 500, 700].entries()) {
+    await page.getByRole('button', { name: 'Take a note…' }).click()
+    const picture = sharp({ create: { width: 600, height, channels: 3, background: 'teal' } })
+    const buffer = await picture.png().toBuffer()
+    await page
+      .getByLabel('Add image')
+      .setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer })
+    await expect(editor(page).locator('img:not(.ProseMirror-separator)')).toHaveCount(1)
+    await editor(page).locator('p').last().click()
+    await page.keyboard.type(`photo ${index}`)
+    await saved(page)
+    await close(page)
+  }
+  const loaded = () =>
+    page
+      .locator('article img')
+      .evaluateAll(
+        (all) => all.length === 4 && all.every((img) => (img as HTMLImageElement).naturalWidth > 0),
+      )
+  await expect.poll(loaded).toBe(true)
+  // The sizes are written with a small delay.
+  await page.waitForTimeout(1500)
+
+  await page.context().route('**/attachments/**', async (route) => {
+    await new Promise((done) => setTimeout(done, 400))
+    await route.continue()
+  })
+  await page.addInitScript(() => {
+    const seen: string[] = []
+    Object.assign(globalThis, { seen })
+    const watch = () => {
+      const places = [...document.querySelectorAll('article')].map((card) => {
+        const { left, top, width, height } = card.getBoundingClientRect()
+        return [left, top, width, height].map(Math.round).join()
+      })
+      const text = places.join(' ')
+      if (text && seen.at(-1) !== text) seen.push(text)
+      requestAnimationFrame(watch)
+    }
+    requestAnimationFrame(watch)
+  })
+  await page.reload()
+  await expect.poll(loaded).toBe(true)
+  expect(
+    await page.evaluate(() => (globalThis as unknown as { seen: string[] }).seen),
+  ).toHaveLength(1)
+})
+
+test.describe('with a finger', () => {
+  test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
+
+  const finger = async (page: Page) => {
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      })
+    return {
+      swipe: async (from: number, to: number, y: number, pause = 150) => {
+        await touch('touchStart', from, y)
+        for (let step = 1; step <= 8; step++) {
+          await touch('touchMove', from + ((to - from) * step) / 8, y)
+          if (pause > 0) await page.waitForTimeout(16)
+        }
+        await page.waitForTimeout(pause)
+        await touch('touchEnd')
+      },
+      hold: async (x: number, y: number) => {
+        await touch('touchStart', x, y)
+        await page.waitForTimeout(550)
+        await touch('touchEnd')
+      },
+    }
+  }
+  const middle = async (page: Page, text: string) => {
+    const box = (await card(page, text).boundingBox())!
+    return box.y + box.height / 2
+  }
+
+  test('a card pulled to the left is archived or deleted', async ({ page, app }) => {
+    await setup(page, app)
+    for (const text of ['one', 'two', 'three']) await write(page, text)
+    const { swipe } = await finger(page)
+    await swipe(300, 240, await middle(page, 'two'))
+    await expect(cards(page)).toHaveCount(3)
+    await expect(dialog(page)).toHaveCount(0)
+    await swipe(300, 100, await middle(page, 'two'))
+    await expect(card(page, 'two')).toHaveCount(0)
+    await expect(page.getByText('Note archived')).toBeVisible()
+    await page.getByRole('button', { name: 'Undo' }).tap()
+    await expect(cards(page)).toHaveCount(3)
+
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap()
+    await page.getByRole('button', { name: 'admin' }).tap()
+    const choice = page.getByRole('radiogroup', { name: 'Swipe a card left to' })
+    await choice.getByRole('radio', { name: 'Delete' }).tap()
+    await page.goBack()
+    await page.goBack()
+    await expect(page.getByRole('navigation')).toHaveCount(0)
+    await saved(page)
+    await page.reload()
+    await expect(cards(page)).toHaveCount(3)
+    // A quick flick is enough.
+    await swipe(300, 160, await middle(page, 'two'), 0)
+    await expect(page.getByText('Note moved to the trash')).toBeVisible()
+    await expect(cards(page)).toHaveCount(2)
+  })
+
+  test('holding a card starts a selection', async ({ page, app }) => {
+    await setup(page, app)
+    for (const text of ['one', 'two', 'three']) await write(page, text)
+    const { hold } = await finger(page)
+    await hold(200, await middle(page, 'two'))
+    const bar = page.getByRole('toolbar', { name: 'selected' })
+    await expect(bar).toHaveAccessibleName('1 selected')
+    await card(page, 'three').tap()
+    await expect(bar).toHaveAccessibleName('2 selected')
+    await expect(dialog(page)).toHaveCount(0)
+    await bar.getByRole('button', { name: 'Pin' }).tap()
+    await expect(page.getByRole('heading', { name: 'Pinned' })).toBeVisible()
+    await page.goBack()
+    await expect(bar).toHaveCount(0)
+    // A pinned card can be moved after the same time, without moving it is selected.
+    await hold(200, await middle(page, 'two'))
+    await expect(bar).toHaveAccessibleName('1 selected')
+    await bar.getByRole('button', { name: 'Delete' }).tap()
+    await expect(cards(page)).toHaveCount(2)
+  })
+
+  test('images are browsed by moving a finger', async ({ page, app }) => {
+    await setup(page, app)
+    await page.getByRole('button', { name: 'Take a note…' }).tap()
+    const buffer = await sharp({
+      create: { width: 300, height: 200, channels: 3, background: 'red' },
+    })
+      .png()
+      .toBuffer()
+    const file = (name: string) => ({ name, mimeType: 'image/png', buffer })
+    await page.getByLabel('Add image').setInputFiles([file('a.png'), file('b.png')])
+    const images = editor(page).locator('img:not(.ProseMirror-separator)')
+    await expect(images).toHaveCount(2)
+    await images.first().tap()
+    const viewer = page.getByRole('dialog', { name: 'Image' })
+    await expect(viewer.getByText('1 / 2')).toBeVisible()
+    const { swipe } = await finger(page)
+    await swipe(330, 60, 400, 0)
+    await expect(viewer.getByText('2 / 2')).toBeVisible()
+    await page.goBack()
+    await expect(viewer).toHaveCount(0)
+    await expect(dialog(page)).toBeVisible()
+  })
+})

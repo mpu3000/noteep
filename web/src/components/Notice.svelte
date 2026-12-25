@@ -1,49 +1,49 @@
 <script lang="ts">
+  import { fade, fly } from 'svelte/transition'
   import { t } from '../i18n.ts'
+  import { duration } from '../motion.ts'
   import { session } from '../session.svelte.ts'
   import Icon from './Icon.svelte'
 </script>
 
 <div role="status">
   {#if session.notice}
-    <p>{session.notice}</p>
-    {#if session.noticeAction}
-      <button
-        class="action"
-        onclick={() => {
-          session.noticeAction!.run()
-          session.notify('')
-        }}
-      >
-        {session.noticeAction.label}
+    <div
+      class="notice"
+      in:fly={{ y: 12, duration: duration(150) }}
+      out:fade={{ duration: duration(100) }}
+    >
+      <p>{session.notice}</p>
+      {#if session.noticeAction}
+        <button class="action" onclick={() => session.runNoticeAction()}>
+          {session.noticeAction.label}
+        </button>
+      {/if}
+      <button class="icon" aria-label={t('close')} onclick={() => session.notify('')}>
+        <Icon name="close" />
       </button>
-    {/if}
-    <button class="icon" aria-label={t('close')} onclick={() => session.notify('')}>
-      <Icon name="close" />
-    </button>
+    </div>
   {/if}
 </div>
 
 <style>
-  div {
+  [role='status'] {
     position: fixed;
     right: 16px;
     bottom: var(--notice-bottom, 16px);
     left: 16px;
     z-index: 3;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .notice {
     display: flex;
     align-items: center;
     gap: 12px;
-    max-width: 480px;
-    margin: 0 auto;
     padding: 10px 10px 10px 16px;
     border-radius: var(--radius);
     background: var(--text);
     color: var(--surface);
-  }
-  div:empty,
-  div:not(:has(p)) {
-    display: none;
   }
   p {
     flex: 1;

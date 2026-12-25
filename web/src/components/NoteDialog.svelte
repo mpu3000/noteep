@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { closeAround } from '../close-around.ts'
   import { onMount, untrack } from 'svelte'
   import type { AttachmentRef } from '../../../shared/attachments.ts'
   import { MAX_TITLE_LENGTH, type NoteMeta } from '../../../shared/types.ts'
   import { normalizeTitle } from '../../../shared/normalize.ts'
   import Editor from '../editor/Editor.svelte'
   import { errorText } from '../api.ts'
+  import { growFromCard } from '../glide.ts'
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
@@ -73,6 +75,7 @@
 
   onMount(() => {
     dialog.showModal()
+    growFromCard(dialog, id)
     // Reading a note must not open the keyboard on a phone.
     if (!isNew) dialog.focus()
     else if (checklist) editor?.startChecklist()
@@ -104,14 +107,27 @@
     readonly={!editable}
     bind:value={title}
     oninput={change}
+    onkeydown={(event) => {
+      if (event.isComposing || !['Enter', 'ArrowDown'].includes(event.key)) return
+      event.preventDefault()
+      editor?.focusStart()
+    }}
   />
 {/snippet}
 
 <dialog
+  class="window note"
   bind:this={dialog}
+  {@attach closeAround(onclose)}
   tabindex="-1"
   data-color={note?.color ?? initialMeta?.color ?? 'default'}
   aria-label={t('noteDialog')}
+  onkeydowncapture={(event) => {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    onclose()
+  }}
   oncancel={(event) => {
     event.preventDefault()
     onclose()
@@ -121,9 +137,6 @@
     if (event.key !== 'Escape' || event.isComposing) return
     event.preventDefault()
     onclose()
-  }}
-  onclick={(event) => {
-    if (event.target === dialog) onclose()
   }}
 >
   <div class="content">
@@ -165,7 +178,7 @@
           <SaveStatus status={notes.status} waiting={notes.waiting} savedAt={note?.updated} />
         {/if}
       </div>
-      {#if note && !note.broken}<NoteActions {notes} {note} onmoved={onclose} />{/if}
+      {#if note && !note.broken}<NoteActions {notes} list={[note]} onmoved={onclose} />{/if}
     </div>
   </div>
   <Notice />
@@ -180,22 +193,10 @@
 
 <style>
   dialog {
-    width: min(640px, calc(100vw - 32px));
-    max-width: none;
-    max-height: 84dvh;
-    /* Fixed at the top, so a growing note does not move the text that is being written. */
-    margin: 8dvh auto auto;
-    padding: 0;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
+    --width: 640px;
   }
   dialog:focus {
     outline: 0;
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 45%);
   }
   .content {
     display: flex;
@@ -270,12 +271,6 @@
   }
   @media (max-width: 640px) {
     dialog {
-      width: 100vw;
-      height: 100dvh;
-      max-height: none;
-      margin: 0;
-      border: 0;
-      border-radius: 0;
       /* Above the bar with actions. */
       --notice-bottom: 64px;
     }

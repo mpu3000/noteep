@@ -47,7 +47,7 @@
     </div>
   {/if}
 
-  <div class="add"><AddLabel {notes} /></div>
+  {#if notes.loaded}<div class="add"><AddLabel {notes} /></div>{/if}
 
   <!-- A color with a name is a place like a label, the others are only small squares. -->
   {#if colors.length > 0}
@@ -85,7 +85,7 @@
   </div>
   <div class="last">
     {@render item({ name: 'settings' }, 'settings', t('viewSettings'))}
-    <UserMenu user={notes.user} onusers={() => onchoose({ name: 'users' })} />
+    <UserMenu {notes} onusers={() => onchoose({ name: 'users' })} />
   </div>
 </nav>
 
@@ -112,7 +112,8 @@
     background: var(--hover);
   }
   a[aria-current] {
-    background: var(--pressed);
+    background: var(--current);
+    color: var(--on-current);
     font-weight: 600;
   }
   span {
@@ -142,7 +143,8 @@
   .colors {
     display: flex;
     flex-wrap: wrap;
-    padding: 0 7px;
+    /* Seven of them fit in a row. */
+    padding-left: 7px;
   }
   .color {
     padding: 5px;
@@ -164,10 +166,10 @@
       min-height: 48px;
     }
     .color {
-      padding: 12px;
+      padding: 12px 9.5px;
     }
     .colors {
-      padding: 0;
+      padding-left: 2px;
     }
   }
   .last {

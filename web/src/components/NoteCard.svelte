@@ -18,13 +18,28 @@
     note: Note
     /** Words of the search, highlighted on the card. */
     words: string[]
-    onopen: () => void
+    onopen: (event: MouseEvent) => void
+    /** Undefined when it cannot be selected. */
+    onselect?: ((event: MouseEvent) => void) | undefined
+    selected?: boolean
+    /** Some card is selected, so a click selects others. */
+    selecting?: boolean
     /** Its place can be changed, see `reorder`. */
     movable?: boolean
     /** Two in a row on a phone. */
     narrow?: boolean
   }
-  let { notes, note, words, onopen, movable = false, narrow = false }: Props = $props()
+  let {
+    notes,
+    note,
+    words,
+    onopen,
+    onselect,
+    selected = false,
+    selecting = false,
+    movable = false,
+    narrow = false,
+  }: Props = $props()
 
   /** More than a card can ever show. Parsing whole long notes would be slow. */
   const MAX_LENGTH = 2000
@@ -34,6 +49,9 @@
   const TASK = /^\s*[-*+] \[[ xX]\] /gm
 
   const MAX_IMAGES = 4
+  /** Until the real one is known. */
+  const USUAL_SIZE = [4, 3] as const
+  const sizeOf = (file: string) => notes.imageSize(file) ?? USUAL_SIZE
   const images = $derived(note.broken ? [] : findAttachments(note.body))
   /** Files whose thumbnail is missing or too narrow here, the full image is shown instead. */
   let withoutThumbnail = $state<string[]>([])
@@ -69,10 +87,11 @@
   )
 </script>
 
-<article data-color={note.color} class={{ narrow }}>
+<article data-id={note.id} data-color={note.color} class={{ narrow, selected, selecting }}>
   <button
     class="open"
-    aria-label={t('openNote', { title: name })}
+    aria-label={t(selecting ? 'selectNote' : 'openNote', { title: name })}
+    aria-pressed={selecting ? selected : undefined}
     aria-keyshortcuts={movable ? 'Shift+ArrowLeft Shift+ArrowRight' : undefined}
     onclick={onopen}
   ></button>
@@ -80,6 +99,8 @@
     <div class={['images', { several: images.length > 1 }]}>
       {#each images.slice(0, MAX_IMAGES) as { noteId, file }, index (index)}
         <img
+          width={sizeOf(file)[0]}
+          height={sizeOf(file)[1]}
           src={attachmentUrl({ noteId, file }, !withoutThumbnail.includes(file))}
           alt=""
           loading="lazy"
@@ -87,7 +108,9 @@
             if (!withoutThumbnail.includes(file)) withoutThumbnail.push(file)
           }}
           onload={(event) => {
-            const { naturalWidth, clientWidth } = event.currentTarget as HTMLImageElement
+            const { naturalWidth, naturalHeight, clientWidth } =
+              event.currentTarget as HTMLImageElement
+            notes.rememberImageSize(file, naturalWidth, naturalHeight)
             const tooNarrow = naturalWidth < clientWidth
             if (tooNarrow && !withoutThumbnail.includes(file)) withoutThumbnail.push(file)
           }}
@@ -131,22 +154,72 @@
       <Labels labels={note.labels} links={!note.trashedAt} quiet />
     </div>
   {/if}
-  {#if !note.broken}<div class="actions"><NoteActions {notes} {note} /></div>{/if}
+  {#if !note.broken}<div class="actions"><NoteActions {notes} list={[note]} /></div>{/if}
+  {#if onselect}
+    <button
+      class="select"
+      aria-label={t('selectNote', { title: name })}
+      aria-pressed={selected}
+      title={t('select')}
+      onclick={onselect}
+    >
+      <Icon name="check" />
+    </button>
+  {/if}
 </article>
 
 <style>
   article {
     position: relative;
-    border: 1px solid var(--border);
+    border: 1px solid var(--card-border);
     border-radius: var(--radius);
     background: var(--surface);
+    box-shadow: var(--card-shadow);
     overflow-wrap: anywhere;
   }
   article:hover {
     border-color: var(--border-strong);
   }
+  article.selected {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  /* A click anywhere on the card selects it. */
+  .selecting :is(.images, .content, .conflict) {
+    pointer-events: none;
+  }
+  .select {
+    position: absolute;
+    top: -9px;
+    left: -9px;
+    display: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    min-height: 0;
+    padding: 0;
+    border: 1.5px solid var(--border-strong);
+    background: var(--page);
+    color: var(--text-muted);
+  }
+  .select :global(svg) {
+    width: 16px;
+    height: 16px;
+  }
+  .selecting:not(.selected) .select:not(:hover) :global(svg) {
+    visibility: hidden;
+  }
+  .selected .select,
+  .selected .select:hover {
+    display: grid;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
   /* Covers the whole card. Links and actions are above it. */
   .open {
+    -webkit-tap-highlight-color: transparent;
     position: absolute;
     inset: 0;
     padding: 0;
@@ -156,6 +229,7 @@
   img {
     display: block;
     width: 100%;
+    height: auto;
     /* A screenshot of a phone fits whole. Much longer images show their top, the middle can be blank. */
     max-height: 900px;
     object-fit: cover;
@@ -270,6 +344,12 @@
     }
   }
   @media (pointer: coarse) {
+    /* A long press selects the card, not a word on it. */
+    article {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
     article:not(.narrow) .body {
       font-size: 16px;
     }
@@ -278,25 +358,31 @@
     }
     /* The whole row on the left belongs to the box, up to the edge of the card. */
     .body :global(input:enabled::before) {
-      inset: -8px -10px -8px -12px;
+      inset: -6px -10px -6px -12px;
     }
     .body :global(.tasks input) {
       width: 20px;
       height: 20px;
-      margin-top: 8px;
-    }
-    .body :global(.tasks > li > div > p) {
-      padding: 6px 0;
-    }
-    .narrow .body :global(.tasks input) {
       margin-top: 6px;
     }
+    .body :global(.tasks > li > div > p) {
+      padding: 4px 0;
+    }
+    .narrow .body :global(.tasks input) {
+      margin-top: 4.5px;
+    }
     .narrow .body :global(input:enabled::before) {
-      inset: -7px -10px -7px -12px;
+      inset: -4.5px -10px -4.5px -12px;
     }
   }
   /* With a mouse they hang below the card, so they take no space until they are needed. */
   @media (hover: hover) {
+    article:is(:hover, :focus-within, .selecting) .select {
+      display: grid;
+    }
+    article.selecting .actions {
+      visibility: hidden;
+    }
     .actions {
       display: block;
       position: absolute;

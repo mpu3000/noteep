@@ -139,7 +139,6 @@
     width: 16px;
     height: 16px;
     margin: 4px 0 0;
-    accent-color: var(--text);
   }
   .buttons {
     display: flex;

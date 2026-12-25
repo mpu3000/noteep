@@ -69,7 +69,8 @@
     height: 40px;
     padding-left: 12px;
     border-radius: var(--radius);
-    background: var(--hover);
+    background: var(--field);
+    box-shadow: var(--card-shadow);
     color: var(--text-muted);
   }
   .search:focus-within {
