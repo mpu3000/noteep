@@ -372,7 +372,11 @@ test('Escape in a menu of an open note closes only the menu', async ({ page, app
   await card(page, 'note').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Labels' }).click()
-  await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeInViewport({
+  // The button is there only when there is something to add.
+  const add = dialog.getByRole('button', { name: 'Add', exact: true })
+  await expect(add).toHaveCount(0)
+  await dialog.getByRole('textbox', { name: 'New label' }).fill('Home')
+  await expect(add).toBeInViewport({
     ratio: 1,
   })
   await page.keyboard.press('Escape')
