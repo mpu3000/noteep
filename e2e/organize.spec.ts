@@ -75,13 +75,44 @@ test('a label can be made in the menu without a note', async ({ page, app }) => 
   await setup(page, app)
   const link = (name: string) =>
     page.getByRole('navigation').getByRole('link', { name, exact: true })
-  await page.getByRole('navigation').getByRole('button', { name: 'New label' }).click()
-  await expect(page.getByRole('textbox', { name: 'New label' })).toBeFocused()
+  const add = page.getByRole('navigation').getByRole('button', { name: 'New label' })
+  const field = page.getByRole('navigation').getByRole('textbox', { name: 'New label' })
+  // Until there is a label, the line is always seen. Later only under the mouse.
+  await expect(add).toHaveCSS('opacity', '1')
+  await add.click()
+  await expect(field).toBeFocused()
   await page.keyboard.type('Trips')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trips')
+  await expect(link('Trips')).toBeFocused()
+  await page.mouse.move(600, 400)
+  await expect(add).toHaveCSS('opacity', '0')
+  await add.hover()
+  await expect(add).toHaveCSS('opacity', '1')
+
+  // Escape throws the text away, leaving the field saves it.
+  await add.click()
+  await page.keyboard.type('Nothing')
+  await page.keyboard.press('Escape')
+  await expect(add).toBeFocused()
+  await add.click()
+  await expect(field).toHaveValue('')
+  await page.keyboard.type('Bills')
+  await link('All notes').click()
+  await expect(link('Bills')).toBeVisible()
+  await expect(link('Nothing')).toHaveCount(0)
+  // Without the server the text stays for another try.
+  await page.context().setOffline(true)
+  await add.click()
+  await page.keyboard.type('Later')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: /./ }).first()).toBeVisible()
+  await expect(field).toHaveValue('Later')
+  await page.context().setOffline(false)
+  await page.keyboard.press('Escape')
+
   await page.reload()
-  await expect(link('Trips')).toBeVisible()
+  await link('Trips').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trips')
 
   // A note written there has it, and the label stays without the note too.
   await write(page, 'pack')
@@ -91,7 +122,7 @@ test('a label can be made in the menu without a note', async ({ page, app }) => 
   await expect(link('Trips')).toBeVisible()
 
   await page.getByRole('button', { name: 'Edit labels' }).click()
-  await page.getByRole('dialog').getByRole('textbox').fill('Travel')
+  await page.getByRole('textbox', { name: 'Rename the label Trips' }).fill('Travel')
   await page.keyboard.press('Enter')
   await expect(link('Travel')).toBeVisible()
   await expect(link('Trips')).toHaveCount(0)

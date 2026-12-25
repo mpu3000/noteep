@@ -1,11 +1,9 @@
 <script lang="ts">
   import { t } from '../i18n.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
-  import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
+  import AddLabel from './AddLabel.svelte'
   import Icon, { type IconName } from './Icon.svelte'
-  import NewLabel from './NewLabel.svelte'
-  import Popover from './Popover.svelte'
   import UserMenu from './UserMenu.svelte'
 
   interface Props {
@@ -24,18 +22,6 @@
   const unnamed = $derived(colors.filter((color) => !notes.colorNames[color]))
   /** Users are a part of the settings. */
   const current = $derived(hrefTo(route.view.name === 'users' ? { name: 'settings' } : route.view))
-  const addLabel = async (label: string) => {
-    try {
-      if (!notes.labels.includes(label)) await notes.keepLabel(label, true)
-    } catch (error) {
-      return session.notify(session.explain(error))
-    }
-    // A note written there gets the label at once.
-    const view: View = { name: 'label', label }
-    onchoose(view)
-    route.go(view)
-  }
-
   const isCurrent = (view: View) => (hrefTo(view) === current ? 'page' : undefined)
 </script>
 
@@ -53,30 +39,15 @@
     {@render item({ name: 'conflicts' }, 'warning', t('viewConflicts'), notes.conflicts.length)}
   {/if}
 
-  <!-- Takes the place of the space between groups, so labels are not pushed down by it. -->
-  <div class="divider" data-row>
-    <Popover icon="add" label={t('newLabel')}>
-      {#snippet children(close)}
-        <div class="field">
-          <NewLabel
-            all={notes.labels}
-            focused
-            onadd={(label) => {
-              close()
-              void addLabel(label)
-            }}
-          />
-        </div>
-      {/snippet}
-    </Popover>
-  </div>
   {#if notes.labels.length > 0}
-    <div class="group labels" role="group" aria-label={t('labels')}>
+    <div class="group" role="group" aria-label={t('labels')}>
       {#each notes.labels as label (label)}
         {@render item({ name: 'label', label }, notes.labelIcon(label), label)}
       {/each}
     </div>
   {/if}
+
+  <div class="add"><AddLabel {notes} /></div>
 
   <!-- A color with a name is a place like a label, the others are only small squares. -->
   {#if colors.length > 0}
@@ -149,26 +120,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .divider {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 28px;
-    padding-left: 12px;
-    color: var(--text-muted);
-  }
-  .divider::before {
-    flex: 1;
-    border-top: 1px solid var(--border);
-    content: '';
-  }
-  .divider :global(button.icon) {
-    padding: 4px;
-  }
-  /* Icons stand under each other. */
-  .field :global(form) {
-    padding-left: 8px;
-  }
   .count {
     flex: none;
     margin-left: auto;
@@ -184,7 +135,8 @@
     gap: 2px;
     margin-top: 16px;
   }
-  .labels {
+  /* It takes the place of the space between groups. */
+  .add + .group {
     margin-top: 0;
   }
   .colors {
@@ -216,12 +168,6 @@
     }
     .colors {
       padding: 0;
-    }
-    /* The button reaches over the rows around it. */
-    .divider :global(button.icon) {
-      position: relative;
-      padding: 12px;
-      background: none;
     }
   }
   .last {

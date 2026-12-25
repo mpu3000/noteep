@@ -8,10 +8,8 @@
     /** Those that exist already. */
     all: string[]
     onadd: (label: string) => void
-    /** Ready for writing at once. */
-    focused?: boolean
   }
-  let { all, onadd, focused = false }: Props = $props()
+  let { all, onadd }: Props = $props()
 
   let text = $state('')
 
@@ -32,9 +30,6 @@
     maxlength={MAX_LABEL_LENGTH}
     enterkeyhint="done"
     bind:value={text}
-    {@attach (input) => {
-      if (focused) input.focus()
-    }}
   />
   {#if text.trim()}<button>{t('addLabel')}</button>{/if}
 </form>
