@@ -582,7 +582,7 @@ test.describe('with a finger', () => {
       await expect
         .poll(async () => {
           const box = (await menu.boundingBox())!
-          return [box.x, box.width, box.y + box.height <= below.y]
+          return [box.x, box.width, box.y + box.height <= below.y - 14]
         })
         .toEqual([8, 374, true])
       await button.tap()

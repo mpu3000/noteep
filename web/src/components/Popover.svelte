@@ -18,6 +18,7 @@
   let { icon, label, text = '', atEnd = false, full = false, children }: Props = $props()
 
   const MARGIN = 8
+  const phone = matchMedia('(pointer: coarse) and (max-width: 640px)')
   const close = () => panel.hidePopover()
 
   let button: HTMLButtonElement
@@ -30,7 +31,8 @@
     const anchor = button.getBoundingClientRect()
     // Under a whole row it is as wide as the row, and as far from it as the rows from each other.
     if (text) panel.style.width = `${anchor.width}px`
-    const gap = text ? 2 : 8
+    // From edge to edge it has to be clear of the whole bar, not only of the button.
+    const gap = text ? 2 : full && phone.matches ? 16 : 8
     const { offsetWidth: width, offsetHeight: height } = panel
     const below = anchor.bottom + gap
     const top = below + height + MARGIN <= innerHeight ? below : anchor.top - height - gap
@@ -150,6 +152,9 @@
   @media (pointer: coarse) and (max-width: 640px) {
     .full {
       width: calc(100vw - 16px);
+      box-shadow:
+        0 2px 8px rgb(0 0 0 / 16%),
+        0 8px 40px rgb(0 0 0 / 38%);
     }
   }
   @media (pointer: coarse) {
