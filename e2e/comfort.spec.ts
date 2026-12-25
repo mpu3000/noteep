@@ -107,6 +107,9 @@ test('several notes can be changed at once', async ({ page, app }) => {
 
   await card(page, 'four').click({ modifiers: ['Control'] })
   await expect(bar).toHaveAccessibleName('1 selected')
+  // The mouse is over the card, but there are no actions under it to join.
+  await expect(card(page, 'four')).toHaveCSS('border-radius', '6px')
+  await expect(card(page, 'four').locator('.actions').first()).toHaveCSS('opacity', '0')
   await card(page, 'two').click({ modifiers: ['Shift'] })
   await expect(bar).toHaveAccessibleName('3 selected')
   // A click no longer opens a note.

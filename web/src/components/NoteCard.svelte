@@ -380,9 +380,6 @@
     article:is(:hover, :focus-within, .selecting) .select {
       display: grid;
     }
-    article.selecting .actions {
-      visibility: hidden;
-    }
     .actions {
       display: block;
       position: absolute;
@@ -399,12 +396,12 @@
     }
     /*
      * Only one card shows them, otherwise they would cover each other: the one with an open menu,
-     * then the one under the mouse, then the one reached by keyboard.
+     * then the one under the mouse, then the one reached by keyboard. None while cards are selected.
      */
-    article:has(:global(:popover-open)),
-    :global(.grid:not(:has(> article :popover-open))) > article:hover,
+    article:not(.selecting):has(:global(:popover-open)),
+    :global(.grid:not(:has(> article :popover-open))) > article:not(.selecting):hover,
     :global(.grid:not(:has(> article:hover, > article :popover-open)))
-      > article:has(:global(:focus-visible)) {
+      > article:not(.selecting):has(:global(:focus-visible)) {
       z-index: 1;
       border-color: var(--border-strong);
       border-bottom-color: transparent;
