@@ -28,7 +28,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu. Odškrtnutá položka se po stejné době vrátí nad první zaškrtnutou.
 - Otevřená poznámka má formátování nahoře nad textem. Dole je historie a akce s poznámkou (připnout, barva, štítky, archiv, koš).
 - Na telefonu je nahoře Text format, checklist, obrázek, foťák a zavření. Text format na stejném místě ukáže tučné, kurzívu, odkaz a seznamy, takže jsou všechna tlačítka velká. Spodní lišta a plovoucí tlačítka mají odstup od zakulacených rohů a okrajů, které telefon hlásí. Nadpis se posouvá s textem. Dlouhý text se u okrajů ztrácí do ztracena.
-- Na dotykové obrazovce jde otevřenou poznámku zavřít tahem dolů, pokud nad textem není kam odrolovat. Stránka pod otevřeným oknem se neposouvá. Na počítači je navíc ztmavená a mírně rozmazaná, aby nerušila.
+- Na dotykové obrazovce jde otevřenou poznámku zavřít tahem dolů za horní lištu. Za text jde táhnout jen v krátké poznámce, která nemá kam rolovat, a jen když se zrovna nepíše. Stránka pod otevřeným oknem se neposouvá. Na počítači je navíc ztmavená a mírně rozmazaná, aby nerušila.
 - Štítek jde z otevřené poznámky odebrat křížkem.
 - Poznámka se ukládá automaticky (debounce zhruba 1 s), tlačítko Uložit není.
 - Otevřená poznámka ukazuje, že se ukládá, a čas posledního uložení. Mimo ni je vidět jen problém s uložením.

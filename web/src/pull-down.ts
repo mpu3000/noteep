@@ -11,8 +11,8 @@ const MIN_DISTANCE = 40
 const BACK_MS = 150
 
 /**
- * Closes a window by pulling it down with a finger. It works anywhere in the window, unless there is
- * something above to scroll to.
+ * Closes a window by pulling it down with a finger. It never starts where a finger can scroll, and
+ * while somebody is writing it starts only outside of the text, such as on the bar at the top.
  */
 export const pullDown =
   (close: () => void) =>
@@ -22,9 +22,19 @@ export const pullDown =
     let speed = 0
     let moving = false
 
-    const isAtTop = (target: Element) => {
+    const isWriting = () => {
+      const focused = document.activeElement
+      return (
+        dialog.contains(focused) && focused!.matches('.ProseMirror, input:not([type=checkbox])')
+      )
+    }
+
+    const canStart = (target: Element) => {
+      // Above a keyboard the whole page can be moved, back down too.
+      if ((visualViewport?.offsetTop ?? 0) > 0) return false
       for (let at: Element | null = target; at && at !== dialog; at = at.parentElement) {
-        if (at.scrollTop > 0) return false
+        if (!/auto|scroll/.test(getComputedStyle(at).overflowY)) continue
+        if (at.scrollHeight > at.clientHeight || isWriting()) return false
       }
       return true
     }
@@ -49,7 +59,7 @@ export const pullDown =
       if (event.touches.length > 1) return finish(false)
       const target = event.target as Element
       // Other windows and menus can be inside of this one.
-      if (target.closest('dialog, [popover]') !== dialog || !isAtTop(target)) return
+      if (target.closest('dialog, [popover]') !== dialog || !canStart(target)) return
       const { clientX: x, clientY: y } = event.touches[0]!
       start = { x, y }
       last = { y, time: event.timeStamp }

@@ -70,6 +70,11 @@
     outline: 0;
     cursor: inherit;
   }
+  @media (pointer: coarse) and (max-width: 640px) {
+    .picker {
+      width: auto;
+    }
+  }
   @media (pointer: coarse) {
     label {
       min-height: 48px;

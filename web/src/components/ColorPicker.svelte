@@ -11,8 +11,8 @@
   }
   let { notes, value, onchange }: Props = $props()
 
-  const named = $derived(COLORS.filter((color) => notes.colorNames[color]))
-  const others = $derived(COLORS.filter((color) => !notes.colorNames[color]))
+  const named = $derived(COLORS.filter((color) => color !== 'default' && notes.colorNames[color]))
+  const others = $derived(COLORS.filter((color) => color !== 'default' && !notes.colorNames[color]))
 </script>
 
 {#snippet option(color: Color)}
@@ -39,17 +39,23 @@
 <div class="others">
   {#each others as color (color)}{@render option(color)}{/each}
 </div>
+<button class="none" aria-pressed={value === 'default'} onclick={() => onchange('default')}>
+  {notes.colorName('default')}
+  {#if value === 'default'}<Icon name="check" />{/if}
+</button>
 
 <style>
+  /* Ten colors, so no row has a hole at the end. */
   .others {
     display: grid;
-    grid-template-columns: repeat(6, 36px);
-    gap: 6px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    width: 232px;
   }
   .named {
     display: grid;
-    width: 246px;
-    margin-bottom: 10px;
+    width: 232px;
+    margin-bottom: 8px;
   }
   .option {
     display: flex;
@@ -71,27 +77,46 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 36px;
+    width: 40px;
     height: 36px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
+  }
+  .option[aria-pressed='true'] .square {
+    border-color: var(--accent);
+    outline: 1px solid var(--accent);
   }
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .none {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 12px;
+    border-color: var(--border);
+  }
+  .none[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: none;
+  }
   @media (pointer: coarse) {
-    .others {
-      grid-template-columns: repeat(6, 44px);
+    .others,
+    .named {
+      width: 100%;
+      min-width: 252px;
+    }
+    .others .square {
+      width: 100%;
     }
     .square {
-      width: 44px;
+      width: 60px;
       height: 44px;
-    }
-    .named {
-      width: 294px;
     }
   }
 </style>

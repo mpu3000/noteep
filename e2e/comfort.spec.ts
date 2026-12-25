@@ -498,7 +498,16 @@ test.describe('with a finger', () => {
     await expect(dialog(page)).toHaveCount(0)
     expect(await top()).toBe(0)
 
-    // In a long note a finger scrolls first.
+    // While somebody is writing, a finger moves the text or the cursor.
+    await card(page, 'note 7').getByRole('button', { name: /^Open/ }).tap()
+    await editor(page).getByText('note 7').tap()
+    await pull(300, 600)
+    await expect(dialog(page)).toBeVisible()
+    expect((await dialog(page).boundingBox())!.y).toBe(0)
+    await pull(30, 330)
+    await expect(dialog(page)).toHaveCount(0)
+
+    // In a long note a finger only scrolls. The bar at the top does not, so it closes the note.
     await card(page, 'row 0').getByRole('button', { name: /^Open/ }).tap()
     const scroller = dialog(page).locator('.scroller')
     await pull(600, 200)
@@ -509,12 +518,14 @@ test.describe('with a finger', () => {
     await expect(dialog(page)).toBeVisible()
     await scroller.evaluate((element) => element.scrollTo(0, 0))
     await pull(300, 600)
+    await expect(dialog(page)).toBeVisible()
+    await pull(30, 330)
     await expect(dialog(page)).toHaveCount(0)
 
     // An empty note goes away without a trace, and a flick is enough.
     await page.getByRole('button', { name: 'Take a note…' }).tap()
     await expect(dialog(page)).toBeVisible()
-    await pull(300, 440, 0)
+    await pull(30, 170, 0)
     await expect(dialog(page)).toHaveCount(0)
     await expect(cards(page)).toHaveCount(8)
   })
@@ -555,6 +566,31 @@ test.describe('with a finger', () => {
     await expect.poll(() => app.onlyBody()).toContain('**note')
     await note.getByRole('button', { name: 'Text format' }).tap()
     await expect(note.getByRole('button', { name: 'Checklist' })).toBeVisible()
+  })
+
+  test('a second tap on a button closes its menu', async ({ page, app }) => {
+    await setup(page, app)
+    await write(page, 'one')
+    await card(page, 'one').getByRole('button', { name: /^Open/ }).tap()
+    for (const name of ['Color', 'Labels']) {
+      const button = dialog(page).getByRole('button', { name, exact: true })
+      const menu = dialog(page).getByRole('group', { name, exact: true })
+      await button.tap()
+      await expect(menu).toBeVisible()
+      // Whole on the screen and above the button.
+      const below = (await button.boundingBox())!
+      await expect
+        .poll(async () => {
+          const box = (await menu.boundingBox())!
+          return [box.x, box.width, box.y + box.height <= below.y]
+        })
+        .toEqual([8, 374, true])
+      await button.tap()
+      await expect(menu).toBeHidden()
+      await page.waitForTimeout(100)
+      await expect(menu).toBeHidden()
+    }
+    await expect(dialog(page)).toBeVisible()
   })
 
   test('text tools slide in and nothing waits for them', async ({ page, app }) => {

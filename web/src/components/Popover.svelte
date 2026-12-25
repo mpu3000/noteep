@@ -10,10 +10,12 @@
     text?: string
     /** Keeps the right edges together, for a button at the end of a row. */
     atEnd?: boolean
+    /** On a phone it goes from edge to edge, for something bigger than a few rows. */
+    full?: boolean
     /** Gets a function that closes it. */
     children: Snippet<[() => void]>
   }
-  let { icon, label, text = '', atEnd = false, children }: Props = $props()
+  let { icon, label, text = '', atEnd = false, full = false, children }: Props = $props()
 
   const MARGIN = 8
   const close = () => panel.hidePopover()
@@ -28,7 +30,7 @@
     const anchor = button.getBoundingClientRect()
     // Under a whole row it is as wide as the row, and as far from it as the rows from each other.
     if (text) panel.style.width = `${anchor.width}px`
-    const gap = text ? 2 : 4
+    const gap = text ? 2 : 8
     const { offsetWidth: width, offsetHeight: height } = panel
     const below = anchor.bottom + gap
     const top = below + height + MARGIN <= innerHeight ? below : anchor.top - height - gap
@@ -38,6 +40,9 @@
   }
 
   onMount(() => {
+    // The browser knows that they belong together. Otherwise touching the button would close it and
+    // the click right after that would open it again.
+    button.popoverTargetElement = panel
     // The height is known only after the content appears, and it can change later.
     const size = new ResizeObserver(() => open && place())
     size.observe(panel)
@@ -65,13 +70,12 @@
     aria-label={label}
     title={text ? undefined : label}
     aria-expanded={open}
-    onclick={() => panel.togglePopover({ source: button })}
   >
     <Icon name={icon} />
     {#if text}<span>{text}</span>{/if}
   </button>
   <div
-    class={['panel', { wide: text }]}
+    class={['panel', { wide: text, full }]}
     popover="auto"
     role="group"
     aria-label={label}
@@ -127,9 +131,10 @@
     max-width: calc(100vw - 16px);
     max-height: calc(100dvh - 16px);
     padding: 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
     background: var(--surface);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
     color: var(--text);
     overflow: auto;
     /* The place it opens from may ignore the mouse. */
@@ -141,6 +146,11 @@
   }
   .wide :global(.item) {
     padding-inline: 7px;
+  }
+  @media (pointer: coarse) and (max-width: 640px) {
+    .full {
+      width: calc(100vw - 16px);
+    }
   }
   @media (pointer: coarse) {
     .row,

@@ -86,7 +86,7 @@
     >
       <Icon name="pin" filled={pinned} />
     </button>
-    <Popover icon="color" label={t('color')}>
+    <Popover icon="color" label={t('color')} full>
       {#snippet children(close)}
         <ColorPicker
           {notes}
@@ -98,7 +98,7 @@
         />
       {/snippet}
     </Popover>
-    <Popover icon="label" label={t('labels')}>
+    <Popover icon="label" label={t('labels')} full>
       <LabelPicker all={notes.labels} some={[...labels]} {everywhere} onchange={setLabel} />
     </Popover>
     {#if archived}
