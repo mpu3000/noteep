@@ -44,7 +44,14 @@
 </Popover>
 
 <style>
+  /* All three have the same width, so they need no space around the text. */
+  .theme :global(label) {
+    flex-basis: 0;
+  }
+  .theme :global(label span) {
+    padding-inline: 0;
+  }
   .theme {
-    margin-bottom: 8px;
+    margin-bottom: 4px;
   }
 </style>

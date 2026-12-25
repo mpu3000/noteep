@@ -24,9 +24,12 @@
   /** Below the button, or above it when there is no room, and always inside the window. */
   const place = () => {
     const anchor = button.getBoundingClientRect()
+    // Under a whole row it is as wide as the row, and as far from it as the rows from each other.
+    if (text) panel.style.width = `${anchor.width}px`
+    const gap = text ? 2 : 4
     const { offsetWidth: width, offsetHeight: height } = panel
-    const below = anchor.bottom + 4
-    const top = below + height + MARGIN <= innerHeight ? below : anchor.top - height - 4
+    const below = anchor.bottom + gap
+    const top = below + height + MARGIN <= innerHeight ? below : anchor.top - height - gap
     const left = atEnd ? anchor.right - width : anchor.left
     panel.style.top = `${Math.max(MARGIN, top)}px`
     panel.style.left = `${Math.max(MARGIN, Math.min(left, innerWidth - width - MARGIN))}px`
@@ -65,7 +68,7 @@
     {#if text}<span>{text}</span>{/if}
   </button>
   <div
-    class="panel"
+    class={['panel', { wide: text }]}
     popover="auto"
     role="group"
     aria-label={label}
@@ -128,6 +131,13 @@
     overflow: auto;
     /* The place it opens from may ignore the mouse. */
     pointer-events: auto;
+  }
+  /* Icons stand right above the one in the row. */
+  .wide {
+    padding: 4px;
+  }
+  .wide :global(.item) {
+    padding-inline: 7px;
   }
   @media (pointer: coarse) {
     .row,

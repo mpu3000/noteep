@@ -46,6 +46,15 @@
     padding: 7px 14px;
     text-align: center;
   }
+  /* Follows the rounded border around. */
+  label:first-child,
+  label:first-child span {
+    border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
+  }
+  label:last-child,
+  label:last-child span {
+    border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0;
+  }
   label:hover {
     background: var(--hover);
   }
@@ -59,7 +68,7 @@
   }
   @media (pointer: coarse) {
     span {
-      padding: 10px 14px;
+      padding-block: 10px;
     }
   }
 </style>
