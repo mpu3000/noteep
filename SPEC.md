@@ -50,7 +50,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 ### Levé menu
 
 - Všechny poznámky (All notes)
-- Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat. Nový štítek jde založit i bez poznámky ikonou na konci řádku „All notes“ a zůstane v menu, dokud ho uživatel nesmaže.
+- Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat. Nový štítek jde založit i bez poznámky plusem na konci linky nad štítky a zůstane v menu, dokud ho uživatel nesmaže.
 - Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
 - Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
 - Štítky a barvy v menu nemají mezinadpisy. Úprava štítků se otevírá tužkou u nadpisu, když je štítek otevřený.

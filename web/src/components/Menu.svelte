@@ -48,32 +48,30 @@
 {/snippet}
 
 <nav aria-label={t('menu')}>
-  <!-- The button shares the row, labels are right under it. -->
-  <div class="first" data-row>
-    {@render item({ name: 'notes' }, 'notes', t('viewNotes'))}
-    <div class="new">
-      <Popover icon="newLabel" label={t('newLabel')}>
-        {#snippet children(close)}
-          <div class="field">
-            <NewLabel
-              all={notes.labels}
-              focused
-              onadd={(label) => {
-                close()
-                void addLabel(label)
-              }}
-            />
-          </div>
-        {/snippet}
-      </Popover>
-    </div>
-  </div>
+  {@render item({ name: 'notes' }, 'notes', t('viewNotes'))}
   {#if notes.conflicts.length > 0}
     {@render item({ name: 'conflicts' }, 'warning', t('viewConflicts'), notes.conflicts.length)}
   {/if}
 
+  <!-- Takes the place of the space between groups, so labels are not pushed down by it. -->
+  <div class="divider" data-row>
+    <Popover icon="add" label={t('newLabel')}>
+      {#snippet children(close)}
+        <div class="field">
+          <NewLabel
+            all={notes.labels}
+            focused
+            onadd={(label) => {
+              close()
+              void addLabel(label)
+            }}
+          />
+        </div>
+      {/snippet}
+    </Popover>
+  </div>
   {#if notes.labels.length > 0}
-    <div class="group" role="group" aria-label={t('labels')}>
+    <div class="group labels" role="group" aria-label={t('labels')}>
       {#each notes.labels as label (label)}
         {@render item({ name: 'label', label }, notes.labelIcon(label), label)}
       {/each}
@@ -151,15 +149,21 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .first {
-    position: relative;
-  }
-  .new {
-    position: absolute;
-    top: 50%;
-    right: 2px;
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    padding-left: 12px;
     color: var(--text-muted);
-    transform: translateY(-50%);
+  }
+  .divider::before {
+    flex: 1;
+    border-top: 1px solid var(--border);
+    content: '';
+  }
+  .divider :global(button.icon) {
+    padding: 4px;
   }
   /* Icons stand under each other. */
   .field :global(form) {
@@ -179,6 +183,9 @@
     flex-direction: column;
     gap: 2px;
     margin-top: 16px;
+  }
+  .labels {
+    margin-top: 0;
   }
   .colors {
     display: flex;
@@ -209,6 +216,12 @@
     }
     .colors {
       padding: 0;
+    }
+    /* The button reaches over the rows around it. */
+    .divider :global(button.icon) {
+      position: relative;
+      padding: 12px;
+      background: none;
     }
   }
   .last {
