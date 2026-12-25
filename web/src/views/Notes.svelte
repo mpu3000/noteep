@@ -662,7 +662,7 @@
     font-weight: 500;
   }
   .new .text :global(svg) {
-    color: var(--accent);
+    color: var(--accent-line);
   }
   .new .text {
     display: flex;
@@ -705,7 +705,20 @@
   /* A wide screen has the field above the notes and needs the buttons only below it. */
   @media (min-width: 900px) {
     .add:not(.scrolled) {
-      display: none;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(12px) scale(0.9);
+    }
+  }
+  @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+    /* Hidden only at the end, so that they are seen leaving too. */
+    .add {
+      transition:
+        background-color 120ms,
+        scale 120ms,
+        opacity 160ms ease-out,
+        transform 160ms ease-out,
+        visibility 160ms;
     }
   }
   @media (max-width: 899px) {

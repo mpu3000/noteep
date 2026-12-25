@@ -11,7 +11,7 @@
   const name = $props.id()
 </script>
 
-<div role="radiogroup" aria-label={label} class={{ fill }}>
+<div role="radiogroup" aria-label={label} class={{ fill, many: options.length > 4 }}>
   {#each options as option (option.value)}
     <label>
       <input type="radio" {name} value={option.value} bind:group={value} />
@@ -63,6 +63,24 @@
   label:last-child,
   label:last-child span {
     border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0;
+  }
+  /* In more rows, two in each. */
+  .many {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    overflow: hidden;
+  }
+  .many label:nth-child(odd) {
+    border-left: 0;
+  }
+  .many label:nth-child(n + 3) {
+    border-top: 1px solid var(--border-strong);
+  }
+  .many :is(label, span) {
+    border-radius: 0;
+  }
+  .many input:focus-visible + span {
+    outline-offset: -2px;
   }
   label:hover {
     background: var(--hover);

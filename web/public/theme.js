@@ -3,7 +3,9 @@ const BACKGROUNDS = {
   default: ['#ffffff', '#1b1d1f'],
   layers: ['#f3f4f6', '#141618'],
   blue: ['#f3f4f6', '#141618'],
+  yellow: ['#f3f4f6', '#141618'],
   paper: ['#f6f3ee', '#181614'],
+  paperYellow: ['#f6f3ee', '#181614'],
 }
 
 /** Also called when the choice changes, see `settings.svelte.ts`. */

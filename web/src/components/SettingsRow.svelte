@@ -5,9 +5,11 @@
     title: string
     /** A snippet when there is a link in it. */
     text?: string | Snippet
+    /** On a phone the choice is as wide as the page, under its title. */
+    wide?: boolean
     children?: Snippet
   }
-  let { title, text = '', children }: Props = $props()
+  let { title, text = '', wide = false, children }: Props = $props()
 </script>
 
 <div class="row">
@@ -17,7 +19,7 @@
       {#if typeof text === 'string'}{text}{:else}{@render text()}{/if}
     </p>
   {/if}
-  {#if children}<div class={['buttons', { beside: text }]}>{@render children()}</div>{/if}
+  {#if children}<div class={['buttons', { beside: text, wide }]}>{@render children()}</div>{/if}
 </div>
 
 <style>
@@ -53,6 +55,14 @@
   @media (max-width: 599px) {
     .beside {
       grid-row: 1;
+    }
+    .wide {
+      grid-row: 2;
+      grid-column: 1 / 3;
+      margin-top: 8px;
+    }
+    .wide :global(> *) {
+      flex: 1;
     }
     .text {
       grid-column: 1 / 3;

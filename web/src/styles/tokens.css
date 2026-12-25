@@ -30,6 +30,10 @@
   /* What the user has chosen, and the most important button. */
   --accent: var(--text);
   --on-accent: var(--page);
+  /* Quieter than the field for a new note. */
+  --search: color-mix(in srgb, var(--hover) 50%, transparent);
+  /* For thin lines and icons. A light accent would be lost there. */
+  --accent-line: var(--accent);
   --current: var(--pressed);
   --on-current: var(--text);
   --card-border: var(--border);
@@ -62,9 +66,30 @@
   --on-current: light-dark(#0b4a8c, #b5d6f9);
 }
 
-:root[data-look='paper'] {
+:root[data-look='yellow'] {
+  --accent: light-dark(#ffd02b, #f7cf4d);
+  --on-accent: #2b2100;
+  --accent-line: light-dark(#8a6500, #f7cf4d);
+  --current: light-dark(#ffefb0, #4a3b0c);
+  --on-current: light-dark(#5c4500, #f9dd86);
+  --focus: light-dark(#8a6500, #f7cf4d);
+}
+
+:root:is([data-look='paper'], [data-look='paperYellow']) {
   --background: light-dark(#f6f3ee, #181614);
   --page: light-dark(#fffdfa, #24211e);
+}
+
+:root[data-look='paperYellow'] {
+  --accent: light-dark(#f0b93a, #efc56a);
+  --on-accent: #2e2106;
+  --accent-line: light-dark(#80590a, #efc56a);
+  --current: light-dark(#f5e5bc, #46371a);
+  --on-current: light-dark(#5e4208, #f3d592);
+  --focus: light-dark(#80590a, #efc56a);
+}
+
+:root[data-look='paper'] {
   --accent: light-dark(#a03c1c, #f3b08f);
   --on-accent: light-dark(#ffffff, #2f170d);
   --current: light-dark(#f4ddd2, #4a2a1c);
@@ -76,6 +101,8 @@
 :root[data-theme='black'] {
   --background: #000000;
   --page: #000000;
+  /* On black the usual one would hardly be visible. */
+  --search: rgb(255 255 255 / 11%);
 }
 
 :root[data-theme='black'][data-look] {

@@ -181,8 +181,8 @@
     border-color: var(--border-strong);
   }
   article.selected {
-    border-color: var(--accent);
-    outline: 2px solid var(--accent);
+    border-color: var(--accent-line);
+    outline: 2px solid var(--accent-line);
     outline-offset: -1px;
   }
   /* A click anywhere on the card selects it. */
@@ -213,7 +213,7 @@
   .selected .select,
   .selected .select:hover {
     display: grid;
-    border-color: var(--accent);
+    border-color: var(--accent-line);
     background: var(--accent);
     color: var(--on-accent);
   }

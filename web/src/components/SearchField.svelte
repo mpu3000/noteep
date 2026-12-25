@@ -70,7 +70,7 @@
     padding-left: 12px;
     border-radius: var(--radius);
     /* Quiet, the field for a new note is more important. */
-    background: color-mix(in srgb, var(--hover) 50%, transparent);
+    background: var(--search);
     color: var(--text-muted);
   }
   .search:focus-within {

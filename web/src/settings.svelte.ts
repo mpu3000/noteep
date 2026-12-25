@@ -1,7 +1,7 @@
 export const THEMES = ['system', 'light', 'dark', 'black'] as const
 export type Theme = (typeof THEMES)[number]
 /** Colors and shapes of the whole app. */
-export const LOOKS = ['default', 'layers', 'blue', 'paper'] as const
+export const LOOKS = ['default', 'layers', 'blue', 'yellow', 'paper', 'paperYellow'] as const
 export type Look = (typeof LOOKS)[number]
 
 declare global {

@@ -173,7 +173,7 @@
         }}
       />
     {/if}
-    <div class="bottom">
+    <div class={['bottom', { empty: !note }]}>
       <div class="status">
         {#if note && !note.broken && !note.trashedAt}
           <button class="history" title={t('history')} onclick={() => (historyOpen = true)}>
@@ -219,6 +219,14 @@
     align-items: center;
     padding: 6px 8px 6px 20px;
     border-top: 1px solid var(--border);
+  }
+  /* A new note has no actions yet. The window must not jump when they appear. */
+  .empty {
+    border-color: transparent;
+  }
+  .bottom::before {
+    height: 38px;
+    content: '';
   }
   .status {
     flex: 1;
@@ -281,6 +289,9 @@
     overflow-wrap: anywhere;
   }
   @media (pointer: coarse) {
+    .bottom::before {
+      height: 44px;
+    }
     /* A small screen is needed for the text. */
     .title {
       position: static;

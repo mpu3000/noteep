@@ -256,14 +256,14 @@ test('styles and black are kept and readable', async ({ page, app }) => {
   const panel = page.getByRole('group', { name: 'admin' })
   await panel.getByRole('radio', { name: 'Black' }).check()
   expect(await background('body')).toBe('rgb(0, 0, 0)')
-  await panel.getByRole('radio', { name: 'Paper' }).check()
+  await panel.getByRole('radio', { name: 'Paper', exact: true }).check()
   await page.reload()
   await expect(card(page, 'note')).toBeVisible()
   expect(await background('body')).toBe('rgb(0, 0, 0)')
   expect(await background('article')).not.toBe('rgb(0, 0, 0)')
   await menu(page, 'Settings')
   await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked()
-  await expect(page.getByRole('radio', { name: 'Paper' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Paper', exact: true })).toBeChecked()
 
   /** Contrast of the text and its background, both as the browser draws them. */
   const contrasts = () =>
@@ -292,6 +292,7 @@ test('styles and black are kept and readable', async ({ page, app }) => {
         ['--text-muted', '--page'],
         ['--text-muted', '--hover'],
         ['--on-accent', '--accent'],
+        ['--accent-line', '--page'],
         ['--on-current', '--current'],
         ['--page', '--danger'],
         ['--danger', '--page'],
@@ -305,8 +306,8 @@ test('styles and black are kept and readable', async ({ page, app }) => {
     })
   for (const theme of ['Light', 'Dark', 'Black']) {
     await page.getByRole('radio', { name: theme }).check()
-    for (const look of ['Default', 'Layers', 'Blue', 'Paper']) {
-      await page.getByRole('radio', { name: look }).check()
+    for (const look of ['Default', 'Layers', 'Blue', 'Yellow', 'Paper', 'Paper yellow']) {
+      await page.getByRole('radio', { name: look, exact: true }).check()
       for (const [pair, contrast] of await contrasts()) {
         expect(contrast, `${pair}, ${theme}, ${look}`).toBeGreaterThanOrEqual(4.5)
       }
@@ -397,6 +398,15 @@ test('cards with photos stand in their places from the start', async ({ page, ap
   expect(
     await page.evaluate(() => (globalThis as unknown as { seen: string[] }).seen),
   ).toHaveLength(1)
+})
+
+test('a new note does not jump when its actions appear', async ({ page, app }) => {
+  await setup(page, app)
+  await page.getByRole('button', { name: 'Take a note' }).click()
+  const box = await dialog(page).boundingBox()
+  await editor(page).pressSequentially('a')
+  await expect(dialog(page).getByRole('button', { name: 'Color' })).toBeVisible()
+  expect(await dialog(page).boundingBox()).toEqual(box)
 })
 
 test.describe('with a finger', () => {

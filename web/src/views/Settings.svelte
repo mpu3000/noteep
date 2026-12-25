@@ -19,8 +19,8 @@
 
 <section aria-labelledby="device">
   <h2 id="device">{t('thisDevice')}</h2>
-  <SettingsRow title={t('theme')}><Preference name="theme" {notes} /></SettingsRow>
-  <SettingsRow title={t('look')}><Preference name="look" {notes} /></SettingsRow>
+  <SettingsRow title={t('theme')} wide><Preference name="theme" {notes} /></SettingsRow>
+  <SettingsRow title={t('look')} wide><Preference name="look" {notes} /></SettingsRow>
   {#if languages.length > 1}
     <SettingsRow title={t('languageLabel')}>
       <select

@@ -84,8 +84,8 @@
     background: var(--surface);
   }
   .option[aria-pressed='true'] .square {
-    border-color: var(--accent);
-    outline: 1px solid var(--accent);
+    border-color: var(--accent-line);
+    outline: 1px solid var(--accent-line);
   }
   .name {
     overflow: hidden;
@@ -102,7 +102,7 @@
     border-color: var(--border);
   }
   .none[aria-pressed='true'] {
-    border-color: var(--accent);
+    border-color: var(--accent-line);
     background: none;
   }
   @media (pointer: coarse) {

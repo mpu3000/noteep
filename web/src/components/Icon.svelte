@@ -7,8 +7,7 @@
     format: 'M2.5 18.5L8 5l5.5 13.5M4.5 14h7M21 10v8.5M21 14.2a3 3.8 0 1 1-6 0 3 3.8 0 0 1 6 0z',
     link: 'M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-5.5l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 5.5l1-1',
     bulletList: 'M9 6h11M9 12h11M9 18h11M3 6h2M3 12h2M3 18h2',
-    orderedList:
-      'M10 6h10M10 12h10M10 18h10M3.5 5L5.3 4v5.5M3.3 15.9a1.8 1.8 0 0 1 3.6.2c0 1.6-3.5 2.4-3.5 4.4h3.9',
+    orderedList: 'M9 6h11M9 12h11M9 18h11',
     taskList: 'M3 6l2 2 3-4M3 16l2 2 3-4M12 6h9M12 17h9',
     add: 'M12 5v14M5 12h14',
     menu: 'M4 6h16M4 12h16M4 18h16',
@@ -69,6 +68,10 @@
 </script>
 
 <script lang="ts">
+  /** Numbers are too small for a line as thick as the rest. */
+  const NUMBERS =
+    'M3.8 4.9L5 4.3v3.4M3.4 11.3a1.2 1 0 0 1 2.4 0c0 .9-2.4 1.4-2.4 2.4h2.6M3.4 17.1a1.15 .85 0 1 1 1.1 .85a1.25 .9 0 1 1-1.2 1.05'
+
   let { name, filled = false }: { name: IconName; filled?: boolean } = $props()
 </script>
 
@@ -79,6 +82,9 @@
     stroke="currentColor"
     stroke-width="1.8"
   />
+  {#if name === 'orderedList'}
+    <path d={NUMBERS} fill="none" stroke="currentColor" stroke-width="1.15" />
+  {/if}
 </svg>
 
 <style>

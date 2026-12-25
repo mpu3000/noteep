@@ -434,6 +434,35 @@ test('buttons for a new note appear on a wide screen after scrolling', async ({ 
   await expect(editor(page).getByRole('checkbox')).toBeVisible()
 })
 
+test('buttons for a new note come and go smoothly', async ({ page, app }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 1000, height: 400 })
+  await setup(page, app)
+  for (let i = 0; i < 12; i++) await write(page, `note ${i}\nsecond line`)
+  const button = page.locator('.add.checklist')
+  // Every value of opacity on the way.
+  const during = (y: number) =>
+    button.evaluate(async (element, y) => {
+      scrollTo(0, y)
+      const seen: number[] = []
+      for (const start = performance.now(); performance.now() - start < 400;) {
+        await new Promise(requestAnimationFrame)
+        seen.push(Number(getComputedStyle(element).opacity))
+      }
+      return seen
+    }, y)
+  await expect(button).toBeHidden()
+  for (const [y, end] of [
+    [300, 1],
+    [0, 0],
+  ] as const) {
+    const seen = await during(y)
+    expect(seen.some((value) => value > 0 && value < 1)).toBe(true)
+    expect(seen.at(-1)).toBe(end)
+  }
+  await expect(button).toBeHidden()
+})
+
 test('an open note has formatting above the text and its actions below', async ({ page, app }) => {
   await setup(page, app)
   await write(page, 'note')

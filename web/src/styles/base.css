@@ -180,7 +180,7 @@ input[type='checkbox']::after {
 }
 
 input[type='checkbox']:is(:checked, :indeterminate) {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent);
 }
 
