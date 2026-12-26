@@ -1,24 +1,12 @@
 // Runs before the first paint, so that a dark page never flashes white.
-const ACCENTS = [
-  'clay',
-  'rust',
-  'wine',
-  'honey',
-  'butter',
-  'amber',
-  'mustard',
-  'pine',
-  'ocean',
-  'indigo',
-  'plum',
-]
+const ACCENTS = ['ginger', 'copper', 'caramel', 'bronze', 'honey']
 
 /** Also called when the choice changes, see `settings.svelte.ts`. */
 globalThis.applyLook = (theme, accent) => {
   const { dataset } = document.documentElement
   if (['light', 'black'].includes(theme)) dataset.theme = theme
   else delete dataset.theme
-  // Without it the app is brick.
+  // Without it the app is rust.
   if (ACCENTS.includes(accent)) dataset.accent = accent
   else delete dataset.accent
   // The bar of the system around an installed app.

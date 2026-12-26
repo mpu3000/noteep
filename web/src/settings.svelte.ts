@@ -1,20 +1,7 @@
 export const THEMES = ['system', 'light', 'black'] as const
 export type Theme = (typeof THEMES)[number]
 /** The color of the app. */
-export const ACCENTS = [
-  'brick',
-  'clay',
-  'rust',
-  'wine',
-  'honey',
-  'butter',
-  'amber',
-  'mustard',
-  'pine',
-  'ocean',
-  'indigo',
-  'plum',
-] as const
+export const ACCENTS = ['rust', 'ginger', 'copper', 'caramel', 'bronze', 'honey'] as const
 export type Accent = (typeof ACCENTS)[number]
 
 declare global {
@@ -46,12 +33,12 @@ const write = (key: string, value: string | null) => {
 /** Belongs to the device, not to the account: a phone can be dark and a computer light. */
 class Settings {
   #theme = $state<Theme>('system')
-  #accent = $state<Accent>('brick')
+  #accent = $state<Accent>('rust')
   readonly language = read(LANGUAGE_KEY)
 
   constructor() {
     this.#theme = THEMES.find((theme) => theme === read(THEME_KEY)) ?? 'system'
-    this.#accent = ACCENTS.find((accent) => accent === read(ACCENT_KEY)) ?? 'brick'
+    this.#accent = ACCENTS.find((accent) => accent === read(ACCENT_KEY)) ?? 'rust'
   }
 
   get theme() {
@@ -70,7 +57,7 @@ class Settings {
 
   set accent(accent: Accent) {
     this.#accent = accent
-    write(ACCENT_KEY, accent === 'brick' ? null : accent)
+    write(ACCENT_KEY, accent === 'rust' ? null : accent)
     applyLook(this.#theme, accent)
   }
 

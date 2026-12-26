@@ -50,20 +50,6 @@
 
 /* The color of the app: the most important button, checked boxes and what is open in the menu. */
 :root,
-[data-accent='brick'] {
-  --accent: light-dark(#a03c1c, #f3b08f);
-  --on-accent: light-dark(#ffffff, #2f170d);
-  --current: light-dark(#f4ddd2, #4a2a1c);
-  --on-current: light-dark(#8a3115, #f6c3a9);
-}
-
-[data-accent='clay'] {
-  --accent: light-dark(#b5553c, #f0b7a4);
-  --on-accent: light-dark(#ffffff, #32180f);
-  --current: light-dark(#f8e3db, #4d3027);
-  --on-current: light-dark(#91402a, #f5cbbd);
-}
-
 [data-accent='rust'] {
   --accent: light-dark(#a84a08, #f5ab72);
   --on-accent: light-dark(#ffffff, #2e1704);
@@ -71,71 +57,45 @@
   --on-current: light-dark(#873a04, #f8c49c);
 }
 
-[data-accent='wine'] {
-  --accent: light-dark(#7e2130, #ec9fa8);
-  --on-accent: light-dark(#ffffff, #350d14);
-  --current: light-dark(#f1d6d9, #4d1c25);
-  --on-current: light-dark(#6c1a28, #f4c0c6);
+/* Between rust and honey, dark enough for a white check mark also on black. */
+[data-accent='ginger'] {
+  --accent: #bd4a0a;
+  --on-accent: #ffffff;
+  --accent-line: light-dark(#bd4a0a, #ff9a5c);
+  --current: light-dark(#fbdfce, #50260f);
+  --on-current: light-dark(#933805, #ffc09a);
+}
+
+[data-accent='copper'] {
+  --accent: #a65a14;
+  --on-accent: #ffffff;
+  --accent-line: light-dark(#a65a14, #eda565);
+  --current: light-dark(#f6e2cf, #48290f);
+  --on-current: light-dark(#80430c, #f5c69c);
+}
+
+[data-accent='caramel'] {
+  --accent: #96610c;
+  --on-accent: #ffffff;
+  --accent-line: light-dark(#96610c, #e0ab55);
+  --current: light-dark(#f3e4c8, #40300f);
+  --on-current: light-dark(#6f4707, #efcb90);
+}
+
+[data-accent='bronze'] {
+  --accent: #836514;
+  --on-accent: #ffffff;
+  --accent-line: light-dark(#836514, #d3b356);
+  --current: light-dark(#ede5c9, #393010);
+  --on-current: light-dark(#5f4909, #e5cf8d);
 }
 
 [data-accent='honey'] {
   --accent: light-dark(#f0b93a, #efc56a);
-  --on-accent: light-dark(#2e2106, #2e2106);
+  --on-accent: #2e2106;
   --accent-line: light-dark(#80590a, #efc56a);
   --current: light-dark(#f5e5bc, #46371a);
   --on-current: light-dark(#5e4208, #f3d592);
-}
-
-[data-accent='butter'] {
-  --accent: light-dark(#f8d978, #f6dd90);
-  --on-accent: #2c2408;
-  --accent-line: light-dark(#7a5c06, #f6dd90);
-  --current: light-dark(#fbefc8, #413915);
-  --on-current: light-dark(#5a4605, #f8e6ae);
-}
-
-[data-accent='amber'] {
-  --accent: light-dark(#f2a02c, #f5b45c);
-  --on-accent: #2e1b02;
-  --accent-line: light-dark(#8a5200, #f5b45c);
-  --current: light-dark(#fae1bd, #4c3110);
-  --on-current: light-dark(#673d02, #f8cb8f);
-}
-
-[data-accent='mustard'] {
-  --accent: light-dark(#cfa136, #d3b152);
-  --on-accent: #231a02;
-  --accent-line: light-dark(#735508, #d3b152);
-  --current: light-dark(#ede1bd, #3b3112);
-  --on-current: light-dark(#533e07, #e3cb85);
-}
-
-[data-accent='pine'] {
-  --accent: light-dark(#2c6b45, #9ad3ae);
-  --on-accent: light-dark(#ffffff, #0f2417);
-  --current: light-dark(#d8e9de, #1f3f2c);
-  --on-current: light-dark(#215638, #b4e0c3);
-}
-
-[data-accent='ocean'] {
-  --accent: light-dark(#0b6675, #8fd0dc);
-  --on-accent: light-dark(#ffffff, #08252b);
-  --current: light-dark(#d2e8ec, #153f48);
-  --on-current: light-dark(#09525f, #addfe8);
-}
-
-[data-accent='indigo'] {
-  --accent: light-dark(#4a4aa8, #b9b9f5);
-  --on-accent: light-dark(#ffffff, #1a1a3d);
-  --current: light-dark(#e0e0f5, #2f2f61);
-  --on-current: light-dark(#3c3c91, #cfcffa);
-}
-
-[data-accent='plum'] {
-  --accent: light-dark(#8a2c5f, #eba9c8);
-  --on-accent: light-dark(#ffffff, #33101f);
-  --current: light-dark(#f3dae6, #4f2238);
-  --on-current: light-dark(#75234f, #f3c4da);
 }
 
 [data-color='default'] {

@@ -256,7 +256,7 @@ test('black and the color of the app are kept and readable', async ({ page, app 
   const panel = page.getByRole('group', { name: 'admin' })
   await panel.getByRole('radio', { name: 'Black' }).check()
   expect(await background('body')).toBe('rgb(0, 0, 0)')
-  await panel.getByRole('radio', { name: 'Pine' }).check()
+  await panel.getByRole('radio', { name: 'Copper' }).check()
   await page.reload()
   await expect(card(page, 'note')).toBeVisible()
   expect(await background('body')).toBe('rgb(0, 0, 0)')
@@ -264,7 +264,7 @@ test('black and the color of the app are kept and readable', async ({ page, app 
   await menu(page, 'Settings')
   const theme = page.getByRole('radiogroup', { name: 'Appearance' })
   await expect(theme.getByRole('radio', { name: 'Black' })).toBeChecked()
-  await expect(page.getByRole('radio', { name: 'Pine' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Copper' })).toBeChecked()
 
   /** Contrast of the text and its background, both as the browser draws them. */
   const contrasts = () =>
@@ -307,20 +307,7 @@ test('black and the color of the app are kept and readable', async ({ page, app 
     })
   for (const name of ['Light', 'Black']) {
     await theme.getByRole('radio', { name }).check()
-    for (const accent of [
-      'Brick',
-      'Clay',
-      'Rust',
-      'Wine',
-      'Honey',
-      'Butter',
-      'Amber',
-      'Mustard',
-      'Pine',
-      'Ocean',
-      'Indigo',
-      'Plum',
-    ]) {
+    for (const accent of ['Rust', 'Ginger', 'Copper', 'Caramel', 'Bronze', 'Honey']) {
       await page.getByRole('radio', { name: accent }).check()
       for (const [pair, contrast] of await contrasts()) {
         expect(contrast, `${pair}, ${name}, ${accent}`).toBeGreaterThanOrEqual(4.5)
