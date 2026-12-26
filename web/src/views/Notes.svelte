@@ -477,14 +477,18 @@
 
 <style>
   header {
-    position: sticky;
+    /* As firmly in its place as the menu. A page pulled over its end would take a sticky one along. */
+    position: fixed;
     top: 0;
+    right: 0;
+    left: 0;
     z-index: 5;
     display: flex;
     align-items: center;
     gap: 8px;
     height: var(--header);
-    padding: env(safe-area-inset-top) 16px 0;
+    padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) 0
+      calc(16px + env(safe-area-inset-left));
     border-bottom: 1px solid var(--bar-border);
     background: var(--background);
   }
@@ -495,7 +499,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: env(safe-area-inset-top) 8px 0;
+    padding: env(safe-area-inset-top) calc(8px + env(safe-area-inset-right)) 0
+      calc(8px + env(safe-area-inset-left));
     background: var(--background);
   }
   .selection p {
@@ -566,7 +571,7 @@
   }
   @media (min-width: 900px) {
     header {
-      padding-right: 0;
+      padding-right: env(safe-area-inset-right);
     }
     .status {
       margin-left: 248px;
@@ -630,7 +635,7 @@
     }
   }
   main {
-    padding: 24px 16px calc(96px + env(safe-area-inset-bottom));
+    padding: calc(var(--header) + 24px) 16px calc(96px + env(safe-area-inset-bottom));
   }
   .page {
     max-width: 1600px;

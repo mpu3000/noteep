@@ -400,6 +400,16 @@ test('cards with photos stand in their places from the start', async ({ page, ap
   ).toHaveLength(1)
 })
 
+test('the top bar does not move with a page pulled over its end', async ({ page, app }) => {
+  await setup(page, app)
+  await page.evaluate(() => {
+    document.body.style.marginTop = '80px'
+  })
+  const bar = (await page.getByRole('banner').boundingBox())!
+  const menu = (await page.locator('#menu').boundingBox())!
+  expect([bar.y, menu.y]).toEqual([0, bar.height])
+})
+
 test('a new note does not jump when its actions appear', async ({ page, app }) => {
   await setup(page, app)
   await page.getByRole('button', { name: 'Take a note' }).click()
