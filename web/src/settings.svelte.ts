@@ -1,7 +1,17 @@
 export const THEMES = ['system', 'light', 'black'] as const
 export type Theme = (typeof THEMES)[number]
 /** The color of the app. */
-export const ACCENTS = ['brick', 'honey', 'pine', 'ocean', 'indigo', 'plum'] as const
+export const ACCENTS = [
+  'brick',
+  'honey',
+  'butter',
+  'amber',
+  'mustard',
+  'pine',
+  'ocean',
+  'indigo',
+  'plum',
+] as const
 export type Accent = (typeof ACCENTS)[number]
 
 declare global {

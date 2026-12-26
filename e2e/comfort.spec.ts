@@ -307,7 +307,17 @@ test('black and the color of the app are kept and readable', async ({ page, app 
     })
   for (const name of ['Light', 'Black']) {
     await theme.getByRole('radio', { name }).check()
-    for (const accent of ['Brick', 'Honey', 'Pine', 'Ocean', 'Indigo', 'Plum']) {
+    for (const accent of [
+      'Brick',
+      'Honey',
+      'Butter',
+      'Amber',
+      'Mustard',
+      'Pine',
+      'Ocean',
+      'Indigo',
+      'Plum',
+    ]) {
       await page.getByRole('radio', { name: accent }).check()
       for (const [pair, contrast] of await contrasts()) {
         expect(contrast, `${pair}, ${name}, ${accent}`).toBeGreaterThanOrEqual(4.5)

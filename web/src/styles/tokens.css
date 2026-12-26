@@ -65,6 +65,30 @@
   --on-current: light-dark(#5e4208, #f3d592);
 }
 
+[data-accent='butter'] {
+  --accent: light-dark(#f8d978, #f6dd90);
+  --on-accent: #2c2408;
+  --accent-line: light-dark(#7a5c06, #f6dd90);
+  --current: light-dark(#fbefc8, #413915);
+  --on-current: light-dark(#5a4605, #f8e6ae);
+}
+
+[data-accent='amber'] {
+  --accent: light-dark(#f2a02c, #f5b45c);
+  --on-accent: #2e1b02;
+  --accent-line: light-dark(#8a5200, #f5b45c);
+  --current: light-dark(#fae1bd, #4c3110);
+  --on-current: light-dark(#673d02, #f8cb8f);
+}
+
+[data-accent='mustard'] {
+  --accent: light-dark(#cfa136, #d3b152);
+  --on-accent: #231a02;
+  --accent-line: light-dark(#735508, #d3b152);
+  --current: light-dark(#ede1bd, #3b3112);
+  --on-current: light-dark(#533e07, #e3cb85);
+}
+
 [data-accent='pine'] {
   --accent: light-dark(#2c6b45, #9ad3ae);
   --on-accent: light-dark(#ffffff, #0f2417);
