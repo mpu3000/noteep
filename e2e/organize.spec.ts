@@ -555,12 +555,12 @@ test('appearance can be switched and stays', async ({ page, app }) => {
   await setup(page, app)
   const background = (color: string) =>
     expect(page.locator('body')).toHaveCSS('background-color', color)
-  await background('rgb(27, 29, 31)')
+  await background('rgb(0, 0, 0)')
   await menu(page, 'Settings')
   await page.getByRole('radio', { name: 'Light' }).check()
-  await background('rgb(255, 255, 255)')
+  await background('rgb(253, 252, 250)')
   await page.reload()
-  await background('rgb(255, 255, 255)')
+  await background('rgb(253, 252, 250)')
   // There is nothing to choose from yet.
   await expect(page.getByLabel('Language')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Source code' })).toBeVisible()

@@ -44,7 +44,7 @@ and imports with the `.ts` extension.
   and trash with undo
 - `web/src/glide.ts` (cards and the open note), `strike.ts`, `motion.ts`: animations
 - `web/src/route.svelte.ts`: current view, open note and layers in the address and history
-- `web/public/theme.js`: theme and style before the first paint, `settings.svelte.ts` calls it too
+- `web/public/theme.js`: theme and color of the app before the first paint, `settings.svelte.ts` calls it too
 - `locales/`: all UI texts
 - `e2e/app.ts`: starts and stops a real server for each test
 

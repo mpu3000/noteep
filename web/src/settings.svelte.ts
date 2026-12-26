@@ -1,30 +1,16 @@
-export const THEMES = ['system', 'light', 'dark', 'black'] as const
+export const THEMES = ['system', 'light', 'black'] as const
 export type Theme = (typeof THEMES)[number]
-/** Colors and shapes of the whole app. */
-export const LOOKS = [
-  'default',
-  'layers',
-  'blue',
-  'yellow',
-  'yellowWhite',
-  'paper',
-  'paperWhite',
-  'paperYellow',
-  'paperYellowWhite',
-] as const
-export type Look = (typeof LOOKS)[number]
-/** Checked boxes in the color of the style, or black in all of them. */
-export const CHECKBOXES = ['style', 'plain'] as const
-export type Checkboxes = (typeof CHECKBOXES)[number]
+/** The color of the app. */
+export const ACCENTS = ['brick', 'honey', 'pine', 'ocean', 'indigo', 'plum'] as const
+export type Accent = (typeof ACCENTS)[number]
 
 declare global {
   /** From public/theme.js, which also calls it before the page is drawn. */
-  var applyLook: (theme: Theme, look: Look, checkboxes: Checkboxes) => void
+  var applyLook: (theme: Theme, accent: Accent) => void
 }
 
 const THEME_KEY = 'noteep:theme'
-const LOOK_KEY = 'noteep:look'
-const CHECKBOXES_KEY = 'noteep:checkboxes'
+const ACCENT_KEY = 'noteep:accent'
 const LANGUAGE_KEY = 'noteep:language'
 
 const read = (key: string) => {
@@ -47,14 +33,12 @@ const write = (key: string, value: string | null) => {
 /** Belongs to the device, not to the account: a phone can be dark and a computer light. */
 class Settings {
   #theme = $state<Theme>('system')
-  #look = $state<Look>('default')
-  #checkboxes = $state<Checkboxes>('style')
+  #accent = $state<Accent>('brick')
   readonly language = read(LANGUAGE_KEY)
 
   constructor() {
     this.#theme = THEMES.find((theme) => theme === read(THEME_KEY)) ?? 'system'
-    this.#look = LOOKS.find((look) => look === read(LOOK_KEY)) ?? 'default'
-    this.#checkboxes = read(CHECKBOXES_KEY) === 'plain' ? 'plain' : 'style'
+    this.#accent = ACCENTS.find((accent) => accent === read(ACCENT_KEY)) ?? 'brick'
   }
 
   get theme() {
@@ -64,31 +48,17 @@ class Settings {
   set theme(theme: Theme) {
     this.#theme = theme
     write(THEME_KEY, theme === 'system' ? null : theme)
-    this.#apply()
+    applyLook(theme, this.#accent)
   }
 
-  get look() {
-    return this.#look
+  get accent() {
+    return this.#accent
   }
 
-  set look(look: Look) {
-    this.#look = look
-    write(LOOK_KEY, look === 'default' ? null : look)
-    this.#apply()
-  }
-
-  get checkboxes() {
-    return this.#checkboxes
-  }
-
-  set checkboxes(checkboxes: Checkboxes) {
-    this.#checkboxes = checkboxes
-    write(CHECKBOXES_KEY, checkboxes === 'style' ? null : checkboxes)
-    this.#apply()
-  }
-
-  #apply() {
-    applyLook(this.#theme, this.#look, this.#checkboxes)
+  set accent(accent: Accent) {
+    this.#accent = accent
+    write(ACCENT_KEY, accent === 'brick' ? null : accent)
+    applyLook(this.#theme, accent)
   }
 
   /** Null follows the browser. Texts are read once, so the page starts again. */

@@ -19,7 +19,7 @@
 <Popover icon="person" label={t('accountOf', { name: user.username })} text={user.username}>
   {#snippet children(close)}
     <div class="choices">
-      {#each ['theme', 'look', 'swipe'] as const as name (name)}
+      {#each ['theme', 'accent', 'swipe'] as const as name (name)}
         <div class={name}>
           <p>{t(name)}</p>
           <Preference {name} {notes} fill />

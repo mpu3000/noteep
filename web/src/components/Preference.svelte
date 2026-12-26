@@ -1,12 +1,12 @@
 <script lang="ts">
   import { t } from '../i18n.ts'
-  import { CHECKBOXES, LOOKS, settings, THEMES } from '../settings.svelte.ts'
+  import { ACCENTS, settings, THEMES } from '../settings.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Choice from './Choice.svelte'
 
   /** The same choices are in the menu of the user and in the settings. */
   interface Props {
-    name: 'theme' | 'look' | 'checkboxes' | 'swipe'
+    name: 'theme' | 'accent' | 'swipe'
     notes: NotesStore
     fill?: boolean
   }
@@ -20,18 +20,11 @@
     bind:value={settings.theme}
     {fill}
   />
-{:else if name === 'look'}
+{:else if name === 'accent'}
   <Choice
-    label={t('look')}
-    options={LOOKS.map((value) => ({ value, text: t(`look_${value}`) }))}
-    bind:value={settings.look}
-    {fill}
-  />
-{:else if name === 'checkboxes'}
-  <Choice
-    label={t('checkboxes')}
-    options={CHECKBOXES.map((value) => ({ value, text: t(`checkboxes_${value}`) }))}
-    bind:value={settings.checkboxes}
+    label={t('accent')}
+    options={ACCENTS.map((value) => ({ value, text: t(`accent_${value}`), accent: value }))}
+    bind:value={settings.accent}
     {fill}
   />
 {:else}

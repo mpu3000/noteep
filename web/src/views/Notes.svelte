@@ -489,7 +489,6 @@
     height: var(--header);
     padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) 0
       calc(16px + env(safe-area-inset-left));
-    border-bottom: 1px solid var(--bar-border);
     background: var(--background);
   }
   .selection {
@@ -584,9 +583,8 @@
     bottom: 0;
     left: 0;
     box-sizing: content-box;
-    width: 247px;
+    width: 248px;
     padding-left: env(safe-area-inset-left);
-    border-right: 1px solid var(--bar-border);
     background: var(--background);
     overflow-y: auto;
   }

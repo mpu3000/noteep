@@ -101,8 +101,8 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Vzhled
 
-- Světlý a tmavý režim podle systému, s možností přepnout. Navíc režim s černým pozadím pro OLED displeje.
-- Na zkoušku je devět stylů: Default, Layers (karty na šedém pozadí), Blue a Yellow (totéž s modrou nebo žlutou), Paper a Paper yellow (teplé pozadí s cihlovou nebo žlutou) a k Yellow, Paper a Paper yellow ještě verze „white“ se skoro bílým pozadím. V nastavení jde také zvolit, zda mají zaškrtnutá políčka barvu stylu, nebo zůstanou černá. Volba platí pro zařízení. Po vyzkoušení zůstane jeden.
+- Světlý a černý režim (pro OLED displeje) podle systému, s možností přepnout. Světlý má skoro bílé teplé pozadí a bílé karty.
+- Na zkoušku jde zvolit barvu aplikace: Brick (cihlová, výchozí), Honey (žlutá), Pine (zelená), Ocean (modrozelená), Indigo (modrofialová) a Plum (švestková). Mají ji hlavní tlačítko, zaškrtnutá políčka a otevřená položka menu. Volba platí pro zařízení. Po vyzkoušení se výběr zúží.
 - Krátké animace: poznámka vyroste ze své karty a vrátí se do ní, karty plynule přejedou na nová místa, zaškrtnutí se nakreslí. Trvají nejvýš 200 ms (přesun položky checklistu 350 ms), nic na ně nečeká a při omezení pohybu v systému jsou vypnuté.
 - Tlačítko Zpět zavře vždy jen to, co je navrchu (okno, menu, výběr, poznámka). Aplikace na ploše iPhonu toto tlačítko nemá, a proto se v ní nedá přecházet mezi stránkami ani tahem prstu. Prázdné místo ukáže velkou ikonu a větu, co v něm bude.
 - Při načtení stránky jsou karty rovnou na svých místech. Prohlížeč si proto pamatuje rozměry obrázků.

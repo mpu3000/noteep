@@ -1,7 +1,8 @@
 <script lang="ts" generics="T extends string">
   interface Props {
     label: string
-    options: { value: T; text: string }[]
+    /** With an accent it shows that color. */
+    options: { value: T; text: string; accent?: string }[]
     value: T
     fill?: boolean
   }
@@ -15,7 +16,9 @@
   {#each options as option (option.value)}
     <label>
       <input type="radio" {name} value={option.value} bind:group={value} />
-      <span>{option.text}</span>
+      <span>
+        {#if option.accent}<i data-accent={option.accent}></i>{/if}{option.text}
+      </span>
     </label>
   {/each}
 </div>
@@ -64,35 +67,29 @@
   label:last-child span {
     border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0;
   }
-  /* In more rows, two in each. An odd one is alone at the beginning. */
+  /* In more rows, three in each. */
   .many {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     overflow: hidden;
   }
-  .many label {
+  .many label:nth-child(3n + 1) {
     border-left: 0;
   }
-  .many label:nth-last-child(odd) {
-    border-left: 1px solid var(--border-strong);
-  }
-  .many label:first-child:nth-last-child(odd) {
-    grid-column: 1 / 3;
-    border-left: 0;
-  }
-  .many label:not(:first-child) {
+  .many label:nth-child(n + 4) {
     border-top: 1px solid var(--border-strong);
-  }
-  .many label:nth-child(2):nth-last-child(odd) {
-    border-top: 0;
   }
   .many :is(label, span) {
     border-radius: 0;
   }
-  /* A long name can take two lines, the one beside it is then as high. */
-  .many span {
-    height: 100%;
-    align-content: center;
+  i {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 7px;
+    border-radius: 4px;
+    background: var(--accent);
+    vertical-align: -2px;
   }
   .many input:focus-visible + span {
     outline-offset: -2px;
