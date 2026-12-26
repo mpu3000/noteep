@@ -746,6 +746,38 @@ test.describe('with a finger', () => {
     await expect.poll(() => dialog(page).boundingBox()).toEqual(whole)
   })
 
+  test('an app on the home screen of an iPhone has no pages to slide between', async ({
+    page,
+    app,
+  }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+    await setup(page, app)
+    const steps = await page.evaluate(() => history.length)
+    await write(page, 'one')
+    await card(page, 'one').getByRole('button', { name: /^Open/ }).tap()
+    await expect(page).toHaveURL(/\?note=/)
+    await dialog(page).getByRole('button', { name: 'Color' }).tap()
+    const colors = dialog(page).getByRole('group', { name: 'Color' })
+    await expect(colors).toBeVisible()
+    await dialog(page).getByRole('button', { name: 'Color' }).tap()
+    await expect(colors).toBeHidden()
+
+    // The open note survives a reload and can be closed.
+    await page.reload()
+    await expect(editor(page)).toHaveText('one')
+    await close(page)
+    await expect(page).not.toHaveURL(/note=/)
+
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap()
+    await menu(page, 'Archive')
+    await expect(page).toHaveURL(/#\/archive$/)
+    await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap()
+    await menu(page, 'Settings')
+    await expect(page).toHaveURL(/#\/settings$/)
+    expect(await page.evaluate(() => history.length)).toBe(steps)
+  })
+
   test('holding a card starts a selection', async ({ page, app }) => {
     await setup(page, app)
     for (const text of ['one', 'two', 'three']) await write(page, text)

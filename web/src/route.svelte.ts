@@ -61,6 +61,14 @@ interface Entry {
 /** If the browser never answers, for example when the entry is gone. */
 const TRAVEL_TIMEOUT_MS = 1000
 
+/**
+ * An app on the home screen of an iPhone has no back button. A finger from the edge would only slide
+ * whole pages there, so the app stays in one entry and there is nothing to slide to.
+ */
+const hasBack = !(
+  (navigator as { standalone?: boolean }).standalone === true && navigator.maxTouchPoints > 0
+)
+
 const entry = (): Entry | null => (history.state as Entry | null) ?? null
 
 /**
@@ -206,6 +214,10 @@ class Route {
   /** Makes the history of the browser match what is open. */
   #settle() {
     if (this.#travelling !== null) return
+    if (!hasBack) {
+      this.#next = null
+      return this.#showAddress()
+    }
     const depth = entry()?.depth ?? 0
     const wanted = this.#next ? 0 : this.#layers.length
     if (depth > wanted) {
@@ -221,6 +233,10 @@ class Route {
     for (let next = entry()?.depth ?? 0; next < this.#layers.length; next++) {
       history.pushState({ depth: next + 1 }, '', this.#layers[next]!.href)
     }
+    this.#showAddress()
+  }
+
+  #showAddress() {
     const href = this.#layers.at(-1)?.href ?? this.#address()
     if (location.hash !== href && (location.hash || href !== '#/')) {
       history.replaceState(entry(), '', href)
