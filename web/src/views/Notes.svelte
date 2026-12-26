@@ -665,7 +665,7 @@
     font-weight: 500;
   }
   .new .text :global(svg) {
-    color: var(--accent-line);
+    color: var(--accent);
   }
   .new .text {
     display: flex;

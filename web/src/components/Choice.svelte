@@ -1,8 +1,7 @@
 <script lang="ts" generics="T extends string">
   interface Props {
     label: string
-    /** With an accent it shows that color. */
-    options: { value: T; text: string; accent?: string }[]
+    options: { value: T; text: string }[]
     value: T
     fill?: boolean
   }
@@ -12,13 +11,11 @@
   const name = $props.id()
 </script>
 
-<div role="radiogroup" aria-label={label} class={{ fill, many: options.length > 4 }}>
+<div role="radiogroup" aria-label={label} class={{ fill }}>
   {#each options as option (option.value)}
     <label>
       <input type="radio" {name} value={option.value} bind:group={value} />
-      <span>
-        {#if option.accent}<i data-accent={option.accent}></i>{/if}{option.text}
-      </span>
+      <span>{option.text}</span>
     </label>
   {/each}
 </div>
@@ -66,33 +63,6 @@
   label:last-child,
   label:last-child span {
     border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0;
-  }
-  /* In more rows, three in each. */
-  .many {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    overflow: hidden;
-  }
-  .many label:nth-child(3n + 1) {
-    border-left: 0;
-  }
-  .many label:nth-child(n + 4) {
-    border-top: 1px solid var(--border-strong);
-  }
-  .many :is(label, span) {
-    border-radius: 0;
-  }
-  i {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    margin-right: 7px;
-    border-radius: 4px;
-    background: var(--accent);
-    vertical-align: -2px;
-  }
-  .many input:focus-visible + span {
-    outline-offset: -2px;
   }
   label:hover {
     background: var(--hover);

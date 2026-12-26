@@ -244,7 +244,7 @@ test('images of a note can be browsed', async ({ page, app }) => {
   expect(left).toEqual(urls.slice(1))
 })
 
-test('black and the color of the app are kept and readable', async ({ page, app }) => {
+test('black is kept and everything is readable', async ({ page, app }) => {
   await setup(page, app)
   await write(page, 'note')
   const background = (selector: string) =>
@@ -256,7 +256,6 @@ test('black and the color of the app are kept and readable', async ({ page, app 
   const panel = page.getByRole('group', { name: 'admin' })
   await panel.getByRole('radio', { name: 'Black' }).check()
   expect(await background('body')).toBe('rgb(0, 0, 0)')
-  await panel.getByRole('radio', { name: 'Copper' }).check()
   await page.reload()
   await expect(card(page, 'note')).toBeVisible()
   expect(await background('body')).toBe('rgb(0, 0, 0)')
@@ -264,7 +263,6 @@ test('black and the color of the app are kept and readable', async ({ page, app 
   await menu(page, 'Settings')
   const theme = page.getByRole('radiogroup', { name: 'Appearance' })
   await expect(theme.getByRole('radio', { name: 'Black' })).toBeChecked()
-  await expect(page.getByRole('radio', { name: 'Copper' })).toBeChecked()
 
   /** Contrast of the text and its background, both as the browser draws them. */
   const contrasts = () =>
@@ -293,7 +291,7 @@ test('black and the color of the app are kept and readable', async ({ page, app 
         ['--text-muted', '--page'],
         ['--text-muted', '--hover'],
         ['--on-accent', '--accent'],
-        ['--accent-line', '--page'],
+        ['--accent', '--page'],
         ['--on-current', '--current'],
         ['--page', '--danger'],
         ['--danger', '--page'],
@@ -307,11 +305,8 @@ test('black and the color of the app are kept and readable', async ({ page, app 
     })
   for (const name of ['Light', 'Black']) {
     await theme.getByRole('radio', { name }).check()
-    for (const accent of ['Rust', 'Ginger', 'Copper', 'Caramel', 'Bronze', 'Honey']) {
-      await page.getByRole('radio', { name: accent }).check()
-      for (const [pair, contrast] of await contrasts()) {
-        expect(contrast, `${pair}, ${name}, ${accent}`).toBeGreaterThanOrEqual(4.5)
-      }
+    for (const [pair, contrast] of await contrasts()) {
+      expect(contrast, `${pair}, ${name}`).toBeGreaterThanOrEqual(4.5)
     }
   }
 })

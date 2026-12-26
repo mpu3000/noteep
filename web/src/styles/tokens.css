@@ -28,9 +28,12 @@
   --bottom: max(8px, env(safe-area-inset-bottom) - 14px);
   /* Quieter than the field for a new note. */
   --search: light-dark(rgb(0 0 0 / 3.5%), rgb(255 255 255 / 11%));
-  /* For thin lines and icons. A light accent would be lost there. */
-  --accent-line: var(--accent);
-  --focus: var(--accent-line);
+  /* The color of the app: the most important button, checked boxes and what is open in the menu. */
+  --accent: light-dark(#a84a08, #f5ab72);
+  --on-accent: light-dark(#ffffff, #2e1704);
+  --current: light-dark(#f8dfc9, #4c2b12);
+  --on-current: light-dark(#873a04, #f8c49c);
+  --focus: var(--accent);
   --card-border: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 8%));
   --card-shadow: 0 1px 2px rgb(0 0 0 / 7%), 0 2px 6px rgb(0 0 0 / 4%);
 }
@@ -46,56 +49,6 @@
 /* There are no round corners right above a keyboard. */
 :root[data-keyboard] {
   --bottom: 4px;
-}
-
-/* The color of the app: the most important button, checked boxes and what is open in the menu. */
-:root,
-[data-accent='rust'] {
-  --accent: light-dark(#a84a08, #f5ab72);
-  --on-accent: light-dark(#ffffff, #2e1704);
-  --current: light-dark(#f8dfc9, #4c2b12);
-  --on-current: light-dark(#873a04, #f8c49c);
-}
-
-/* Between rust and honey, dark enough for a white check mark also on black. */
-[data-accent='ginger'] {
-  --accent: #bd4a0a;
-  --on-accent: #ffffff;
-  --accent-line: light-dark(#bd4a0a, #ff9a5c);
-  --current: light-dark(#fbdfce, #50260f);
-  --on-current: light-dark(#933805, #ffc09a);
-}
-
-[data-accent='copper'] {
-  --accent: #a65a14;
-  --on-accent: #ffffff;
-  --accent-line: light-dark(#a65a14, #eda565);
-  --current: light-dark(#f6e2cf, #48290f);
-  --on-current: light-dark(#80430c, #f5c69c);
-}
-
-[data-accent='caramel'] {
-  --accent: #96610c;
-  --on-accent: #ffffff;
-  --accent-line: light-dark(#96610c, #e0ab55);
-  --current: light-dark(#f3e4c8, #40300f);
-  --on-current: light-dark(#6f4707, #efcb90);
-}
-
-[data-accent='bronze'] {
-  --accent: #836514;
-  --on-accent: #ffffff;
-  --accent-line: light-dark(#836514, #d3b356);
-  --current: light-dark(#ede5c9, #393010);
-  --on-current: light-dark(#5f4909, #e5cf8d);
-}
-
-[data-accent='honey'] {
-  --accent: light-dark(#f0b93a, #efc56a);
-  --on-accent: #2e2106;
-  --accent-line: light-dark(#80590a, #efc56a);
-  --current: light-dark(#f5e5bc, #46371a);
-  --on-current: light-dark(#5e4208, #f3d592);
 }
 
 [data-color='default'] {
