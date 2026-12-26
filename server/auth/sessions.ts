@@ -4,7 +4,7 @@ import type { AppDb } from '../db/app-db.ts'
 import { toUser } from './users.ts'
 
 const DAY_MS = 86_400_000
-export const SESSION_DAYS = 30
+const SESSION_DAYS = 30
 export const TRUST_DAYS = 30
 /** Browsers do not keep a cookie longer. Its session ends much sooner, see `SESSION_DAYS`. */
 export const COOKIE_DAYS = 400

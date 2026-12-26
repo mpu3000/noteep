@@ -1,3 +1,5 @@
+import { findAttachments } from '../../shared/attachments.ts'
+import type { Note } from '../../shared/types.ts'
 import type { Block, Doc, InlineNode, ListItem, Paragraph } from './editor/markdown.ts'
 
 /** Lines of text on a card. The rest is in the open note. */
@@ -80,6 +82,64 @@ export const shorten = (
     return result
   }
   return { doc: { ...doc, content: cut(doc.content) }, isCut: true }
+}
+
+/** More than a card can ever show. Going through whole long notes would be slow. */
+export const MAX_LENGTH = 2000
+/** Letters that fit in a line of a card. */
+export const perLine = (narrow: boolean) => (narrow ? 19 : 32)
+
+/** The text of a note without its images. */
+export const textOf = (body: string) =>
+  body.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*(\n+|$)/gm, '')
+
+interface Card {
+  width: number
+  narrow: boolean
+  /** The highest image. */
+  maxImage: number
+  sizeOf: (file: string) => readonly [number, number]
+}
+
+/** About how high a card would be, without drawing it. In pixels, but only for comparing cards. */
+export const estimateHeight = (note: Note, { width, narrow, maxImage, sizeOf }: Card): number => {
+  const images = findAttachments(note.body)
+  let height = 2
+  if (images.length === 1) {
+    const [imageWidth, imageHeight] = sizeOf(images[0]!.file)
+    height += Math.min(maxImage, (width * imageHeight) / imageWidth)
+  } else if (images.length > 1) height += images.length === 2 ? width / 2 : width
+
+  const text = textOf(note.body.slice(0, MAX_LENGTH)).trim()
+  const inside = width - 28
+  let parts = 0
+  if (note.title) {
+    height += 22 * Math.min(4, Math.ceil((note.title.length * 8.5) / inside))
+    parts++
+  }
+  if (text) {
+    let left = MAX_LINES
+    for (const line of text.split('\n')) {
+      if (left <= 0) {
+        height += 25
+        break
+      }
+      const isTask = /^\s*[-*+] \[[ xX]\] /.test(line)
+      const letters = isTask ? line.length - 6 : line.length
+      const lines = Math.max(1, Math.ceil(letters / perLine(narrow)))
+      const drawn = Math.ceil(
+        (Math.min(letters, left * perLine(narrow)) * 7) / (inside - (isTask ? 28 : 0)),
+      )
+      height += line.trim() ? 21 * Math.max(1, drawn) + (isTask ? 9 : 0) : 8
+      if (line.trim()) left -= lines
+    }
+    parts++
+  }
+  if (note.labels.length > 0) {
+    height += 26
+    parts++
+  }
+  return parts > 0 ? height + 24 + 8 * (parts - 1) : height
 }
 
 /** Plain text, to find out whether a word is seen on the card. */

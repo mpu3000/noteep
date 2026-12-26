@@ -1,10 +1,13 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 const PUBLIC_DIR = 'web/public'
+const OUT_DIR = 'dist'
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 
 /** Tells the service worker which files belong to this version of the app. */
@@ -35,15 +38,32 @@ const appFiles = (): Plugin => ({
   },
 })
 
+/** The server sends these instead of compressing the same files again and again. */
+const compressed = (): Plugin => ({
+  name: 'compressed',
+  apply: 'build',
+  closeBundle() {
+    for (const name of readdirSync(OUT_DIR, { recursive: true, encoding: 'utf8' })) {
+      if (!/\.(js|css|html|svg|md)$/.test(name)) continue
+      const path = join(OUT_DIR, name)
+      const data = readFileSync(path)
+      // Browsers accept Brotli only over HTTPS.
+      const options = { params: { [constants.BROTLI_PARAM_SIZE_HINT]: data.length } }
+      writeFileSync(`${path}.br`, brotliCompressSync(data, options))
+      writeFileSync(`${path}.gz`, gzipSync(data, { level: 9 }))
+    }
+  },
+})
+
 export default defineConfig({
   root: 'web',
-  plugins: [svelte(), appFiles()],
+  plugins: [svelte(), appFiles(), compressed()],
   define: {
     NOTEEP_VERSION: JSON.stringify(version),
     NOTEEP_BUILD_TIME: JSON.stringify(new Date().toISOString()),
   },
   build: {
-    outDir: '../dist',
+    outDir: `../${OUT_DIR}`,
     emptyOutDir: true,
     // Licenses of the bundled libraries have to come with the app.
     license: { fileName: 'licenses.md' },

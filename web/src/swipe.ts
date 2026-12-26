@@ -1,3 +1,4 @@
+import { Finger } from './finger.ts'
 import { duration } from './motion.ts'
 
 /** How far a finger has to move before it is clear where it is going. */
@@ -19,8 +20,7 @@ interface Drawer {
 export const swipeMenu = ({ menu, shade, isOpen, setOpen }: Drawer): (() => void) => {
   const small = matchMedia('(max-width: 899px)')
   let start: { x: number; y: number } | null = null
-  let last = { x: 0, time: 0 }
-  let speed = 0
+  let finger: Finger
   let moving = false
 
   const position = (x: number) => {
@@ -47,8 +47,7 @@ export const swipeMenu = ({ menu, shade, isOpen, setOpen }: Drawer): (() => void
     if (document.querySelector('dialog[open]')) return
     const { clientX: x, clientY: y } = event.touches[0]!
     start = { x, y }
-    last = { x, time: event.timeStamp }
-    speed = 0
+    finger = new Finger(x, event)
   }
 
   const ontouchmove = (event: TouchEvent) => {
@@ -70,9 +69,7 @@ export const swipeMenu = ({ menu, shade, isOpen, setOpen }: Drawer): (() => void
     }
     // The page must not scroll and the end of the movement is not a tap.
     event.preventDefault()
-    const time = event.timeStamp
-    if (time > last.time) speed = (x - last.x) / (time - last.time)
-    last = { x, time }
+    finger.move(x, event)
     const shown = position(x)
     menu.style.transform = `translateX(${shown - menu.offsetWidth}px)`
     shade.style.opacity = String(shown / menu.offsetWidth)
@@ -80,10 +77,9 @@ export const swipeMenu = ({ menu, shade, isOpen, setOpen }: Drawer): (() => void
 
   const ontouchend = (event: TouchEvent) => {
     if (!moving) return end(isOpen())
-    // A finger that stopped before it was lifted is not a flick.
-    if (event.timeStamp - last.time > 100) speed = 0
-    const isHalf = position(last.x) > menu.offsetWidth / 2
-    end(Math.abs(speed) > FLICK ? speed > 0 : isHalf)
+    finger.lift(event)
+    const isHalf = position(finger.at) > menu.offsetWidth / 2
+    end(Math.abs(finger.speed) > FLICK ? finger.speed > 0 : isHalf)
   }
   const ontouchcancel = () => end(isOpen())
 
@@ -125,11 +121,10 @@ export const swipeCards =
     let card: HTMLElement | null = null
     let box = new DOMRect()
     let start = { x: 0, y: 0 }
-    let last = { x: 0, time: 0 }
-    let speed = 0
+    let finger: Finger
     let moving = false
 
-    const isFar = () => last.x - start.x < -box.width * FAR
+    const isFar = () => finger.at - start.x < -box.width * FAR
 
     const slide = async (to: number) => {
       const { transform } = card!.style
@@ -163,8 +158,7 @@ export const swipeCards =
       const { clientX: x, clientY: y } = event.touches[0]!
       card = touched
       start = { x, y }
-      last = { x, time: event.timeStamp }
-      speed = 0
+      finger = new Finger(x, event)
     }
 
     const ontouchmove = (event: TouchEvent) => {
@@ -185,17 +179,16 @@ export const swipeCards =
         card.dataset.swiped = ''
       } else if (!event.cancelable) return
       event.preventDefault()
-      const time = event.timeStamp
-      if (time > last.time) speed = (x - last.x) / (time - last.time)
-      last = { x, time }
+      finger.move(x, event)
       card.style.transform = `translateX(${Math.min(0, x - start.x)}px)`
       onchange({ id: card.dataset.id!, box, isFar: isFar() })
     }
 
     const ontouchend = (event: TouchEvent) => {
-      if (event.timeStamp - last.time > 100) speed = 0
-      const isFlick = speed < -FLICK && last.x - start.x < -MIN_DISTANCE
-      void finish(speed < FLICK && (isFar() || isFlick))
+      if (!moving) return void finish(false)
+      finger.lift(event)
+      const isFlick = finger.speed < -FLICK && finger.at - start.x < -MIN_DISTANCE
+      void finish(finger.speed < FLICK && (isFar() || isFlick))
     }
     const ontouchcancel = () => void finish(false)
 

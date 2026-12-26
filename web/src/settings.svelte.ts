@@ -1,5 +1,5 @@
 export const THEMES = ['system', 'light', 'black'] as const
-export type Theme = (typeof THEMES)[number]
+type Theme = (typeof THEMES)[number]
 declare global {
   /** From public/theme.js, which also calls it before the page is drawn. */
   var applyTheme: (theme: Theme) => void

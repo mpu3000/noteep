@@ -1,3 +1,4 @@
+import { Finger } from './finger.ts'
 import { duration } from './motion.ts'
 
 /** How far a finger has to move before it is clear where it is going. */
@@ -18,8 +19,7 @@ export const pullDown =
   (close: () => void) =>
   (dialog: HTMLDialogElement): (() => void) => {
     let start: { x: number; y: number } | null = null
-    let last = { y: 0, time: 0 }
-    let speed = 0
+    let finger: Finger
     let moving = false
 
     const isWriting = () => {
@@ -60,8 +60,7 @@ export const pullDown =
       if (target.closest('dialog, [popover]') !== dialog || !canStart(target)) return
       const { clientX: x, clientY: y } = event.touches[0]!
       start = { x, y }
-      last = { y, time: event.timeStamp }
-      speed = 0
+      finger = new Finger(y, event)
     }
 
     const ontouchmove = (event: TouchEvent) => {
@@ -83,17 +82,15 @@ export const pullDown =
         dialog.dataset.pulled = ''
       }
       if (event.cancelable) event.preventDefault()
-      const time = event.timeStamp
-      if (time > last.time) speed = (y - last.y) / (time - last.time)
-      last = { y, time }
+      finger.move(y, event)
       dialog.style.transform = `translateY(${Math.max(0, y - start.y)}px)`
     }
 
     const ontouchend = (event: TouchEvent) => {
       if (!start) return
-      // A finger that stopped before it was lifted is not a flick.
-      if (event.timeStamp - last.time > 100) speed = 0
-      const distance = last.y - start.y
+      finger.lift(event)
+      const { at, speed } = finger
+      const distance = at - start.y
       finish(speed > -FLICK && (distance > FAR || (speed > FLICK && distance > MIN_DISTANCE)))
     }
     const ontouchcancel = () => finish(false)

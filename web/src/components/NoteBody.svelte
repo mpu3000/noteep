@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { attachmentUrl, parseAttachmentPath } from '../../../shared/attachments.ts'
+  import { imageUrl } from '../../../shared/attachments.ts'
   import { cubicInOut } from 'svelte/easing'
   import { flip } from 'svelte/animate'
   import { tick } from 'svelte'
@@ -8,7 +8,6 @@
     parseMarkdown,
     type Block,
     type Doc,
-    type ImageBlock,
     type InlineNode,
     type ListItem,
   } from '../editor/markdown.ts'
@@ -46,10 +45,6 @@
       seen.set(content, count + 1)
       return { item, key: `${count} ${content}` }
     })
-  }
-  const imageUrl = ({ attrs }: ImageBlock) => {
-    const ref = parseAttachmentPath(attrs.src)
-    return ref && attachmentUrl(ref)
   }
   const withParts = (nodes: InlineNode[]) => {
     const parts = splitByMatches(
@@ -109,7 +104,7 @@
     {:else if block.type === 'orderedList'}
       <ol start={block.attrs?.start}>{@render items(block.content)}</ol>
     {:else if block.type === 'image'}
-      {#if images}<img src={imageUrl(block)} alt={block.attrs.alt || t('image')} />{/if}
+      {#if images}<img src={imageUrl(block.attrs.src)} alt={block.attrs.alt || t('image')} />{/if}
     {:else}
       <ul class={{ tasks: block.type === 'taskList' }}>{@render items(block.content)}</ul>
     {/if}

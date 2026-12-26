@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
 import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js'
@@ -26,7 +27,7 @@ let dir: string
 let db: AppDb
 let app: ReturnType<typeof createApp>
 
-const create = async (env: Record<string, string> = {}) => {
+const create = async (env: Record<string, string> = {}, webDir?: string) => {
   const config: Config = loadConfig({ DATA_DIR: dir, ...env })
   const attachments = new AttachmentStore(dir)
   const notes = new NoteService(
@@ -34,7 +35,8 @@ const create = async (env: Record<string, string> = {}) => {
     config,
   )
   await notes.load()
-  return createApp({ config, db, secretKey: SecretKey.open(dir), notes, attachments })
+  const secretKey = SecretKey.open(dir)
+  return createApp({ config, db, secretKey, notes, attachments, ...(webDir && { webDir }) })
 }
 
 beforeEach(async () => {
@@ -493,7 +495,59 @@ describe('accounts of others', () => {
   })
 })
 
+describe('files of the app', () => {
+  it('are sent compressed and under the right type', async () => {
+    const webDir = join(dir, 'dist')
+    await mkdir(join(webDir, 'assets'), { recursive: true })
+    const text = 'let a = 1\n'.repeat(500)
+    const files = { 'index.html': '<p>', 'assets/a.js': text, 'assets/a.js.gz': gzipSync(text) }
+    for (const [name, data] of Object.entries(files)) await writeFile(join(webDir, name), data)
+    const web = await create({}, webDir)
+    const get = (path: string, encoding: string) =>
+      send('GET', path, undefined, { 'Accept-Encoding': encoding }, web)
+
+    const response = await get('/assets/a.js', 'gzip, deflate')
+    expect(response.headers.get('Content-Encoding')).toBe('gzip')
+    expect(response.headers.get('Vary')).toBe('Accept-Encoding')
+    expect(response.headers.get('Content-Type')).toContain('javascript')
+    expect(response.headers.get('Cache-Control')).toContain('immutable')
+    expect(gunzipSync(await response.arrayBuffer()).toString()).toBe(text)
+    const plain = await get('/assets/a.js', '')
+    expect(plain.headers.get('Content-Encoding')).toBeNull()
+    expect(await plain.text()).toBe(text)
+    expect((await get('/', 'gzip')).headers.get('Cache-Control')).toBe('no-cache')
+  })
+
+  it('come with compressed notes', async () => {
+    const Cookie = await setup()
+    await send('PUT', `/api/notes/${newId()}`, content('long text '.repeat(500)), { Cookie })
+    const response = await send('GET', '/api/sync', undefined, {
+      Cookie,
+      'Accept-Encoding': 'gzip',
+    })
+    expect(response.headers.get('Content-Encoding')).toBe('gzip')
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    const { notes } = JSON.parse(gunzipSync(await response.arrayBuffer()).toString())
+    expect(notes[0].body).toContain('long text')
+  })
+})
+
 describe('protection', () => {
+  it('limits the size of every request and checks ids of notes', async () => {
+    const Cookie = await setup()
+    const huge = { baseHash: 'x'.repeat(20_000) }
+    const note = `/api/notes/${newId()}`
+    for (const path of [`${note}/conflict`, `${note}/versions/x/restore`]) {
+      const response = await send('POST', path, huge, { Cookie, 'Content-Length': '20020' })
+      expect(response.status).toBe(413)
+    }
+    for (const path of ['x', 'x/versions', 'x/conflict', '..%2Fx/versions']) {
+      expect((await send('GET', `/api/notes/${path}`, undefined, { Cookie })).status).toBe(404)
+    }
+    expect((await send('PUT', '/api/notes/x', content('x'), { Cookie })).status).toBe(404)
+    expect((await send('DELETE', '/api/notes/x', undefined, { Cookie })).status).toBe(404)
+  })
+
   it('refuses writes from other sites', async () => {
     const Cookie = await setup()
     const path = `/api/notes/${newId()}`
@@ -668,6 +722,8 @@ describe('images', () => {
     expect(mine.headers.get('Cache-Control')).toBe('private, no-cache')
     const again = { Cookie: admin, 'If-None-Match': mine.headers.get('ETag')! }
     expect((await send('GET', path, undefined, again)).status).toBe(304)
+    const small = await send('GET', path.replace(/[^/]+$/, 'thumb_$&'), undefined, again)
+    expect(small.status).toBe(200)
     const denied = { Cookie: other, 'If-None-Match': mine.headers.get('ETag')! }
     expect((await send('GET', path, undefined, denied)).status).toBe(404)
     expect((await send('GET', path)).status).toBe(401)

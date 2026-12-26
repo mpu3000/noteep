@@ -1,3 +1,4 @@
+import { isObject } from '../../../shared/is-object.ts'
 import { attachmentPath, type AttachmentRef } from '../../../shared/attachments.ts'
 import { normalizeTitle } from '../../../shared/normalize.ts'
 import { MAX_TITLE_LENGTH, type Color } from '../../../shared/types.ts'
@@ -46,8 +47,6 @@ const COLORS: Record<string, Color> = {
 
 const LAST_TIME = Date.UTC(9999, 0)
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const objects = (value: unknown) => (Array.isArray(value) ? value.filter(isObject) : [])
 const time = (usec: unknown): number | null => {

@@ -22,7 +22,7 @@ export const gridOf = (container: HTMLElement): Grid | undefined => grids.get(co
  * Runs again when the width of the page changes.
  */
 export const masonry =
-  (twoOnPhone: boolean, _width: number) =>
+  (twoOnPhone: boolean, _width: number, onlayout: () => void) =>
   (container: HTMLElement): (() => void) => {
     let arranged: HTMLElement[] | null = null
 
@@ -36,8 +36,7 @@ export const masonry =
       return { gap, columns, columnWidth: (width - gap * (columns - 1)) / columns }
     }
 
-    const place = (items: HTMLElement[]) => {
-      const { gap, columns, columnWidth } = measure()
+    const place = (items: HTMLElement[], { gap, columns, columnWidth } = measure()) => {
       const heights = items.map((item) => item.offsetHeight)
       const bottoms = Array<number>(columns).fill(0)
       const slots = heights.map((height): Slot => {
@@ -51,17 +50,18 @@ export const masonry =
 
     const layout = () => {
       const items = arranged ?? ([...container.children] as HTMLElement[])
-      const { columnWidth } = measure()
+      const sizes = measure()
       for (const item of items) {
         item.style.position = 'absolute'
-        item.style.width = `${columnWidth}px`
+        item.style.width = `${sizes.columnWidth}px`
       }
-      const { slots, height } = place(items)
+      const { slots, height } = place(items, sizes)
       items.forEach((item, index) => {
         item.style.left = `${slots[index]!.left}px`
         item.style.top = `${slots[index]!.top}px`
       })
       container.style.height = `${height}px`
+      onlayout()
     }
     grids.set(container, {
       slots: (items) => place(items).slots,

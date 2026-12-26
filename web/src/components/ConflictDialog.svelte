@@ -1,20 +1,16 @@
 <script lang="ts">
-  import { closeAround } from '../close-around.ts'
-  import { pullDown } from '../pull-down.ts'
   import { onMount } from 'svelte'
   import type { Note, Resolution, Version } from '../../../shared/types.ts'
   import { api, ApiError, errorText } from '../api.ts'
   import { diffNotes } from '../diff.ts'
   import { formatDayTime, t } from '../i18n.ts'
-  import { route } from '../route.svelte.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
-  import Icon from './Icon.svelte'
   import NoteBody from './NoteBody.svelte'
+  import Window from './Window.svelte'
 
   let { notes, note, onclose }: { notes: NotesStore; note: Note; onclose: () => void } = $props()
 
-  let dialog: HTMLDialogElement
   let other = $state.raw<Version | null>(null)
   /** The file with the other version is not there any more, so there is nothing to choose from. */
   let missing = $state(false)
@@ -68,97 +64,55 @@
     onclose()
   }
 
-  onMount(() => route.layer(onclose))
-  onMount(() => {
-    dialog.showModal()
-    void load()
-  })
+  onMount(load)
 </script>
 
-<dialog
-  class="window"
-  bind:this={dialog}
-  {@attach closeAround(onclose)}
-  {@attach pullDown(onclose)}
-  aria-labelledby="conflict"
-  oncancel={(event) => {
-    event.preventDefault()
-    onclose()
-  }}
->
-  <div class="content">
-    <div class="top">
-      <h2 id="conflict">{t('conflictTitle')}</h2>
-      <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
-        <Icon name="close" />
-      </button>
-    </div>
-
-    {#if readable}
-      <div class="sides">
-        {#each sides as side (side.keep)}
-          <section aria-label={side.title}>
-            <h3>{side.title} <span>{formatDayTime(side.time)}</span></h3>
-            <div class="text">
-              {#each side.lines as line, index (index)}
-                <div class={['line', { different: line.change !== 'same' }]}>
-                  <div class={`depth-${Math.min(line.depth, 4)}`}>
-                    {#if line.doc}<NoteBody body={line.doc} images />
-                    {:else}<strong>{line.title}</strong>{/if}
-                  </div>
+<Window title={t('conflictTitle')} width="960px" {onclose}>
+  {#if readable}
+    <div class="sides">
+      {#each sides as side (side.keep)}
+        <section aria-label={side.title}>
+          <h3>{side.title} <span>{formatDayTime(side.time)}</span></h3>
+          <div class="text">
+            {#each side.lines as line, index (index)}
+              <div class={['line', { different: line.change !== 'same' }]}>
+                <div class={`depth-${Math.min(line.depth, 4)}`}>
+                  {#if line.doc}<NoteBody body={line.doc} images />
+                  {:else}<strong>{line.title}</strong>{/if}
                 </div>
-              {/each}
-            </div>
-            <button class="choose" disabled={busy} onclick={() => resolve(side.keep)}>
-              {side.action}
-            </button>
-          </section>
-        {/each}
-      </div>
-    {:else if other}
-      <p class="message">{t('historyBroken')}</p>
-      <pre>{other.body}</pre>
-    {:else if missing}
-      <p class="message">{t('conflictMissing')}</p>
-    {:else if !error}
-      <p class="message">{t('loading')}</p>
-    {/if}
-
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div class="bottom">
-      {#if readable}
-        <button class="primary" disabled={busy} onclick={() => resolve('both')}>
-          {t('conflictKeepBoth')}
-        </button>
-      {:else if missing || other}
-        <button class="primary" disabled={busy} onclick={() => resolve('this')}>
-          {t('conflictKeepThis')}
-        </button>
-      {/if}
+              </div>
+            {/each}
+          </div>
+          <button class="choose" disabled={busy} onclick={() => resolve(side.keep)}>
+            {side.action}
+          </button>
+        </section>
+      {/each}
     </div>
+  {:else if other}
+    <p class="message">{t('historyBroken')}</p>
+    <pre>{other.body}</pre>
+  {:else if missing}
+    <p class="message">{t('conflictMissing')}</p>
+  {:else if !error}
+    <p class="message">{t('loading')}</p>
+  {/if}
+
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <div class="bottom">
+    {#if readable}
+      <button class="primary" disabled={busy} onclick={() => resolve('both')}>
+        {t('conflictKeepBoth')}
+      </button>
+    {:else if missing || other}
+      <button class="primary" disabled={busy} onclick={() => resolve('this')}>
+        {t('conflictKeepThis')}
+      </button>
+    {/if}
   </div>
-</dialog>
+</Window>
 
 <style>
-  dialog {
-    --width: 960px;
-  }
-  .content {
-    display: flex;
-    flex-direction: column;
-    max-height: inherit;
-  }
-  .top {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 8px 6px 20px;
-    border-bottom: 1px solid var(--border);
-  }
-  h2 {
-    font-size: 16px;
-  }
   .sides {
     display: grid;
     flex: 1;
@@ -240,9 +194,6 @@
     display: none;
   }
   @media (max-width: 640px) {
-    .content {
-      height: 100%;
-    }
     .sides {
       display: block;
       overflow-y: auto;

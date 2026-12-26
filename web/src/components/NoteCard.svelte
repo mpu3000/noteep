@@ -4,7 +4,7 @@
   import { t } from '../i18n.ts'
   import { parseMarkdown } from '../editor/markdown.ts'
   import { taskItems } from '../editor/tasks.ts'
-  import { plainText, shorten } from '../preview.ts'
+  import { MAX_LENGTH, perLine, plainText, shorten, textOf } from '../preview.ts'
   import { previewStart, splitByMatches } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Highlight from './Highlight.svelte'
@@ -41,34 +41,28 @@
     narrow = false,
   }: Props = $props()
 
-  /** More than a card can ever show. Parsing whole long notes would be slow. */
-  const MAX_LENGTH = 2000
-  /** Letters that fit in a line of a card. */
-  const PER_LINE = 32
-  const PER_NARROW_LINE = 19
   const TASK = /^\s*[-*+] \[[ xX]\] /gm
 
   const MAX_IMAGES = 4
-  /** Until the real one is known. */
-  const USUAL_SIZE = [4, 3] as const
-  const sizeOf = (file: string) => notes.imageSize(file) ?? USUAL_SIZE
   const images = $derived(note.broken ? [] : findAttachments(note.body))
   /** Files whose thumbnail is missing or too narrow here, the full image is shown instead. */
   let withoutThumbnail = $state<string[]>([])
-  const text = $derived(note.body.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*(\n+|$)/gm, ''))
+  const text = $derived(textOf(note.body))
   const cut = (from: number) => {
     let part = text.slice(from, from + MAX_LENGTH)
     const isPart = from + part.length < text.length
     // Between words, so that a link is not split into halves.
     if (isPart) part = part.replace(/\s\S*$/, '')
-    return shorten(parseMarkdown(part), narrow ? PER_NARROW_LINE : PER_LINE, isPart)
+    return shorten(parseMarkdown(part), perLine(narrow), isPart)
   }
+  const top = $derived(cut(0))
   /** A long note is shown from the place where something was found. */
-  const start = $derived.by(() => {
-    const { doc, isCut } = cut(0)
-    return isCut ? previewStart(note.title, text, plainText(doc.content), words) : 0
-  })
-  const preview = $derived(cut(start))
+  const start = $derived(
+    top.isCut && words.length > 0
+      ? previewStart(note.title, text, plainText(top.doc.content), words)
+      : 0,
+  )
+  const preview = $derived(start > 0 ? cut(start) : top)
   const skippedTasks = $derived(start && taskItems(parseMarkdown(text.slice(0, start))).length)
   /** What the card says about the part that it does not show. */
   const more = $derived.by(() => {
@@ -82,12 +76,23 @@
   const hasContent = $derived(
     images.length === 0 || note.title !== '' || text.trim() !== '' || note.labels.length > 0,
   )
+  /** A touch screen never shows the buttons, elsewhere one card at a time does. */
+  const canHover = matchMedia('(hover: hover)').matches
+  let reached = $state(false)
+  const reach = () => (reached = canHover)
+
   const name = $derived(
     note.title || text.slice(0, 60) || t(images.length > 0 ? 'image' : 'emptyNote'),
   )
 </script>
 
-<article data-id={note.id} data-color={note.color} class={{ selected, selecting }}>
+<article
+  data-id={note.id}
+  data-color={note.color}
+  class={{ selected, selecting }}
+  onpointerenter={reach}
+  onfocusin={reach}
+>
   <button
     class="open"
     aria-label={t(selecting ? 'selectNote' : 'openNote', { title: name })}
@@ -99,8 +104,8 @@
     <div class={['images', { several: images.length > 1 }]}>
       {#each images.slice(0, MAX_IMAGES) as { noteId, file }, index (index)}
         <img
-          width={sizeOf(file)[0]}
-          height={sizeOf(file)[1]}
+          width={notes.imageSize(file)[0]}
+          height={notes.imageSize(file)[1]}
           src={attachmentUrl({ noteId, file }, !withoutThumbnail.includes(file))}
           alt=""
           loading="lazy"
@@ -154,7 +159,7 @@
       <Labels labels={note.labels} links={!note.trashedAt} quiet />
     </div>
   {/if}
-  {#if !note.broken}<div class="actions"><NoteActions {notes} list={[note]} /></div>{/if}
+  {#if reached && !note.broken}<div class="actions"><NoteActions {notes} list={[note]} /></div>{/if}
   {#if onselect}
     <button
       class="select"

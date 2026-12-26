@@ -837,3 +837,67 @@ test('a new note can start as a checklist', async ({ page, app }) => {
   await page.keyboard.press('c')
   await expect(editor(page).getByRole('checkbox')).toHaveCount(0)
 })
+
+test('hundreds of notes are drawn as the page is scrolled', async ({ page, app }) => {
+  await setup(page, app)
+  await page.evaluate(async () => {
+    for (let i = 1; i <= 150; i++) {
+      const id = `01J${String(i).padStart(23, '0')}`
+      const updated = new Date(Date.UTC(2024, 0, 1, 0, i)).toISOString()
+      await fetch(`/api/notes/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: { title: `Note ${i}.`, body: 'text\n\ntext', baseHash: null },
+          updated,
+        }),
+      })
+    }
+  })
+  await page.reload()
+  await expect(card(page, 'Note 150.')).toBeVisible()
+  const drawn = () => page.getByRole('article').count()
+  await expect.poll(drawn).toBeGreaterThan(20)
+  expect(await drawn()).toBeLessThan(150)
+  // The page has its whole length from the start, so the scrollbar does not jump.
+  const length = () => page.evaluate(() => document.documentElement.scrollHeight)
+  const estimated = await length()
+
+  // Also those that are not drawn can be found.
+  await page.getByRole('searchbox').fill('note 1.')
+  await expect(card(page, 'Note 1.').first()).toBeVisible()
+  await page.getByRole('searchbox').fill('')
+  await expect(card(page, 'Note 150.')).toBeVisible()
+
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 3000)
+      return card(page, 'Note 1.').count()
+    })
+    .toBeGreaterThan(0)
+  await expect(page.getByRole('article')).toHaveCount(150)
+  expect(Math.abs((await length()) / estimated - 1)).toBeLessThan(0.05)
+
+  // A jump far down does not end at an empty place.
+  await page.reload()
+  await expect(card(page, 'Note 150.')).toBeVisible()
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight * 0.7))
+  const isCardSeen = () =>
+    [...document.querySelectorAll('article')].some((card) => {
+      const { top, bottom } = card.getBoundingClientRect()
+      return bottom > 100 && top < innerHeight
+    })
+  await expect.poll(() => page.evaluate(isCardSeen)).toBe(true)
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  await expect(page.getByRole('article')).toHaveCount(150)
+
+  // Coming back shows the same place.
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  const place = await page.evaluate(() => scrollY)
+  expect(place).toBeGreaterThan(1000)
+  await menu(page, 'Archive')
+  await expect(page.getByText('Notes you archive will be here')).toBeVisible()
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(place - 5)
+  await expect(card(page, 'Note 1.').last()).toBeInViewport()
+})

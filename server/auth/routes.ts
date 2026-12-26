@@ -14,7 +14,7 @@ import { isValidUsername, normalizeUsername, type Users } from './users.ts'
 const SESSION_COOKIE = 'noteep_session'
 const TRUST_COOKIE = 'noteep_trusted'
 
-export const CHANGE_PASSWORD_PATH = '/api/account/password'
+const CHANGE_PASSWORD_PATH = '/api/account/password'
 
 const sendCookie = (c: Context, name: string, token: string, days: number, secure: boolean) =>
   setCookie(c, name, token, {

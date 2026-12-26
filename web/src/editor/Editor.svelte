@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Editor } from '@tiptap/core'
+  import { Fragment, type Node } from '@tiptap/pm/model'
   import { TextSelection } from '@tiptap/pm/state'
   import { onMount, tick, untrack, type Snippet } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
@@ -23,7 +24,7 @@
     replaceImage,
     type OpenedImage,
   } from './images.ts'
-  import { isSafeUrl, parseMarkdown, serializeMarkdown, type Doc } from './markdown.ts'
+  import { isSafeUrl, parseMarkdown, serializeMarkdown, type Block, type Doc } from './markdown.ts'
 
   interface Props {
     body: string
@@ -101,6 +102,22 @@
     return { type, content: [...content, ...line] }
   }
 
+  /** Parts that have not changed are the same objects, so they do not have to be written again. */
+  const blocks = new WeakMap<Node, Block>()
+  const read = (node: Node): Block => {
+    let block = blocks.get(node)
+    if (!block) {
+      const isText = node.isTextblock || node.isLeaf
+      block = (
+        isText
+          ? node.toJSON()
+          : { ...node.copy(Fragment.empty).toJSON(), content: node.children.map(read) }
+      ) as Block
+      blocks.set(node, block)
+    }
+    return block
+  }
+
   /** Changes only the part that is different, so that the cursor stays in the text around it. */
   const replaceContent = (editor: Editor, doc: Doc) => {
     const next = editor.schema.nodeFromJSON(doc)
@@ -164,7 +181,7 @@
         scrollMargin: SCROLL_SPACE,
       },
       onUpdate: ({ editor }) => {
-        current = serializeMarkdown(editor.getJSON() as Doc)
+        current = serializeMarkdown({ type: 'doc', content: editor.state.doc.children.map(read) })
         onchange(current)
         adoptImages(editor)
       },

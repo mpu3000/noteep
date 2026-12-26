@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown, serializeMarkdown } from './editor/markdown.ts'
-import { plainText, shorten } from './preview.ts'
+import type { Note } from '../../shared/types.ts'
+import { estimateHeight, plainText, shorten } from './preview.ts'
 
 const short = (body: string, isPart = false) => {
   const { doc, isCut } = shorten(parseMarkdown(body), 20, isPart)
@@ -39,5 +40,27 @@ describe('the start of a note on a card', () => {
 
   it('cuts a part of a longer text even when it would fit', () => {
     expect(short('one', true).isCut).toBe(true)
+  })
+})
+
+describe('the estimated height of a card', () => {
+  const card = { width: 300, narrow: false, maxImage: 500, sizeOf: () => [100, 400] as const }
+  const height = (body: string, more: Partial<Note> = {}) =>
+    estimateHeight({ title: '', labels: [], body, ...more } as Note, card)
+
+  it('grows with everything a card shows', () => {
+    expect(height('word '.repeat(30))).toBeGreaterThan(height('word'))
+    expect(height(items(5))).toBeGreaterThan(height(items(2)))
+    expect(height('a', { title: 'b' })).toBeGreaterThan(height('a'))
+    expect(height('a', { labels: ['b'] })).toBeGreaterThan(height('a'))
+  })
+
+  it('has the same limits as the card', () => {
+    expect(height('word '.repeat(5000))).toBe(height('word '.repeat(300)))
+    expect(height(items(200))).toBe(height(items(50)))
+    const id = `01J${'0'.repeat(23)}`
+    const image = `![](../attachments/${id}/${id}.webp)`
+    expect(height(image)).toBeGreaterThanOrEqual(500)
+    expect(height(image)).toBeLessThan(510)
   })
 })

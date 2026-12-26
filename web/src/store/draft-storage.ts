@@ -1,3 +1,4 @@
+import { isObject } from '../../../shared/is-object.ts'
 import type { NoteMeta } from '../../../shared/types.ts'
 
 export interface Text {
@@ -35,9 +36,6 @@ export interface Draft {
 }
 
 const PREFIX = 'noteep:draft'
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 
 const parse = (source: string): Draft | null => {
   const value: unknown = JSON.parse(source)

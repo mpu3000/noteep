@@ -41,7 +41,8 @@ const activate = async () => {
   await worker.clients.claim()
 }
 
-const stored = async (path: string) => (await caches.open(CACHE)).match(path)
+/** Files come compressed, which a cache could take for several variants of one file. */
+const stored = async (path: string) => (await caches.open(CACHE)).match(path, { ignoreVary: true })
 
 /** A new version is used as soon as the server has it. */
 const page = async (request: Request): Promise<Response> => {

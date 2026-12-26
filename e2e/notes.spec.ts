@@ -346,3 +346,24 @@ test('a card shows only the start of a long note', async ({ page, app }) => {
   await card.click({ position: { x: 150, y: 10 } })
   await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'item 13' })).toBeChecked()
 })
+
+test('an empty line keeps two lists apart', async ({ page, app }) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  await page.keyboard.type('- [ ] milk')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('bread')
+  // The first Enter makes an item, the second one leaves the list, the third one adds a line.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
+  await page.keyboard.type('- [ ] nails')
+  const lists = editor(page).locator('ul')
+  await expect(lists).toHaveCount(2)
+  await saved(page)
+  await close(page)
+
+  await expect(page.getByRole('article').locator('ul')).toHaveCount(2)
+  await page.reload()
+  await page.getByRole('button', { name: /^Open note/ }).click()
+  await expect(lists).toHaveCount(2)
+  await expect(lists.first().getByRole('listitem')).toHaveCount(2)
+})
