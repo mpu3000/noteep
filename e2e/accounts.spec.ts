@@ -54,7 +54,9 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
     .png()
     .toBuffer()
   await page.getByLabel('Add image').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer })
-  const image = page.getByRole('dialog').locator('.note-text img')
+  const image = page
+    .getByRole('dialog')
+    .locator('.note-text img:not(.ProseMirror-separator, .upload)')
   await expect(image).toBeVisible()
   await saved(page)
   await close(page)

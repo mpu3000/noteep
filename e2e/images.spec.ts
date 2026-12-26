@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { devices, type Page } from '@playwright/test'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -11,7 +11,7 @@ const picture = async (background: string) => ({
     .png()
     .toBuffer(),
 })
-const images = (page: Page) => editor(page).locator('img:not(.ProseMirror-separator)')
+const images = (page: Page) => editor(page).locator('img:not(.ProseMirror-separator, .upload)')
 const stored = async (app: App) => {
   const [user] = await readdir(join(app.dataDir, 'users'))
   const dir = join(app.dataDir, 'users', user!, 'attachments')
@@ -207,7 +207,7 @@ test('an image is not lost when the note closes during the upload', async ({ pag
   await page.keyboard.press('c')
   await page.keyboard.type('text')
   await page.getByLabel('Add image').setInputFiles(await picture('red'))
-  await expect(page.getByText('Uploading image…')).toBeVisible()
+  await expect(page.getByAltText('Uploading image…')).toBeVisible()
   await close(page)
   await expect.poll(() => app.onlyBody()).toMatch(/^text\n\n!\[\]\(\S+\)\n$/)
 })
@@ -218,7 +218,7 @@ test('an unsupported file is refused with an explanation', async ({ page, app })
   await page.keyboard.type('text')
   await give(page, 'paste', { name: 'photo.heic', buffer: Buffer.from('\0\0\0 ftypheic') })
   await expect(page.getByText('Supported formats are JPEG, PNG, WebP and GIF.')).toBeVisible()
-  await expect(page.getByText('Uploading image…')).toHaveCount(0)
+  await expect(page.getByAltText('Uploading image…')).toHaveCount(0)
   await expect(editor(page)).toHaveText('text')
 })
 
@@ -246,4 +246,57 @@ test('an image pasted to another note is copied there', async ({ page, app, cont
       }),
     )
     .toBe(true)
+})
+
+test('a new image is shown whole from the first moment and does not blink', async ({
+  page,
+  app,
+}) => {
+  await setup(page, app)
+  await page.keyboard.press('c')
+  // What each frame shows: nothing, or an image that has its size already.
+  await editor(page).evaluate((element) => {
+    const seen: string[] = []
+    const watch = () => {
+      const shown = [...element.querySelectorAll('img')].filter(
+        (img) => !img.hidden && !img.matches('.ProseMirror-separator'),
+      )
+      const sizes = shown.map((img) => `${img.naturalWidth}, ${img.clientHeight > 0}`).join(' ')
+      if (seen.at(-1) !== sizes) seen.push(sizes)
+      document.body.dataset.seen = JSON.stringify(seen)
+      requestAnimationFrame(watch)
+    }
+    watch()
+  })
+  // The network is slower than the eye.
+  await page.route('**/attachments/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.continue()
+  })
+  await page.getByLabel('Add image').setInputFiles(await picture('red'))
+  await expect(images(page)).toHaveCount(1)
+  await saved(page)
+  const { width } = await sharp((await picture('red')).buffer).metadata()
+  expect(JSON.parse((await page.locator('body').getAttribute('data-seen'))!)).toEqual([
+    '',
+    `${width}, true`,
+  ])
+})
+
+test.describe('on an iPhone', () => {
+  // The editor treats it differently.
+  const { userAgent, viewport } = devices['iPhone 13']!
+  test.use({ userAgent, viewport, hasTouch: true, isMobile: true })
+
+  test('typing continues under a photo added to an empty note', async ({ page, app }) => {
+    await setup(page, app)
+    await page.getByRole('button', { name: 'Take a note…' }).tap()
+    await page.getByLabel('Add image').setInputFiles(await picture('red'))
+    await expect(images(page)).toHaveCount(1)
+    // The browser draws the cursor first, and remembers where.
+    await saved(page)
+    await page.keyboard.type('under')
+    await saved(page)
+    await expect.poll(() => app.onlyBody()).toMatch(/^!\[\]\(\S+\)\n\nunder\n$/)
+  })
 })
