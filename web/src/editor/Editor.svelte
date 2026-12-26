@@ -63,6 +63,7 @@
   const SCROLL_SPACE = { top: 56, right: 0, bottom: 40, left: 0 }
 
   let element: HTMLElement
+  let scroller: HTMLElement
   let editor = $state.raw<Editor>()
   /** The text the editor holds. It is saved only after the user changes something. */
   let current = ''
@@ -190,6 +191,31 @@
     if (editor && normalizeBody(body) !== normalizeBody(current)) {
       current = body
       replaceContent(editor, open(body))
+    }
+  })
+
+  $effect(() => {
+    if (!editor) return
+    const { view } = editor
+    let height = scroller.clientHeight
+    let timer: ReturnType<typeof setTimeout>
+    const showCursor = () => {
+      if (view.hasFocus()) view.dispatch(view.state.tr.scrollIntoView())
+    }
+    // A keyboard has just opened over the line that is being written.
+    const size = new ResizeObserver(() => {
+      const isSmaller = scroller.clientHeight < height
+      height = scroller.clientHeight
+      if (!isSmaller) return
+      showCursor()
+      // The editor learns about the place that was touched a moment later.
+      clearTimeout(timer)
+      timer = setTimeout(showCursor, 100)
+    })
+    size.observe(scroller)
+    return () => {
+      size.disconnect()
+      clearTimeout(timer)
     }
   })
 
@@ -367,7 +393,7 @@
 
 {@render banner()}
 
-<div class="scroller">
+<div class="scroller" bind:this={scroller}>
   {@render heading()}
   <div class="editor" bind:this={element}></div>
 </div>
@@ -383,8 +409,10 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    min-height: 166px;
+    min-height: min(166px, var(--visible-height, 100dvh) * 0.84 - 112px);
     overflow-y: auto;
+    /* At the end of the text the page stays where it is. */
+    overscroll-behavior: contain;
     /* The title is there. */
     scroll-padding-top: 56px;
   }
@@ -400,6 +428,8 @@
     padding: 4px 20px 16px;
   }
   .top {
+    /* A finger on it must not move the page above a keyboard. */
+    touch-action: pinch-zoom;
     display: flex;
     flex: none;
     align-items: flex-start;

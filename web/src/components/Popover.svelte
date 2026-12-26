@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
+  import { keyboard } from '../keyboard.svelte.ts'
   import { route } from '../route.svelte.ts'
   import Icon, { type IconName } from './Icon.svelte'
 
@@ -35,11 +36,19 @@
     const gap = text ? 2 : full && phone.matches ? 16 : 8
     const { offsetWidth: width, offsetHeight: height } = panel
     const below = anchor.bottom + gap
-    const top = below + height + MARGIN <= innerHeight ? below : anchor.top - height - gap
+    const { top: start, height: visible } = keyboard.area ?? { top: 0, height: innerHeight }
+    const isBelow = below + height + MARGIN <= start + visible
+    const top = isBelow ? below : anchor.top - height - gap
     const left = atEnd ? anchor.right - width : anchor.left
-    panel.style.top = `${Math.max(MARGIN, top)}px`
+    panel.style.top = `${Math.max(start + MARGIN, top)}px`
     panel.style.left = `${Math.max(MARGIN, Math.min(left, innerWidth - width - MARGIN))}px`
   }
+
+  $effect(() => {
+    // The button moves too when a keyboard opens.
+    void keyboard.area
+    if (open) place()
+  })
 
   onMount(() => {
     // The browser knows that they belong together. Otherwise touching the button would close it and
@@ -131,7 +140,7 @@
     inset: auto;
     margin: 0;
     max-width: calc(100vw - 16px);
-    max-height: calc(100dvh - 16px);
+    max-height: calc(var(--visible-height, 100dvh) - 16px);
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: calc(var(--radius) + 4px);

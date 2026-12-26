@@ -40,7 +40,7 @@ and imports with the `.ts` extension.
   `stable-id.ts` (the same source always gets the same id). `server/export.ts`: ZIP with notes
 - `web/src/search.ts`: search. `diff.ts`: comparison of both sides of a conflict
 - `web/src/masonry.ts`: layout of cards. `reorder.ts`: dragging of pinned ones. `swipe.ts`: menu on a
-  phone and cards pulled to the left. `long-press.ts`: selection by a finger. `pull-down.ts`: closing of a window by a finger. `pinch.ts`: zoom of an image. `move-notes.ts`: archive
+  phone and cards pulled to the left. `long-press.ts`: selection by a finger. `pull-down.ts`: closing of a window by a finger. `pinch.ts`: zoom of an image. `keyboard.svelte.ts`: the part of the page above a keyboard. `move-notes.ts`: archive
   and trash with undo
 - `web/src/glide.ts` (cards and the open note), `strike.ts`, `motion.ts`: animations
 - `web/src/route.svelte.ts`: current view, open note and layers in the address and history

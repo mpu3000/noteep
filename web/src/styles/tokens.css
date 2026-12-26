@@ -50,6 +50,11 @@
 }
 
 /* Cards lie on a background of another color. */
+/* There are no round corners right above a keyboard. */
+:root[data-keyboard] {
+  --bottom: 4px;
+}
+
 :root[data-look] {
   --background: light-dark(#f3f4f6, #141618);
   --page: light-dark(#ffffff, #1f2224);

@@ -214,6 +214,8 @@
     padding: 6px 8px 0;
   }
   .bottom {
+    /* A finger on it must not move the page above a keyboard. */
+    touch-action: pinch-zoom;
     display: flex;
     flex: none;
     align-items: center;
@@ -227,6 +229,12 @@
   .bottom::before {
     height: 38px;
     content: '';
+  }
+  /* Above a keyboard there is little space, so while writing all of it is for the text. */
+  :global([data-keyboard])
+    .content:has(:global(.ProseMirror:focus), .title:focus)
+    :is(.bottom, :global(.labels)) {
+    display: none;
   }
   .status {
     flex: 1;

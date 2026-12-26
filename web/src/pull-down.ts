@@ -30,8 +30,6 @@ export const pullDown =
     }
 
     const canStart = (target: Element) => {
-      // Above a keyboard the whole page can be moved, back down too.
-      if ((visualViewport?.offsetTop ?? 0) > 0) return false
       for (let at: Element | null = target; at && at !== dialog; at = at.parentElement) {
         if (!/auto|scroll/.test(getComputedStyle(at).overflowY)) continue
         if (at.scrollHeight > at.clientHeight || isWriting()) return false

@@ -39,7 +39,7 @@
   }
   .list {
     /* The field for a new one stays in sight. */
-    max-height: min(320px, 45dvh);
+    max-height: min(320px, var(--visible-height, 100dvh) * 0.45);
     margin-bottom: 4px;
     padding-bottom: 4px;
     border-bottom: 1px solid var(--border);

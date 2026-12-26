@@ -646,6 +646,60 @@ test.describe('with a finger', () => {
     expect(box.y + box.height - line.y - line.height).toBeGreaterThanOrEqual(30)
   })
 
+  test('a note takes only the place above a keyboard', async ({ page, app }) => {
+    await setup(page, app)
+    await page.getByRole('button', { name: 'Take a note…' }).tap()
+    for (let i = 0; i < 40; i++) await page.keyboard.type(`${i}\n`)
+    await page.keyboard.type('last')
+    const whole = (await dialog(page).boundingBox())!
+    // The browser of the tests has no keyboard, so only what it would report is changed.
+    const keyboard = (height: number, top: number) =>
+      page.evaluate(
+        ([height, top]) => {
+          Object.defineProperty(visualViewport!, 'height', { value: height, configurable: true })
+          Object.defineProperty(visualViewport!, 'offsetTop', { value: top, configurable: true })
+          visualViewport!.dispatchEvent(new Event('resize'))
+        },
+        [height, top] as const,
+      )
+    const visible = whole.height - 300
+    for (const top of [0, 120]) {
+      await keyboard(visible, top)
+      await expect
+        .poll(async () => {
+          const { y, height } = (await dialog(page).boundingBox())!
+          return [y, height]
+        })
+        .toEqual([top, visible])
+      const tools = (await dialog(page).getByRole('button', { name: 'Text format' }).boundingBox())!
+      expect(tools.y).toBeGreaterThanOrEqual(top)
+      // While writing, there are no actions and the line that is being written is in sight.
+      await expect(dialog(page).getByRole('button', { name: 'Color' })).toBeHidden()
+      await expect
+        .poll(async () => {
+          const line = (await editor(page).getByText('last').boundingBox())!
+          return line.y > top && line.y + line.height < top + visible
+        })
+        .toBe(true)
+    }
+
+    // A field for a new label opens the keyboard too, the menu then fits above it.
+    await editor(page).blur()
+    await dialog(page).getByRole('button', { name: 'Labels' }).tap()
+    const menu = dialog(page).getByRole('group', { name: 'Labels' })
+    await menu.getByRole('textbox').tap()
+    await expect
+      .poll(async () => {
+        const { y, height } = (await menu.boundingBox())!
+        return y >= 120 && y + height <= 120 + visible
+      })
+      .toBe(true)
+    await page.goBack()
+
+    await keyboard(whole.height, 0)
+    await expect.poll(() => dialog(page).boundingBox()).toEqual(whole)
+  })
+
   test('holding a card starts a selection', async ({ page, app }) => {
     await setup(page, app)
     for (const text of ['one', 'two', 'three']) await write(page, text)

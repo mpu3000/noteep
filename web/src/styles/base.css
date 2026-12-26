@@ -131,20 +131,25 @@ dialog::backdrop {
 dialog.window {
   width: min(var(--width), 100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
   max-width: none;
-  max-height: 84dvh;
+  max-height: calc(var(--visible-height, 100dvh) * 0.84);
   /* Fixed at the top, so a growing note does not move the text that is being written. */
-  margin: 8dvh auto auto;
+  margin: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) * 0.08) auto auto;
 }
 
 @media (max-width: 640px) {
   dialog.window {
     width: 100vw;
-    height: 100dvh;
+    /* Only the part above a keyboard, see `keyboard.svelte.ts`. */
+    height: var(--visible-height, 100dvh);
     max-height: none;
-    margin: 0;
+    margin: var(--visible-top, 0px) 0 0;
     padding-top: env(safe-area-inset-top);
     border: 0;
     border-radius: 0;
+  }
+  /* The keyboard can be translucent, so the window goes on under it. */
+  [data-keyboard] dialog.window {
+    box-shadow: 0 var(--visible-height) var(--surface);
   }
 }
 
