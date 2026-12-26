@@ -24,7 +24,7 @@ const write = async (page: Page, text: string) => {
   await close(page)
 }
 const card = (page: Page, text: string) => page.getByRole('article').filter({ hasText: text })
-const inEditor = (page: Page) => editor(page).locator('img:not(.ProseMirror-separator)')
+const inEditor = (page: Page) => editor(page).locator('img:not(.ProseMirror-separator, .upload)')
 const width = (page: Page, selector: string) =>
   page.locator(selector).evaluate((img: HTMLImageElement) => img.naturalWidth)
 

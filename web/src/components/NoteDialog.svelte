@@ -280,6 +280,10 @@
     font-size: 20px;
     font-weight: 700;
   }
+  .title::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
+  }
   .broken {
     display: grid;
     gap: 12px;

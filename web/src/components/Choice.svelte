@@ -11,7 +11,7 @@
   const name = $props.id()
 </script>
 
-<div role="radiogroup" aria-label={label} class={{ fill, many: options.length > 4 }}>
+<div role="radiogroup" aria-label={label} class={{ fill }}>
   {#each options as option (option.value)}
     <label>
       <input type="radio" {name} value={option.value} bind:group={value} />
@@ -63,39 +63,6 @@
   label:last-child,
   label:last-child span {
     border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0;
-  }
-  /* In more rows, two in each. An odd one is alone at the beginning. */
-  .many {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    overflow: hidden;
-  }
-  .many label {
-    border-left: 0;
-  }
-  .many label:nth-last-child(odd) {
-    border-left: 1px solid var(--border-strong);
-  }
-  .many label:first-child:nth-last-child(odd) {
-    grid-column: 1 / 3;
-    border-left: 0;
-  }
-  .many label:not(:first-child) {
-    border-top: 1px solid var(--border-strong);
-  }
-  .many label:nth-child(2):nth-last-child(odd) {
-    border-top: 0;
-  }
-  .many :is(label, span) {
-    border-radius: 0;
-  }
-  /* A long name can take two lines, the one beside it is then as high. */
-  .many span {
-    height: 100%;
-    align-content: center;
-  }
-  .many input:focus-visible + span {
-    outline-offset: -2px;
   }
   label:hover {
     background: var(--hover);

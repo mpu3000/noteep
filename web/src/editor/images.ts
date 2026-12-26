@@ -22,18 +22,45 @@ export interface ImageOptions {
   onFiles: (files: File[], pos: number) => void
 }
 
+/** Paths of images added since the note was opened and the files that they were made from. */
+type Previews = Map<string, string>
+
+declare module '@tiptap/core' {
+  interface Storage {
+    image: { previews: Previews }
+  }
+}
+
 const uploads = new PluginKey<DecorationSet>('uploads')
 
-type UploadAction = { add: number; id: object } | { remove: object }
+type UploadAction = { add: number; id: object; preview: HTMLElement } | { remove: object }
 
 const findUpload = (view: EditorView, id: object) =>
   uploads.getState(view.state)!.find(undefined, undefined, (spec) => spec.id === id)[0]
 
-const placeholder = () => {
-  const element = document.createElement('div')
-  element.className = 'upload'
-  element.textContent = t('uploadingImage')
+const showImage = (src: string, alt: string) => {
+  const element = document.createElement('img')
+  // Never a frame without the image.
+  element.decoding = 'sync'
+  element.src = src
+  element.alt = alt
   return element
+}
+
+/** The file itself in the place of an image that is being uploaded, once it can be shown whole. */
+const showPreview = (url: string) => {
+  const element = showImage(url, t('uploadingImage'))
+  element.className = 'upload'
+  element.hidden = true
+  const ready = new Promise<void>((resolve) => {
+    element.onload = () => {
+      element.hidden = false
+      resolve()
+    }
+    // The server may still know what to do with it.
+    element.onerror = () => resolve()
+  })
+  return { element, ready }
 }
 
 const isImage = (node: DocNode | null | undefined) => node?.type.name === 'image'
@@ -66,7 +93,16 @@ const continueAfter = (tr: Transaction, imagePos: number) => {
 }
 
 /**
- * Uploads files one by one and puts each into the text once the server has it. Returns images that
+ * A paragraph that has moved under a new image keeps the cursor, but the browser would still draw it
+ * and type above the image.
+ */
+const refreshCursor = () => {
+  const selection = getSelection()
+  if (selection?.isCollapsed) selection.collapse(selection.anchorNode, selection.anchorOffset)
+}
+
+/**
+ * Uploads files one by one and puts each into the text once it is safely stored. Returns images that
  * came too late, when the editor was already closed.
  */
 export const insertImages = async (
@@ -74,33 +110,42 @@ export const insertImages = async (
   files: File[],
   pos: number,
   upload: (file: File) => Promise<AttachmentRef | null>,
+  previews: Previews,
 ): Promise<AttachmentRef[]> => {
-  const id = {}
   const late: AttachmentRef[] = []
   const dispatch = (tr: Transaction, action: UploadAction) =>
     view.dispatch(tr.setMeta(uploads, action).setMeta('addToHistory', false))
-  dispatch(view.state.tr, { add: pos, id })
+  let at = pos
   for (const file of files) {
-    const ref = await upload(file)
-    if (!ref) continue
+    const id = {}
+    const url = URL.createObjectURL(file)
+    const { element, ready } = showPreview(url)
+    if (!view.isDestroyed) dispatch(view.state.tr, { add: at, id, preview: element })
+    const [ref] = await Promise.all([upload(file), ready])
+    if (!ref || view.isDestroyed) URL.revokeObjectURL(url)
     if (view.isDestroyed) {
-      late.push(ref)
+      if (ref) late.push(ref)
       continue
     }
     const { state } = view
-    // Without the placeholder its surroundings were deleted, so the image goes to the end.
-    const at = findUpload(view, id)?.from ?? state.doc.content.size
-    const src = attachmentPath(ref)
-    const tr = state.tr.replaceRangeWith(at, at, state.schema.nodes.image!.create({ src }))
-    const imagePos = findImage(tr.doc, src)!
-    const { selection } = tr
-    // Typing with an image selected would replace it.
-    if (selection instanceof NodeSelection || isImage(tr.doc.lastChild)) continueAfter(tr, imagePos)
-    view.dispatch(tr)
+    // Without the preview its surroundings were deleted, so the image goes to the end.
+    at = findUpload(view, id)?.from ?? state.doc.content.size
+    if (ref) {
+      const src = attachmentPath(ref)
+      previews.set(src, url)
+      const tr = state.tr.replaceRangeWith(at, at, state.schema.nodes.image!.create({ src }))
+      const imagePos = findImage(tr.doc, src)!
+      const { selection } = tr
+      // Typing with an image selected would replace it.
+      if (selection instanceof NodeSelection || isImage(tr.doc.lastChild)) {
+        continueAfter(tr, imagePos)
+      }
+      view.dispatch(tr)
+      at = findImage(view.state.doc, src)! + 1
+    }
     dispatch(view.state.tr, { remove: id })
-    dispatch(view.state.tr, { add: findImage(view.state.doc, src)! + 1, id })
+    if (view.hasFocus()) refreshCursor()
   }
-  if (!view.isDestroyed) dispatch(view.state.tr, { remove: id })
   return late
 }
 
@@ -145,7 +190,7 @@ const readPath = (element: HTMLElement) => {
   return ref ? attachmentPath(ref) : null
 }
 
-export const StoredImage = Node.create<ImageOptions>({
+export const StoredImage = Node.create<ImageOptions, { previews: Previews }>({
   name: 'image',
   group: 'block',
   atom: true,
@@ -155,6 +200,25 @@ export const StoredImage = Node.create<ImageOptions>({
   addAttributes: () => ({ src: { default: '', parseHTML: readPath }, alt: { default: '' } }),
   parseHTML: () => [{ tag: 'img[src]', getAttrs: (element) => (readPath(element) ? null : false) }],
   renderHTML: ({ node }) => ['img', { src: urlOf(node.attrs.src), alt: node.attrs.alt }],
+
+  addStorage: () => ({ previews: new Map() }),
+  onDestroy() {
+    for (const url of this.storage.previews.values()) URL.revokeObjectURL(url)
+  },
+
+  addNodeView() {
+    const { previews } = this.storage
+    return ({ node }) => {
+      const stored = urlOf(node.attrs.src) ?? ''
+      // What is on the screen already stays, the stored image would blink while it loads.
+      const dom = showImage(previews.get(node.attrs.src) ?? stored, node.attrs.alt)
+      dom.onerror = () => {
+        dom.onerror = null
+        if (previews.has(node.attrs.src)) dom.src = stored
+      }
+      return { dom }
+    }
+  },
 
   addProseMirrorPlugins() {
     const { onOpen, onFiles } = this.options
@@ -169,7 +233,7 @@ export const StoredImage = Node.create<ImageOptions>({
             if (!action) return mapped
             if ('add' in action) {
               return mapped.add(tr.doc, [
-                Decoration.widget(action.add, placeholder, { id: action.id }),
+                Decoration.widget(action.add, action.preview, { id: action.id }),
               ])
             }
             return mapped.remove(

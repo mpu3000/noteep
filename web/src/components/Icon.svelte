@@ -1,14 +1,17 @@
 <script lang="ts" module>
+  const ROWS = 'M10 5.5h11M10 12h11M10 18.5h11'
+
   const PATHS = {
     close: 'M5 5l14 14M19 5L5 19',
     trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
     bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
     italic: 'M10 5h7M7 19h7M14 5l-4 14',
     format: 'M2.5 18.5L8 5l5.5 13.5M4.5 14h7M21 10v8.5M21 14.2a3 3.8 0 1 1-6 0 3 3.8 0 0 1 6 0z',
-    link: 'M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-5.5l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 5.5l1-1',
-    bulletList: 'M9 6h11M9 12h11M9 18h11M3 6h2M3 12h2M3 18h2',
-    orderedList: 'M9 6h11M9 12h11M9 18h11',
-    taskList: 'M3 6l2 2 3-4M3 16l2 2 3-4M12 6h9M12 17h9',
+    link: 'M7.9 10.73L5.07 13.56A3.8 3.8 0 0 0 10.44 18.93L13.27 16.1M10.73 7.9L13.56 5.07A3.8 3.8 0 0 1 18.93 10.44L16.1 13.27M9.6 14.4L14.4 9.6',
+    // The same three rows, only with other marks before them.
+    bulletList: ROWS,
+    orderedList: ROWS,
+    taskList: ROWS,
     add: 'M12 5v14M5 12h14',
     menu: 'M4 6h16M4 12h16M4 18h16',
     notes: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8 8h8M8 12h5',
@@ -68,9 +71,14 @@
 </script>
 
 <script lang="ts">
-  /** Numbers are too small for a line as thick as the rest. */
-  const NUMBERS =
-    'M3.8 4.9L5 4.3v3.4M3.4 11.3a1.2 1 0 0 1 2.4 0c0 .9-2.4 1.4-2.4 2.4h2.6M3.4 17.1a1.15 .85 0 1 1 1.1 .85a1.25 .9 0 1 1-1.2 1.05'
+  /** What is too small for a line as thick as the rest. */
+  const MARKS: Partial<Record<IconName, string>> = {
+    bulletList:
+      'M5.6 5.5a.6.6 0 1 1-1.2 0 .6.6 0 0 1 1.2 0zM5.6 12a.6.6 0 1 1-1.2 0 .6.6 0 0 1 1.2 0zM5.6 18.5a.6.6 0 1 1-1.2 0 .6.6 0 0 1 1.2 0z',
+    orderedList:
+      'M3.9 4.5L5.3 3.5v4M3.6 11.2a1.35 1.25 0 1 1 2.4.85L3.6 14.05h3M3.6 17.1a1.25 1.05 0 1 1 1.15 1.35a1.4 1.1 0 1 1-1.35 1.25',
+    taskList: 'M3 5.6l1.5 1.5L7.2 3.9M3 12.1l1.5 1.5L7.2 10.4M3 18.6l1.5 1.5L7.2 16.9',
+  }
 
   let { name, filled = false }: { name: IconName; filled?: boolean } = $props()
 </script>
@@ -82,8 +90,14 @@
     stroke="currentColor"
     stroke-width="1.8"
   />
-  {#if name === 'orderedList'}
-    <path d={NUMBERS} fill="none" stroke="currentColor" stroke-width="1.15" />
+  {#if MARKS[name]}
+    <path
+      d={MARKS[name]}
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.1"
+      stroke-linejoin="round"
+    />
   {/if}
 </svg>
 

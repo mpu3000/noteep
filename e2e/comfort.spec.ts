@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import sharp from 'sharp'
+import { COLORS } from '../shared/types.ts'
 import { close, editor, expect, saved, setup, test } from './app.ts'
 
 const write = async (page: Page, text: string) => {
@@ -136,7 +137,7 @@ test('several notes can be changed at once', async ({ page, app }) => {
   await card(page, 'four').click({ modifiers: ['Control'] })
   await expect(bar).toHaveAccessibleName('1 selected')
   // The mouse is over the card, but there are no actions under it to join.
-  await expect(card(page, 'four')).toHaveCSS('border-radius', '6px')
+  await expect(card(page, 'four')).toHaveCSS('border-radius', '10px')
   await expect(card(page, 'four').locator('.actions').first()).toHaveCSS('opacity', '0')
   await card(page, 'two').click({ modifiers: ['Shift'] })
   await expect(bar).toHaveAccessibleName('3 selected')
@@ -244,7 +245,7 @@ test('images of a note can be browsed', async ({ page, app }) => {
   expect(left).toEqual(urls.slice(1))
 })
 
-test('styles and black are kept and readable', async ({ page, app }) => {
+test('black is kept and everything is readable', async ({ page, app }) => {
   await setup(page, app)
   await write(page, 'note')
   const background = (selector: string) =>
@@ -256,7 +257,6 @@ test('styles and black are kept and readable', async ({ page, app }) => {
   const panel = page.getByRole('group', { name: 'admin' })
   await panel.getByRole('radio', { name: 'Black' }).check()
   expect(await background('body')).toBe('rgb(0, 0, 0)')
-  await panel.getByRole('radio', { name: 'Paper', exact: true }).check()
   await page.reload()
   await expect(card(page, 'note')).toBeVisible()
   expect(await background('body')).toBe('rgb(0, 0, 0)')
@@ -264,15 +264,14 @@ test('styles and black are kept and readable', async ({ page, app }) => {
   await menu(page, 'Settings')
   const theme = page.getByRole('radiogroup', { name: 'Appearance' })
   await expect(theme.getByRole('radio', { name: 'Black' })).toBeChecked()
-  await expect(page.getByRole('radio', { name: 'Paper', exact: true })).toBeChecked()
 
   /** Contrast of the text and its background, both as the browser draws them. */
   const contrasts = () =>
-    page.evaluate(() => {
+    page.evaluate((colors) => {
       const canvas = document.createElement('canvas').getContext('2d')!
-      const light = (color: string) => {
+      const light = (...colors: string[]) => {
         // Some colors only darken what is under them.
-        for (const layer of [getComputedStyle(document.body).backgroundColor, color]) {
+        for (const layer of [getComputedStyle(document.body).backgroundColor, ...colors]) {
           canvas.fillStyle = layer
           canvas.fillRect(0, 0, 1, 1)
         }
@@ -285,7 +284,11 @@ test('styles and black are kept and readable', async ({ page, app }) => {
       const probe = document.body.appendChild(document.createElement('span'))
       const value = (name: string) => {
         probe.style.color = `var(${name})`
-        return light(getComputedStyle(probe).color)
+        return getComputedStyle(probe).color
+      }
+      const contrast = (a: string, b: string) => {
+        const [high, low] = [light(value(b), value(a)), light(value(b))].toSorted((x, y) => y - x)
+        return (high! + 0.05) / (low! + 0.05)
       }
       const pairs = [
         ['--text', '--background'],
@@ -293,62 +296,25 @@ test('styles and black are kept and readable', async ({ page, app }) => {
         ['--text-muted', '--page'],
         ['--text-muted', '--hover'],
         ['--on-accent', '--accent'],
-        ['--accent-line', '--page'],
-        ['--on-checkbox', '--checkbox'],
+        ['--accent', '--page'],
         ['--on-current', '--current'],
         ['--page', '--danger'],
         ['--danger', '--page'],
         ['--link', '--page'],
-      ].map(([a, b]) => {
-        const [high, low] = [value(a!), value(b!)].toSorted((x, y) => y - x)
-        return [`${a} on ${b}`, (high! + 0.05) / (low! + 0.05)] as const
+      ].map(([a, b]) => [`${a} on ${b}`, contrast(a!, b!)] as const)
+      const notes = colors.map((color) => {
+        probe.dataset.color = color
+        return [`--placeholder on ${color}`, contrast('--placeholder', '--surface')] as const
       })
       probe.remove()
-      return pairs
-    })
-  for (const name of ['Light', 'Dark', 'Black']) {
+      return [...pairs, ...notes]
+    }, COLORS)
+  for (const name of ['Light', 'Black']) {
     await theme.getByRole('radio', { name }).check()
-    for (const look of [
-      'Default',
-      'Layers',
-      'Blue',
-      'Yellow',
-      'Yellow white',
-      'Paper',
-      'Paper white',
-      'Paper yellow',
-      'Paper yellow white',
-    ]) {
-      await page.getByRole('radio', { name: look, exact: true }).check()
-      for (const [pair, contrast] of await contrasts()) {
-        expect(contrast, `${pair}, ${name}, ${look}`).toBeGreaterThanOrEqual(4.5)
-      }
+    for (const [pair, contrast] of await contrasts()) {
+      expect(contrast, `${pair}, ${name}`).toBeGreaterThanOrEqual(4.5)
     }
   }
-})
-
-test('checked boxes can stay black in every style', async ({ page, app }) => {
-  await page.emulateMedia({ colorScheme: 'light' })
-  await setup(page, app)
-  await page.goto(`${app.url}/#/settings`)
-  const color = () =>
-    page.evaluate(() => {
-      const box = document.body.appendChild(document.createElement('input'))
-      box.type = 'checkbox'
-      box.checked = true
-      box.style.transition = 'none'
-      const { backgroundColor } = getComputedStyle(box)
-      box.remove()
-      return backgroundColor
-    })
-  const black = await color()
-  await page.getByRole('radio', { name: 'Blue', exact: true }).check()
-  expect(await color()).not.toBe(black)
-  await page.getByRole('radiogroup', { name: 'Checked boxes' }).getByLabel('Black').check()
-  expect(await color()).toBe(black)
-  await page.reload()
-  await expect(page.getByRole('radio', { name: 'Blue', exact: true })).toBeChecked()
-  expect(await color()).toBe(black)
 })
 
 test('animations hold nothing back and leave nothing behind', async ({ page, app }) => {
@@ -756,10 +722,10 @@ test.describe('with a finger', () => {
     await write(page, 'one')
     await card(page, 'one').getByRole('button', { name: /^Open/ }).tap()
     await expect(page).toHaveURL(/\?note=/)
-    await dialog(page).getByRole('button', { name: 'Color' }).tap()
-    const colors = dialog(page).getByRole('group', { name: 'Color' })
+    await dialog(page).getByRole('button', { name: 'Color', exact: true }).tap()
+    const colors = dialog(page).getByRole('group', { name: 'Color', exact: true })
     await expect(colors).toBeVisible()
-    await dialog(page).getByRole('button', { name: 'Color' }).tap()
+    await dialog(page).getByRole('button', { name: 'Color', exact: true }).tap()
     await expect(colors).toBeHidden()
 
     // The open note survives a reload and can be closed.

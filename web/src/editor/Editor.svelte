@@ -128,11 +128,12 @@
   }
 
   const insertFiles = async (list: File[], pos: number) => {
-    const view = editor!.view
+    const { view, storage } = editor!
     if (!view.editable) return
     // The note may close before the upload ends.
     const [target, upload, addLate] = [noteId, onupload, onlate]
-    const late = await insertImages(view, list, pos, (file) => upload(target, file))
+    const send = (file: File) => upload(target, file)
+    const late = await insertImages(view, list, pos, send, storage.image.previews)
     if (late.length > 0) addLate(target, late)
   }
 
