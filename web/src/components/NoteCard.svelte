@@ -63,12 +63,14 @@
     if (isPart) part = part.replace(/\s\S*$/, '')
     return shorten(parseMarkdown(part), narrow ? PER_NARROW_LINE : PER_LINE, isPart)
   }
+  const top = $derived(cut(0))
   /** A long note is shown from the place where something was found. */
-  const start = $derived.by(() => {
-    const { doc, isCut } = cut(0)
-    return isCut ? previewStart(note.title, text, plainText(doc.content), words) : 0
-  })
-  const preview = $derived(cut(start))
+  const start = $derived(
+    top.isCut && words.length > 0
+      ? previewStart(note.title, text, plainText(top.doc.content), words)
+      : 0,
+  )
+  const preview = $derived(start > 0 ? cut(start) : top)
   const skippedTasks = $derived(start && taskItems(parseMarkdown(text.slice(0, start))).length)
   /** What the card says about the part that it does not show. */
   const more = $derived.by(() => {
@@ -82,12 +84,23 @@
   const hasContent = $derived(
     images.length === 0 || note.title !== '' || text.trim() !== '' || note.labels.length > 0,
   )
+  /** A touch screen never shows the buttons, elsewhere one card at a time does. */
+  const canHover = matchMedia('(hover: hover)').matches
+  let reached = $state(false)
+  const reach = () => (reached = canHover)
+
   const name = $derived(
     note.title || text.slice(0, 60) || t(images.length > 0 ? 'image' : 'emptyNote'),
   )
 </script>
 
-<article data-id={note.id} data-color={note.color} class={{ selected, selecting }}>
+<article
+  data-id={note.id}
+  data-color={note.color}
+  class={{ selected, selecting }}
+  onpointerenter={reach}
+  onfocusin={reach}
+>
   <button
     class="open"
     aria-label={t(selecting ? 'selectNote' : 'openNote', { title: name })}
@@ -154,7 +167,7 @@
       <Labels labels={note.labels} links={!note.trashedAt} quiet />
     </div>
   {/if}
-  {#if !note.broken}<div class="actions"><NoteActions {notes} list={[note]} /></div>{/if}
+  {#if reached && !note.broken}<div class="actions"><NoteActions {notes} list={[note]} /></div>{/if}
   {#if onselect}
     <button
       class="select"

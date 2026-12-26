@@ -161,6 +161,7 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 - Multi-stage Dockerfile s cílovou velikostí image pod 200 MB, appka běží jako ne-root uživatel. Entrypoint se spustí jako root jen proto, aby opravil vlastníka složky `/data` (Docker ji vytváří pod rootem), a hned se práv vzdá.
 - Healthcheck endpoint `/healthz`.
+- Soubory appky se komprimují už při sestavení (Brotli a gzip), server je jen posílá. Komprimovaně chodí i seznam poznámek.
 - Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty.
 - Port 8091 je dostupný ze sítě, stejně jako u jiných self-hosted aplikací. README vysvětlí, kdy ho omezit na `127.0.0.1` (veřejný server za reverzní proxy).
 - `data/` je v `.gitignore` i `.dockerignore`, aby se poznámky nedostaly do repozitáře ani do image.
@@ -241,10 +242,11 @@ Offline je nejsilnější zdroj složitosti v celé appce, proto se dělá jedno
 ### Klient
 
 - Service worker kešuje aplikační shell, takže appka se otevře i bez sítě.
+- Karty se vykreslují postupně při rolování, takže start ani hledání nezpomalí ani stovky poznámek.
 - IndexedDB drží všechny poznámky přihlášeného uživatele a náhledy obrázků. Plné obrázky se kešují, až když je uživatel jednou otevře.
 - Každá změna jde nejdřív do fronty odchozích změn (outbox) v prohlížeči. UI tedy nikdy nečeká na server.
 - Fronta změn textu je v localStorage, ne v IndexedDB. Zápis je tam okamžitý, takže se neztratí ani písmeno napsané těsně před zavřením okna.
-- Se známým uživatelem čeká appka při startu na server nejvýš 2 sekundy, pak se otevře z lokální kopie.
+- Se známým uživatelem čeká appka při startu na server nejvýš 0,3 sekundy, pak se otevře z lokální kopie.
 - Obrázek vložený offline se uloží jako blob do IndexedDB a nahraje se při synchronizaci.
 - Hledání z fáze 3 běží v prohlížeči, takže offline funguje beze změny.
 - Viditelný stav synchronizace: „uloženo“, „ukládá se“, „offline, čeká na odeslání (3)“. Obrázek čekající na odeslání se počítá také.

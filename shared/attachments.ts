@@ -28,6 +28,12 @@ export const parseAttachmentPath = (path: string): AttachmentRef | null => toRef
 export const attachmentUrl = ({ noteId, file }: AttachmentRef, thumbnail = false): string =>
   `/api/notes/${noteId}/attachments/${thumbnail ? 'thumb_' : ''}${file}`
 
+/** Where the browser finds an image written in a note. Null when it is not stored in the app. */
+export const imageUrl = (path: string): string | null => {
+  const ref = parseAttachmentPath(path)
+  return ref && attachmentUrl(ref)
+}
+
 export const parseAttachmentUrl = (url: string): AttachmentRef | null => toRef(URL_PATH.exec(url))
 
 /** Every attachment mentioned anywhere in a text, also in damaged files. */

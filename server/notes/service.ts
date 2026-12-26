@@ -150,8 +150,9 @@ export class NoteService {
     baseHash: string,
   ): Promise<PutResult> {
     return this.#locked(userId, noteId, async () => {
-      const versions = await this.versions(userId, noteId)
-      const version = versions.find(({ id }) => id === versionId)
+      const times = await this.#store.snapshots(userId, noteId)
+      const time = times.find((time) => time.toISOString() === versionId)
+      const version = time && (await this.#store.readSnapshot(userId, noteId, time))
       if (!version || !this.#users.get(userId)?.has(noteId)) return { status: 'not_found' }
       if (version.broken) return { status: 'broken' }
       const { title, body } = version
@@ -271,6 +272,9 @@ export class NoteService {
     }
     this.#users.delete(userId)
     this.#recentlyDeleted.delete(userId)
+    for (const key of this.#recentEdits.keys()) {
+      if (key.startsWith(`${userId}/`)) this.#recentEdits.delete(key)
+    }
   }
 
   /** Waits for writes in progress, so that shutdown never cuts one off. */

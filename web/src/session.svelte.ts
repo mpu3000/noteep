@@ -16,7 +16,7 @@ const START_TIMEOUT_MS = 300
 
 type View = 'loading' | 'unreachable' | 'setup' | 'login' | 'newPassword' | 'notes'
 
-export interface NoticeAction {
+interface NoticeAction {
   label: string
   run: () => void
 }

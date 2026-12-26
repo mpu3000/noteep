@@ -25,9 +25,9 @@ export class AttachmentStore {
     return join(this.#userDir(userId), noteId, `${thumbnail ? 'thumb_' : ''}${file}`)
   }
 
-  async exists(userId: string, ref: AttachmentRef): Promise<boolean> {
+  async exists(userId: string, ref: AttachmentRef, thumbnail = false): Promise<boolean> {
     try {
-      return (await stat(this.#path(userId, ref))).isFile()
+      return (await stat(this.#path(userId, ref, thumbnail))).isFile()
     } catch (error) {
       if (isMissing(error)) return false
       throw error

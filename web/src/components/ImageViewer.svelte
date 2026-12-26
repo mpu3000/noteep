@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import { attachmentUrl, parseAttachmentPath } from '../../../shared/attachments.ts'
+  import { imageUrl } from '../../../shared/attachments.ts'
   import type { OpenedImage } from '../editor/images.ts'
   import { t } from '../i18n.ts'
   import { isStill } from '../motion.ts'
@@ -25,10 +25,6 @@
   let zoomed = $state(false)
   let zoom: ReturnType<typeof pinch> | undefined
 
-  const urlOf = (src: string) => {
-    const ref = parseAttachmentPath(src)
-    return ref && attachmentUrl(ref)
-  }
   const close = (remove = false) => onclose(images[shown]!, remove)
   /** The images are beside each other, so a finger moves them the way any page is scrolled. */
   const show = (index: number, smooth = !isStill()) => {
@@ -102,7 +98,7 @@
   >
     {#each images as { src, pos }, index (pos)}
       <div class="place" aria-hidden={index !== shown}>
-        <img src={urlOf(src)} alt="" loading={index === start ? 'eager' : 'lazy'} />
+        <img src={imageUrl(src)} alt="" loading={index === start ? 'eager' : 'lazy'} />
       </div>
     {/each}
   </div>

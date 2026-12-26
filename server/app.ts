@@ -1,6 +1,6 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
-import { bodyLimit } from 'hono/body-limit'
+import { compress } from 'hono/compress'
 import { attachmentRoutes } from './attachments/routes.ts'
 import type { AttachmentStore } from './attachments/store.ts'
 import { accountRoutes } from './auth/account-routes.ts'
@@ -14,7 +14,7 @@ import { Users } from './auth/users.ts'
 import type { Config } from './config.ts'
 import type { AppDb } from './db/app-db.ts'
 import { exportRoutes } from './export.ts'
-import { fail } from './http/context.ts'
+import { fail, smallBody } from './http/context.ts'
 import { originCheck } from './http/origin-check.ts'
 import { securityHeaders } from './http/security-headers.ts'
 import { log } from './log.ts'
@@ -68,12 +68,13 @@ export const createApp = ({
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store')
   })
   app.use('/api/*', originCheck(config))
-  const small = bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') })
-  for (const path of ['auth', 'account', 'users']) app.use(`/api/${path}/*`, small)
+  for (const path of ['auth', 'account', 'users']) app.use(`/api/${path}/*`, smallBody)
   app.route('/api/auth', authRoutes(accounts))
   app.use('/api/*', requireUser(sessions))
   app.route('/api/account', accountRoutes(accounts))
   app.route('/api/users', userRoutes(accounts))
+  // All notes at once, the only long answer with a text.
+  app.use('/api/sync', compress())
   app.route('/api', noteRoutes(notes, new LookStore(db)))
   app.route('/api', liveRoutes(notes.changes, sessions))
   app.route('/api', attachmentRoutes(attachments))
@@ -84,6 +85,8 @@ export const createApp = ({
     app.use(
       serveStatic({
         root: webDir,
+        // Made by the build, see `vite.config.ts`.
+        precompressed: true,
         onFound: (path, c) => {
           // Files in assets/ have a content hash in the name, everything else can change.
           const hashed = /[\\/]assets[\\/]/.test(path)

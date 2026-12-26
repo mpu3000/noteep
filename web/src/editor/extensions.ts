@@ -1,9 +1,13 @@
 import type { Extensions } from '@tiptap/core'
 import { Bold } from '@tiptap/extension-bold'
+import { Document } from '@tiptap/extension-document'
+import { HardBreak } from '@tiptap/extension-hard-break'
 import { Italic } from '@tiptap/extension-italic'
-import { TaskList } from '@tiptap/extension-list'
-import { Placeholder } from '@tiptap/extensions'
-import StarterKit from '@tiptap/starter-kit'
+import { Link } from '@tiptap/extension-link'
+import { BulletList, ListItem, ListKeymap, OrderedList, TaskList } from '@tiptap/extension-list'
+import { Paragraph } from '@tiptap/extension-paragraph'
+import { Text } from '@tiptap/extension-text'
+import { Dropcursor, Gapcursor, Placeholder, UndoRedo } from '@tiptap/extensions'
 import { t } from '../i18n.ts'
 import { ChecklistDrag } from './checklist-drag.ts'
 import { ChecklistItem } from './checklist-item.ts'
@@ -13,28 +17,26 @@ import { isSafeUrl } from './markdown.ts'
 
 /** Exactly what the Markdown converter supports. Add new nodes there first. */
 export const extensions = (images: ImageOptions): Extensions => [
-  StarterKit.configure({
-    blockquote: false,
-    bold: false,
-    code: false,
-    codeBlock: false,
-    hardBreak: { keepMarks: false },
-    heading: false,
-    horizontalRule: false,
-    italic: false,
-    strike: false,
-    trailingNode: false,
-    underline: false,
-    link: {
-      autolink: true,
-      defaultProtocol: 'https',
-      openOnClick: true,
-      isAllowedUri: (url) => isSafeUrl(url),
-      // Without this, names like readme.md would become links.
-      shouldAutoLink: (url) => /^https?:\/\//i.test(url),
-      HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
-    },
+  BulletList,
+  Document,
+  Dropcursor,
+  Gapcursor,
+  HardBreak.configure({ keepMarks: false }),
+  UndoRedo,
+  ListItem,
+  ListKeymap,
+  Link.configure({
+    autolink: true,
+    defaultProtocol: 'https',
+    openOnClick: true,
+    isAllowedUri: (url) => isSafeUrl(url),
+    // Without this, names like readme.md would become links.
+    shouldAutoLink: (url) => /^https?:\/\//i.test(url),
+    HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
   }),
+  OrderedList,
+  Paragraph,
+  Text,
   // A new line starts without formatting.
   Bold.extend({ keepOnSplit: false }),
   Italic.extend({ keepOnSplit: false }),

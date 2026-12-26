@@ -837,3 +837,50 @@ test('a new note can start as a checklist', async ({ page, app }) => {
   await page.keyboard.press('c')
   await expect(editor(page).getByRole('checkbox')).toHaveCount(0)
 })
+
+test('hundreds of notes are drawn as the page is scrolled', async ({ page, app }) => {
+  await setup(page, app)
+  await page.evaluate(async () => {
+    for (let i = 1; i <= 150; i++) {
+      const id = `01J${String(i).padStart(23, '0')}`
+      const updated = new Date(Date.UTC(2024, 0, 1, 0, i)).toISOString()
+      await fetch(`/api/notes/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: { title: `Note ${i}.`, body: 'text\n\ntext', baseHash: null },
+          updated,
+        }),
+      })
+    }
+  })
+  await page.reload()
+  await expect(card(page, 'Note 150.')).toBeVisible()
+  const drawn = () => page.getByRole('article').count()
+  await expect.poll(drawn).toBeGreaterThan(20)
+  expect(await drawn()).toBeLessThan(150)
+
+  // Also those that are not drawn can be found.
+  await page.getByRole('searchbox').fill('note 1.')
+  await expect(card(page, 'Note 1.').first()).toBeVisible()
+  await page.getByRole('searchbox').fill('')
+  await expect(card(page, 'Note 150.')).toBeVisible()
+
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 3000)
+      return card(page, 'Note 1.').count()
+    })
+    .toBeGreaterThan(0)
+  await expect(page.getByRole('article')).toHaveCount(150)
+
+  // Coming back shows the same place.
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  const place = await page.evaluate(() => scrollY)
+  expect(place).toBeGreaterThan(1000)
+  await menu(page, 'Archive')
+  await expect(page.getByText('Notes you archive will be here')).toBeVisible()
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(place - 5)
+  await expect(card(page, 'Note 1.').last()).toBeInViewport()
+})

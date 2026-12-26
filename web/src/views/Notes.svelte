@@ -52,10 +52,13 @@
     notes: Note[]
   }
 
-  const split = (list: Note[]): Section[] => [
-    { title: 'pinned', notes: notes.pinned.filter((note) => list.includes(note)) },
-    { title: 'others', notes: list.filter((note) => !note.pinned && !note.archived) },
-  ]
+  const split = (list: Note[]): Section[] => {
+    const found = new Set(list)
+    return [
+      { title: 'pinned', notes: notes.pinned.filter((note) => found.has(note)) },
+      { title: 'others', notes: list.filter((note) => !note.pinned && !note.archived) },
+    ]
+  }
 
   const sections = $derived.by((): Section[] => {
     const { view } = route
@@ -82,15 +85,45 @@
     ]
   })
 
-  let last: { href: string; sections: Section[] } | null = null
+  /** The view and the search in it. */
+  const place = $derived(`${hrefTo(route.view)} ${query}`)
+  let last: { place: string; sections: Section[] } | null = null
   /** Stands still while a note is open, so nothing moves in the background during editing. */
   const shown = $derived.by(() => {
-    const href = `${hrefTo(route.view)} ${query}`
-    if (route.noteId && last?.href === href) return last.sections
+    if (route.noteId && last?.place === place) return last.sections
     const visible = sections.filter((section) => section.notes.length > 0)
-    if (notes.loaded) last = { href, sections: visible }
+    if (notes.loaded) last = { place, sections: visible }
     return visible
   })
+
+  /** Cards are added while the page is scrolled. A phone would need seconds to draw hundreds. */
+  const BATCH = 30
+  let grown = $state.raw({ place: '', count: BATCH })
+  const count = $derived(grown.place === place ? grown.count : BATCH)
+  const drawMore = () => (grown = { place, count: count + BATCH })
+  const drawn = $derived.by(() => {
+    let left = count
+    return shown
+      .map(({ title, notes }): Section => {
+        // Those that can be moved have to be there all.
+        const drawn = title === 'pinned' ? notes : notes.slice(0, Math.max(0, left))
+        left -= notes.length
+        return { title, notes: drawn }
+      })
+      .filter(({ notes }) => notes.length > 0)
+  })
+  const isDrawn = $derived(count >= shown.reduce((sum, { notes }) => sum + notes.length, 0))
+  /** Starts well before the end is seen. */
+  const nearEnd = (end: HTMLElement) => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry!.isIntersecting) drawMore()
+      },
+      { rootMargin: '1500px' },
+    )
+    observer.observe(end)
+    return () => observer.disconnect()
+  }
   const hasTitles = $derived(shown.some(({ title }) => title === 'pinned') || shown.length > 1)
 
   const heading = $derived.by(() => {
@@ -166,8 +199,7 @@
     }
   }
   $effect(() => {
-    void hrefTo(route.view)
-    void query
+    void place
     void route.noteId
     selected.clear()
   })
@@ -188,19 +220,20 @@
     ondone: (id: string) => moveNotes(notes, [notes.get(id)!], swipeOf(id)),
   }
 
-  let previous = { href: '', order: '', noteId: null as string | null }
+  let previous = { place: '', order: '', noteId: null as string | null }
   // Runs before the page changes, so that the cards can glide from where they are now.
   $effect.pre(() => {
     const now = {
-      href: `${hrefTo(route.view)} ${query}`,
+      place,
       order: shown.map(({ title, notes }) => `${title} ${notes.map(({ id }) => id)}`).join(),
       noteId: route.noteId,
     }
     untrack(() => {
-      const { href, order, noteId } = previous
+      const { order, noteId } = previous
+      const isElsewhere = previous.place !== now.place
       previous = now
       const closed = now.noteId ? null : noteId
-      if (href !== now.href || (order === now.order && !closed) || !page) return
+      if (isElsewhere || (order === now.order && !closed) || !page) return
       const glide = watchCards(page, closed)
       if (glide) void tick().then(glide)
     })
@@ -219,9 +252,8 @@
   }
 
   $effect(() => {
-    void hrefTo(route.view)
+    void place
     void route.noteId
-    void query
     notes.releasePlaces()
   })
 
@@ -247,10 +279,19 @@
 
   $effect(() => (menuOpen ? route.layer(() => (menuOpen = false)) : undefined))
 
+  const restoreScroll = async () => {
+    const isShort = () => document.documentElement.scrollHeight < route.scroll + innerHeight
+    while (!isDrawn && isShort()) {
+      drawMore()
+      await tick()
+    }
+    scrollTo(0, route.scroll)
+  }
+
   // The cards are in their places before this runs.
   $effect(() => {
     void hrefTo(route.view)
-    if (notes.loaded) scrollTo(0, route.scroll)
+    if (notes.loaded) void untrack(restoreScroll)
   })
 
   const onkeydown = (event: KeyboardEvent) => {
@@ -410,7 +451,7 @@
           {/if}
         </div>
       {/if}
-      {#each shown as section (section.title)}
+      {#each drawn as section (section.title)}
         <section>
           {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
           <div
@@ -443,6 +484,10 @@
           <p class="empty late">{t('loading')}</p>
         {/if}
       {/each}
+      {#if !isDrawn}
+        <!-- A new one every time, because the end can stay near. -->
+        {#key count}<div {@attach nearEnd}></div>{/key}
+      {/if}
     {/if}
   </div>
 </main>

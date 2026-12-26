@@ -1,9 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { closeAround } from '../close-around.ts'
   import { t, type TextKey } from '../i18n.ts'
-  import { route } from '../route.svelte.ts'
-  import Icon from './Icon.svelte'
+  import Window from './Window.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
@@ -36,27 +33,9 @@
       ],
     ],
   ]
-
-  let dialog: HTMLDialogElement
-  onMount(() => route.layer(onclose))
-  onMount(() => dialog.showModal())
 </script>
 
-<dialog
-  bind:this={dialog}
-  {@attach closeAround(onclose)}
-  aria-labelledby="shortcuts"
-  oncancel={(event) => {
-    event.preventDefault()
-    onclose()
-  }}
->
-  <div class="top">
-    <h2 id="shortcuts">{t('shortcuts')}</h2>
-    <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
-      <Icon name="close" />
-    </button>
-  </div>
+<Window title={t('shortcuts')} width="720px" small {onclose}>
   <div class="groups">
     {#each GROUPS as [title, rows] (title)}
       <section>
@@ -74,23 +53,9 @@
       </section>
     {/each}
   </div>
-</dialog>
+</Window>
 
 <style>
-  dialog {
-    width: min(720px, calc(100vw - 32px));
-    margin: auto;
-  }
-  .top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 8px 6px 20px;
-    border-bottom: 1px solid var(--border);
-  }
-  h2 {
-    font-size: 16px;
-  }
   h3 {
     margin: 0 0 4px;
     color: var(--text-muted);

@@ -26,7 +26,7 @@ export interface ListItem {
   attrs?: { checked: boolean }
   content: Block[]
 }
-export interface List {
+interface List {
   type: 'bulletList' | 'orderedList' | 'taskList'
   attrs?: { start: number }
   content: ListItem[]
@@ -122,8 +122,14 @@ interface Delimiter {
 }
 type Token = Char[] | Delimiter
 
-const plain = (text: string, href: string | null = null): Char[] =>
-  Array.from(text, (char) => ({ char, bold: false, italic: false, href }))
+const plain = (text: string, href: string | null = null): Char[] => {
+  const chars: Char[] = []
+  for (const char of text) chars.push({ char, bold: false, italic: false, href })
+  return chars
+}
+
+/** Where something else than ordinary characters can start. */
+const SPECIAL = /[\\`[*_!]|https?:\/\//gi
 
 /** Emphasis by the CommonMark algorithm, except that punctuation next to `**` does not matter. */
 const parseInline = (text: string, inLink = false): Char[] => {
@@ -162,7 +168,7 @@ const parseInline = (text: string, inLink = false): Char[] => {
         continue
       }
     }
-    if ((char === 'h' || char === 'H') && !inLink) {
+    if (char.toLowerCase() === 'h' && !inLink) {
       const url = matchBareUrl(text, i)
       if (url) {
         buffer.push(...plain(url, url))
@@ -188,9 +194,10 @@ const parseInline = (text: string, inLink = false): Char[] => {
       continue
     }
     if (char === '!') imageAt = i + 1
-    const size = text.codePointAt(i)! > 0xffff ? 2 : 1
-    buffer.push(...plain(text.slice(i, i + size)))
-    i += size
+    SPECIAL.lastIndex = i + 1
+    const end = SPECIAL.exec(text)?.index ?? text.length
+    for (const item of plain(text.slice(i, end))) buffer.push(item)
+    i = end
   }
   flush()
 
@@ -225,20 +232,19 @@ const parseInline = (text: string, inLink = false): Char[] => {
 
 const toNodes = (chars: Char[]): InlineNode[] => {
   const nodes: InlineNode[] = []
-  let previous: string | null = null
-  for (const { char, bold, italic, href } of chars) {
+  let previous: Char | null = null
+  for (const item of chars) {
+    const { char, bold, italic, href } = item
     if (char === '\n') {
       nodes.push({ type: 'hardBreak' })
       previous = null
       continue
     }
-    const key = JSON.stringify([bold, italic, href])
-    const last = nodes.at(-1)
-    if (key === previous && last) {
-      last.text += char
+    if (previous?.bold === bold && previous.italic === italic && previous.href === href) {
+      nodes.at(-1)!.text += char
       continue
     }
-    previous = key
+    previous = item
     const marks: Mark[] = []
     if (href) marks.push({ type: 'link', attrs: { href } })
     if (bold) marks.push({ type: 'bold' })
@@ -517,7 +523,7 @@ const escapeLineStarts = (text: string) =>
  * Writes a paragraph the simplest way that reads back as the same text and formatting. Escapes are
  * added only when they are really needed, so that files stay readable.
  */
-const writeParagraph = (node: Paragraph, inItem: boolean, afterList: boolean): string => {
+const findWriting = (node: Paragraph, inItem: boolean, afterList: boolean): string => {
   const chars = toChars(node.content)
   while (chars.length > 0 && isSpace(chars.at(-1)!.char)) chars.pop()
   // An indented line in or after a list would be read as a part of its last item.
@@ -525,19 +531,35 @@ const writeParagraph = (node: Paragraph, inItem: boolean, afterList: boolean): s
   while (chars[0] && (trimStart ? isSpace(chars[0].char) : chars[0].char === '\n')) chars.shift()
   if (chars.length === 0) return ''
   const wanted = signature(chars)
-  let written = ''
+  let text = ''
   for (const style of STYLES) {
-    written = writeInline(chars, style)
-    if (style.escape) written = escapeLineStarts(written)
+    text = writeInline(chars, style)
+    if (style.escape) text = escapeLineStarts(text)
     // Inside an item the text follows a marker, so it is read together with it.
-    const lines = (inItem ? `- ${indentLines(written, 2)}` : written).split('\n')
+    const lines = (inItem ? `- ${indentLines(text, 2)}` : text).split('\n')
     const blocks = parseBlocks(lines)
     const first = blocks[0]
     const back = inItem && first?.type === 'bulletList' ? first.content[0]?.content : blocks
     const only = back?.length === 1 ? back[0] : undefined
     if (only?.type === 'paragraph' && signature(toChars(only.content)) === wanted) break
   }
-  return written
+  return text
+}
+
+interface Written {
+  inItem: boolean
+  afterList: boolean
+  text: string
+}
+/** One key changes one paragraph, the others would be written the same way again. */
+const written = new WeakMap<Paragraph, Written>()
+
+const writeParagraph = (node: Paragraph, inItem: boolean, afterList: boolean): string => {
+  const last = written.get(node)
+  if (last?.inItem === inItem && last.afterList === afterList) return last.text
+  const text = findWriting(node, inItem, afterList)
+  written.set(node, { inItem, afterList, text })
+  return text
 }
 
 const indentLines = (text: string, size: number) =>

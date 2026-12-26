@@ -4,7 +4,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } fro
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import {
   attachmentPath,
-  attachmentUrl,
+  imageUrl,
   parseAttachmentPath,
   parseAttachmentUrl,
   type AttachmentRef,
@@ -178,11 +178,6 @@ export const replaceImage = (view: EditorView, from: string, to: string) => {
   if (tr.docChanged) view.dispatch(tr.setMeta('addToHistory', false))
 }
 
-const urlOf = (src: string) => {
-  const ref = parseAttachmentPath(src)
-  return ref ? attachmentUrl(ref) : null
-}
-
 /** Only our own images are accepted, so nothing is ever loaded from another server. */
 const readPath = (element: HTMLElement) => {
   const url = URL.parse(element.getAttribute('src') ?? '', location.origin)
@@ -199,7 +194,7 @@ export const StoredImage = Node.create<ImageOptions, { previews: Previews }>({
   addOptions: () => ({ onOpen: () => {}, onFiles: () => {} }),
   addAttributes: () => ({ src: { default: '', parseHTML: readPath }, alt: { default: '' } }),
   parseHTML: () => [{ tag: 'img[src]', getAttrs: (element) => (readPath(element) ? null : false) }],
-  renderHTML: ({ node }) => ['img', { src: urlOf(node.attrs.src), alt: node.attrs.alt }],
+  renderHTML: ({ node }) => ['img', { src: imageUrl(node.attrs.src), alt: node.attrs.alt }],
 
   addStorage: () => ({ previews: new Map() }),
   onDestroy() {
@@ -209,7 +204,7 @@ export const StoredImage = Node.create<ImageOptions, { previews: Previews }>({
   addNodeView() {
     const { previews } = this.storage
     return ({ node }) => {
-      const stored = urlOf(node.attrs.src) ?? ''
+      const stored = imageUrl(node.attrs.src) ?? ''
       // What is on the screen already stays, the stored image would blink while it loads.
       const dom = showImage(previews.get(node.attrs.src) ?? stored, node.attrs.alt)
       dom.onerror = () => {

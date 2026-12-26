@@ -1,20 +1,16 @@
 <script lang="ts">
-  import { closeAround } from '../close-around.ts'
-  import { pullDown } from '../pull-down.ts'
   import { onMount } from 'svelte'
   import { normalizeBody, normalizeTitle } from '../../../shared/normalize.ts'
   import type { Note, Version } from '../../../shared/types.ts'
   import { api, errorText } from '../api.ts'
   import { formatDayTime, t } from '../i18n.ts'
-  import { route } from '../route.svelte.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
-  import Icon from './Icon.svelte'
   import NoteBody from './NoteBody.svelte'
+  import Window from './Window.svelte'
 
   let { notes, note, onclose }: { notes: NotesStore; note: Note; onclose: () => void } = $props()
 
-  let dialog: HTMLDialogElement
   let versions = $state.raw<Version[] | null>(null)
   let selected = $state('')
   let busy = $state(false)
@@ -51,9 +47,7 @@
     }
   }
 
-  onMount(() => route.layer(onclose))
   onMount(async () => {
-    dialog.showModal()
     try {
       // What is being written now replaces a version only after it is saved.
       await notes.save(note.id)
@@ -65,88 +59,51 @@
   })
 </script>
 
-<dialog
-  class="window"
-  bind:this={dialog}
-  {@attach closeAround(onclose)}
-  {@attach pullDown(onclose)}
-  aria-labelledby="history"
-  oncancel={(event) => {
-    event.preventDefault()
-    onclose()
-  }}
->
-  <div class="content">
-    <div class="top">
-      <h2 id="history">{t('history')}</h2>
-      <button class="icon" aria-label={t('close')} title={t('close')} onclick={onclose}>
-        <Icon name="close" />
+<Window title={t('history')} width="880px" {onclose}>
+  {#if versions?.length}
+    <div class="columns">
+      <ul class="versions">
+        {#each versions as version (version.id)}
+          <li>
+            <button
+              class={{ current: isCurrent(version) }}
+              title={isCurrent(version) ? t('historySame') : undefined}
+              aria-current={version.id === selected}
+              onclick={() => {
+                selected = version.id
+                error = ''
+              }}
+            >
+              {formatDayTime(version.updated)}
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <div class="version">
+        {#if shown?.broken}
+          <p>{t('historyBroken')}</p>
+          <pre>{shown.body}</pre>
+        {:else if shown}
+          {#if shown.title}<h3>{shown.title}</h3>{/if}
+          <NoteBody body={shown.body} images />
+        {/if}
+      </div>
+    </div>
+  {:else if !error}
+    <p class="empty">{t(versions ? 'historyEmpty' : 'loading')}</p>
+  {/if}
+
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if shown && !shown.broken}
+    <div class="bottom">
+      <button class="primary" disabled={busy || isCurrent(shown)} onclick={restore}>
+        {t('restoreVersion')}
       </button>
     </div>
-
-    {#if versions?.length}
-      <div class="columns">
-        <ul class="versions">
-          {#each versions as version (version.id)}
-            <li>
-              <button
-                class={{ current: isCurrent(version) }}
-                title={isCurrent(version) ? t('historySame') : undefined}
-                aria-current={version.id === selected}
-                onclick={() => {
-                  selected = version.id
-                  error = ''
-                }}
-              >
-                {formatDayTime(version.updated)}
-              </button>
-            </li>
-          {/each}
-        </ul>
-        <div class="version">
-          {#if shown?.broken}
-            <p>{t('historyBroken')}</p>
-            <pre>{shown.body}</pre>
-          {:else if shown}
-            {#if shown.title}<h3>{shown.title}</h3>{/if}
-            <NoteBody body={shown.body} images />
-          {/if}
-        </div>
-      </div>
-    {:else if !error}
-      <p class="empty">{t(versions ? 'historyEmpty' : 'loading')}</p>
-    {/if}
-
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    {#if shown && !shown.broken}
-      <div class="bottom">
-        <button class="primary" disabled={busy || isCurrent(shown)} onclick={restore}>
-          {t('restoreVersion')}
-        </button>
-      </div>
-    {/if}
-  </div>
-</dialog>
+  {/if}
+</Window>
 
 <style>
-  dialog {
-    --width: 880px;
-  }
-  .content {
-    display: flex;
-    flex-direction: column;
-    max-height: inherit;
-  }
-  .top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 8px 6px 20px;
-    border-bottom: 1px solid var(--border);
-  }
-  h2 {
-    font-size: 16px;
-  }
   h3 {
     margin: 0;
     font-size: 18px;
@@ -207,9 +164,6 @@
     border-top: 1px solid var(--border);
   }
   @media (max-width: 640px) {
-    .content {
-      height: 100%;
-    }
     .columns {
       grid-template-rows: auto 1fr;
       grid-template-columns: none;

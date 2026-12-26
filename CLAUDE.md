@@ -27,6 +27,7 @@ and imports with the `.ts` extension.
 - `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
   `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)
 - `server/http/`, `server/db/`, `server/cli/`
+- `vite.config.ts` also makes compressed copies of the files, the server only sends them
 - `web/src/store/`: `notes.svelte.ts` (notes in the browser, saving, sync), `draft-storage.ts`
   (unsent edits in localStorage), `local-copy.ts` (notes and images in IndexedDB and Cache API),
   `last-user.ts` (who to open the app for when offline)
@@ -39,8 +40,9 @@ and imports with the `.ts` extension.
 - `web/src/import/`: `takeout.svelte.ts` (ZIP and the import), `keep.ts` (Keep note to Markdown),
   `stable-id.ts` (the same source always gets the same id). `server/export.ts`: ZIP with notes
 - `web/src/search.ts`: search. `diff.ts`: comparison of both sides of a conflict
-- `web/src/masonry.ts`: layout of cards. `reorder.ts`: dragging of pinned ones. `swipe.ts`: menu on a
-  phone and cards pulled to the left. `long-press.ts`: selection by a finger. `pull-down.ts`: closing of a window by a finger. `pinch.ts`: zoom of an image. `keyboard.svelte.ts`: the part of the page above a keyboard. `move-notes.ts`: archive
+- `web/src/views/Notes.svelte` draws cards in batches as the page is scrolled. `web/src/masonry.ts`:
+  layout of cards. `reorder.ts`: dragging of pinned ones. `swipe.ts`: menu on a
+  phone and cards pulled to the left. `long-press.ts`: selection by a finger. `pull-down.ts`: closing of a window by a finger. `finger.ts`: its position and speed for both. `pinch.ts`: zoom of an image. `keyboard.svelte.ts`: the part of the page above a keyboard. `move-notes.ts`: archive
   and trash with undo
 - `web/src/glide.ts` (cards and the open note), `strike.ts`, `motion.ts`: animations
 - `web/src/route.svelte.ts`: current view, open note and layers in the address and history

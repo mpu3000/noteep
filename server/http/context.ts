@@ -1,5 +1,6 @@
 import { getConnInfo } from '@hono/node-server/conninfo'
 import type { Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { ErrorCode, ErrorResponse, User } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
@@ -14,6 +15,12 @@ export const fail = (
   error: ErrorCode,
   extra: Omit<ErrorResponse, 'error'> = {},
 ) => c.json<ErrorResponse>({ error, ...extra }, status)
+
+export const limitBody = (maxSize: number) =>
+  bodyLimit({ maxSize, onError: (c) => fail(c, 413, 'too_large') })
+
+/** For requests without a text of a note. */
+export const smallBody = limitBody(10_000)
 
 export const readJson = async (c: Context): Promise<Record<string, unknown> | null> => {
   try {

@@ -31,7 +31,7 @@ import {
   type SentText,
   type Text,
 } from './draft-storage.ts'
-import { limit } from './limit.ts'
+import { limit } from '../../../shared/limit.ts'
 import { forgetLocalCopy, LocalCopy } from './local-copy.ts'
 
 const SAVE_DELAY_MS = 500
@@ -66,6 +66,9 @@ interface ToggledTasks {
 }
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** For times and ids. Rules of a language are slow and not needed for them. */
+const compare = (a: string, b: string) => (a === b ? 0 : a < b ? -1 : 1)
 
 const isEmpty = (text: Text) => !text.title.trim() && !text.body.trim()
 
@@ -143,7 +146,7 @@ export class NotesStore {
     [...new Set([...this.#notes.keys(), ...this.#drafts.keys()])]
       .map((id) => this.get(id))
       .filter((note) => note !== undefined)
-      .sort((a, b) => this.#order(b).localeCompare(this.#order(a)) || b.id.localeCompare(a.id)),
+      .sort((a, b) => compare(this.#order(b), this.#order(a)) || compare(b.id, a.id)),
   )
 
   /** In the order made by the user. Those pinned since then are first. */
