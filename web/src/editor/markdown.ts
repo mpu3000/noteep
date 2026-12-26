@@ -26,7 +26,7 @@ export interface ListItem {
   attrs?: { checked: boolean }
   content: Block[]
 }
-interface List {
+export interface List {
   type: 'bulletList' | 'orderedList' | 'taskList'
   attrs?: { start: number }
   content: ListItem[]
@@ -395,6 +395,9 @@ const matchFence = (line: string) => /^[ \t]*(`{3,}|~{3,})[^`]*$/.exec(line)?.[1
 const paragraph = (chars: Char[]): Paragraph =>
   chars.length > 0 ? { type: 'paragraph', content: toNodes(chars) } : { type: 'paragraph' }
 
+/** So many blank lines contain an empty paragraph. One of them separates it from what is above. */
+const EMPTY_PARAGRAPH = 3
+
 const parseBlocks = (lines: string[]): Block[] => {
   const blocks: Block[] = []
   let i = 0
@@ -469,9 +472,10 @@ const parseBlocks = (lines: string[]): Block[] => {
             ? { type: 'taskItem', attrs: { checked: marker.checked }, content }
             : { type: 'listItem', content },
         )
-        // A blank line between items does not end the list.
+        // A blank line between items does not end the list, an empty paragraph does.
         let next = i
         while (next < lines.length && isBlank(lines[next])) next++
+        if (next - i >= EMPTY_PARAGRAPH) break
         const following = next < lines.length ? parseMarker(lines[next]!) : null
         if (following?.type === first.type && following.indent === first.indent) i = next
       }
@@ -583,7 +587,9 @@ const writeBlocks = (blocks: Block[], inItem = false): string => {
                 const marker =
                   block.type === 'orderedList' ? `${(block.attrs?.start ?? 1) + at}.` : '-'
                 const box = item.attrs ? (item.attrs.checked ? ' [x]' : ' [ ]') : ''
-                const body = indentLines(writeBlocks(item.content, true), marker.length + 1)
+                // Blank lines at its end would split the list.
+                const text = writeBlocks(item.content, true).replace(/\n+$/, '')
+                const body = indentLines(text, marker.length + 1)
                 return `${marker}${box}${body && !body.startsWith('\n') ? ' ' : ''}${body}`
               })
               .join('\n')

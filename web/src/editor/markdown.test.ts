@@ -5,6 +5,7 @@ import {
   type Block,
   type Doc,
   type InlineNode,
+  type List,
   type Mark,
   type Paragraph,
 } from './markdown.ts'
@@ -76,6 +77,32 @@ describe('supported formatting', () => {
     const original = doc(p('a', br, 'b'), p(), p(), p('c'))
     expect(serializeMarkdown(original)).toBe('a\nb\n\n\n\n\n\nc')
     expect(parseMarkdown(serializeMarkdown(original))).toEqual(original)
+  })
+
+  it('keeps lists apart when there is an empty line between them', () => {
+    for (const type of ['bulletList', 'orderedList', 'taskList'] as const) {
+      const list = (...texts: string[]): Block => ({
+        type,
+        ...(type === 'orderedList' && { attrs: { start: 1 } }),
+        content: texts.map((text) => ({
+          type: type === 'taskList' ? ('taskItem' as const) : ('listItem' as const),
+          ...(type === 'taskList' && { attrs: { checked: false } }),
+          content: [p(text) as Paragraph],
+        })),
+      })
+      for (const gap of [[p()], [p(), p()]]) {
+        const original = doc(list('a', 'b'), ...gap, list('c'), p('end'))
+        expect(parseMarkdown(serializeMarkdown(original))).toEqual(original)
+      }
+      // The same inside an item.
+      const nested = doc(list('a', 'b'))
+      ;(nested.content[0] as List).content[0]!.content.push(list('c'), p(), list('d'))
+      expect(parseMarkdown(serializeMarkdown(nested))).toEqual(nested)
+      // An empty line at the end of an item does not split its list.
+      const loose = doc(list('a', 'b'))
+      ;(loose.content[0] as List).content[0]!.content.push(p(), p())
+      expect(parseMarkdown(serializeMarkdown(loose))).toEqual(doc(list('a', 'b')))
+    }
   })
 })
 
@@ -253,6 +280,7 @@ describe('random input', { timeout: 60_000 }, () => {
         })
       const block = (depth: number): Block => {
         if (next() < 0.1) return { type: 'image', attrs: { src: IMAGE, alt: '' } }
+        if (next() < 0.1) return { type: 'paragraph' }
         if (depth > 2 || next() < 0.5) return { type: 'paragraph', content: inline() }
         const type = pick(['bulletList', 'orderedList', 'taskList'] as const)
         return {
