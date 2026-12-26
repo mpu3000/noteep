@@ -57,6 +57,27 @@
   --on-current: light-dark(#8a3115, #f6c3a9);
 }
 
+[data-accent='clay'] {
+  --accent: light-dark(#b5553c, #f0b7a4);
+  --on-accent: light-dark(#ffffff, #32180f);
+  --current: light-dark(#f8e3db, #4d3027);
+  --on-current: light-dark(#91402a, #f5cbbd);
+}
+
+[data-accent='rust'] {
+  --accent: light-dark(#a84a08, #f5ab72);
+  --on-accent: light-dark(#ffffff, #2e1704);
+  --current: light-dark(#f8dfc9, #4c2b12);
+  --on-current: light-dark(#873a04, #f8c49c);
+}
+
+[data-accent='wine'] {
+  --accent: light-dark(#7e2130, #ec9fa8);
+  --on-accent: light-dark(#ffffff, #350d14);
+  --current: light-dark(#f1d6d9, #4d1c25);
+  --on-current: light-dark(#6c1a28, #f4c0c6);
+}
+
 [data-accent='honey'] {
   --accent: light-dark(#f0b93a, #efc56a);
   --on-accent: light-dark(#2e2106, #2e2106);

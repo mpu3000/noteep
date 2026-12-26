@@ -1,5 +1,17 @@
 // Runs before the first paint, so that a dark page never flashes white.
-const ACCENTS = ['honey', 'butter', 'amber', 'mustard', 'pine', 'ocean', 'indigo', 'plum']
+const ACCENTS = [
+  'clay',
+  'rust',
+  'wine',
+  'honey',
+  'butter',
+  'amber',
+  'mustard',
+  'pine',
+  'ocean',
+  'indigo',
+  'plum',
+]
 
 /** Also called when the choice changes, see `settings.svelte.ts`. */
 globalThis.applyLook = (theme, accent) => {

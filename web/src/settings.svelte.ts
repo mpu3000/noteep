@@ -3,6 +3,9 @@ export type Theme = (typeof THEMES)[number]
 /** The color of the app. */
 export const ACCENTS = [
   'brick',
+  'clay',
+  'rust',
+  'wine',
   'honey',
   'butter',
   'amber',

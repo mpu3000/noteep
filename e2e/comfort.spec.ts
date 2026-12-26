@@ -309,6 +309,9 @@ test('black and the color of the app are kept and readable', async ({ page, app 
     await theme.getByRole('radio', { name }).check()
     for (const accent of [
       'Brick',
+      'Clay',
+      'Rust',
+      'Wine',
       'Honey',
       'Butter',
       'Amber',
