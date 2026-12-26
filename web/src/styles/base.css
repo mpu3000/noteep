@@ -511,7 +511,7 @@ li[data-drag='moved'] {
 .ProseMirror:not(:has(> :not(img, :last-child))) > img + p.is-empty:last-child::before {
   float: left;
   height: 0;
-  color: var(--text-muted);
+  color: var(--placeholder);
   content: attr(data-placeholder);
   pointer-events: none;
 }

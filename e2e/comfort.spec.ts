@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import sharp from 'sharp'
+import { COLORS } from '../shared/types.ts'
 import { close, editor, expect, saved, setup, test } from './app.ts'
 
 const write = async (page: Page, text: string) => {
@@ -266,11 +267,11 @@ test('black is kept and everything is readable', async ({ page, app }) => {
 
   /** Contrast of the text and its background, both as the browser draws them. */
   const contrasts = () =>
-    page.evaluate(() => {
+    page.evaluate((colors) => {
       const canvas = document.createElement('canvas').getContext('2d')!
-      const light = (color: string) => {
+      const light = (...colors: string[]) => {
         // Some colors only darken what is under them.
-        for (const layer of [getComputedStyle(document.body).backgroundColor, color]) {
+        for (const layer of [getComputedStyle(document.body).backgroundColor, ...colors]) {
           canvas.fillStyle = layer
           canvas.fillRect(0, 0, 1, 1)
         }
@@ -283,7 +284,11 @@ test('black is kept and everything is readable', async ({ page, app }) => {
       const probe = document.body.appendChild(document.createElement('span'))
       const value = (name: string) => {
         probe.style.color = `var(${name})`
-        return light(getComputedStyle(probe).color)
+        return getComputedStyle(probe).color
+      }
+      const contrast = (a: string, b: string) => {
+        const [high, low] = [light(value(b), value(a)), light(value(b))].toSorted((x, y) => y - x)
+        return (high! + 0.05) / (low! + 0.05)
       }
       const pairs = [
         ['--text', '--background'],
@@ -296,13 +301,14 @@ test('black is kept and everything is readable', async ({ page, app }) => {
         ['--page', '--danger'],
         ['--danger', '--page'],
         ['--link', '--page'],
-      ].map(([a, b]) => {
-        const [high, low] = [value(a!), value(b!)].toSorted((x, y) => y - x)
-        return [`${a} on ${b}`, (high! + 0.05) / (low! + 0.05)] as const
+      ].map(([a, b]) => [`${a} on ${b}`, contrast(a!, b!)] as const)
+      const notes = colors.map((color) => {
+        probe.dataset.color = color
+        return [`--placeholder on ${color}`, contrast('--placeholder', '--surface')] as const
       })
       probe.remove()
-      return pairs
-    })
+      return [...pairs, ...notes]
+    }, COLORS)
   for (const name of ['Light', 'Black']) {
     await theme.getByRole('radio', { name }).check()
     for (const [pair, contrast] of await contrasts()) {

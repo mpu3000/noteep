@@ -7,6 +7,11 @@
   --surface: var(--page);
   --text: light-dark(#1d2125, #e8eaec);
   --text-muted: light-dark(#52585f, #b4babf);
+  /* In an empty note. As light as it can be while still readable, so that it does not look written. */
+  --placeholder: light-dark(
+    color-mix(in srgb, var(--text) 62%, transparent),
+    color-mix(in srgb, var(--text) 50%, transparent)
+  );
   /* See-through, so that they work on every note color. */
   --border: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%));
   --border-strong: light-dark(rgb(0 0 0 / 36%), rgb(255 255 255 / 36%));
@@ -53,6 +58,10 @@
 
 [data-color='default'] {
   --surface: var(--page);
+}
+
+[data-color]:not([data-color='default']) {
+  --placeholder: color-mix(in srgb, var(--text) 66%, transparent);
 }
 
 [data-color='red'] {
