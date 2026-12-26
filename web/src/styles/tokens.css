@@ -34,6 +34,10 @@
   --search: color-mix(in srgb, var(--hover) 50%, transparent);
   /* For thin lines and icons. A light accent would be lost there. */
   --accent-line: var(--accent);
+  /* The style has its own color of checked boxes, but they can stay black. */
+  --checkbox: var(--accent);
+  --checkbox-line: var(--accent-line);
+  --on-checkbox: var(--on-accent);
   --current: var(--pressed);
   --on-current: var(--text);
   --card-border: var(--border);
@@ -49,12 +53,18 @@
   color-scheme: dark;
 }
 
-/* Cards lie on a background of another color. */
 /* There are no round corners right above a keyboard. */
 :root[data-keyboard] {
   --bottom: 4px;
 }
 
+:root[data-checkboxes='plain'] {
+  --checkbox: var(--text);
+  --checkbox-line: var(--text);
+  --on-checkbox: var(--page);
+}
+
+/* Cards lie on a background of another color. */
 :root[data-look] {
   --background: light-dark(#f3f4f6, #141618);
   --page: light-dark(#ffffff, #1f2224);
@@ -71,7 +81,7 @@
   --on-current: light-dark(#0b4a8c, #b5d6f9);
 }
 
-:root[data-look='yellow'] {
+:root[data-look^='yellow'] {
   --accent: light-dark(#ffd02b, #f7cf4d);
   --on-accent: #2b2100;
   --accent-line: light-dark(#8a6500, #f7cf4d);
@@ -80,12 +90,21 @@
   --focus: light-dark(#8a6500, #f7cf4d);
 }
 
-:root:is([data-look='paper'], [data-look='paperYellow']) {
+:root[data-look='yellowWhite'] {
+  --background: light-dark(#fdfdfc, #141618);
+}
+
+:root[data-look^='paper'] {
   --background: light-dark(#f6f3ee, #181614);
   --page: light-dark(#fffdfa, #24211e);
 }
 
-:root[data-look='paperYellow'] {
+:root:is([data-look='paperWhite'], [data-look='paperYellowWhite']) {
+  --background: light-dark(#fdfcfa, #181614);
+  --page: light-dark(#ffffff, #24211e);
+}
+
+:root[data-look^='paperYellow'] {
   --accent: light-dark(#f0b93a, #efc56a);
   --on-accent: #2e2106;
   --accent-line: light-dark(#80590a, #efc56a);
@@ -94,7 +113,7 @@
   --focus: light-dark(#80590a, #efc56a);
 }
 
-:root[data-look='paper'] {
+:root:is([data-look='paper'], [data-look='paperWhite']) {
   --accent: light-dark(#a03c1c, #f3b08f);
   --on-accent: light-dark(#ffffff, #2f170d);
   --current: light-dark(#f4ddd2, #4a2a1c);

@@ -262,7 +262,8 @@ test('styles and black are kept and readable', async ({ page, app }) => {
   expect(await background('body')).toBe('rgb(0, 0, 0)')
   expect(await background('article')).not.toBe('rgb(0, 0, 0)')
   await menu(page, 'Settings')
-  await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked()
+  const theme = page.getByRole('radiogroup', { name: 'Appearance' })
+  await expect(theme.getByRole('radio', { name: 'Black' })).toBeChecked()
   await expect(page.getByRole('radio', { name: 'Paper', exact: true })).toBeChecked()
 
   /** Contrast of the text and its background, both as the browser draws them. */
@@ -293,6 +294,7 @@ test('styles and black are kept and readable', async ({ page, app }) => {
         ['--text-muted', '--hover'],
         ['--on-accent', '--accent'],
         ['--accent-line', '--page'],
+        ['--on-checkbox', '--checkbox'],
         ['--on-current', '--current'],
         ['--page', '--danger'],
         ['--danger', '--page'],
@@ -304,15 +306,49 @@ test('styles and black are kept and readable', async ({ page, app }) => {
       probe.remove()
       return pairs
     })
-  for (const theme of ['Light', 'Dark', 'Black']) {
-    await page.getByRole('radio', { name: theme }).check()
-    for (const look of ['Default', 'Layers', 'Blue', 'Yellow', 'Paper', 'Paper yellow']) {
+  for (const name of ['Light', 'Dark', 'Black']) {
+    await theme.getByRole('radio', { name }).check()
+    for (const look of [
+      'Default',
+      'Layers',
+      'Blue',
+      'Yellow',
+      'Yellow white',
+      'Paper',
+      'Paper white',
+      'Paper yellow',
+      'Paper yellow white',
+    ]) {
       await page.getByRole('radio', { name: look, exact: true }).check()
       for (const [pair, contrast] of await contrasts()) {
-        expect(contrast, `${pair}, ${theme}, ${look}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast, `${pair}, ${name}, ${look}`).toBeGreaterThanOrEqual(4.5)
       }
     }
   }
+})
+
+test('checked boxes can stay black in every style', async ({ page, app }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await setup(page, app)
+  await page.goto(`${app.url}/#/settings`)
+  const color = () =>
+    page.evaluate(() => {
+      const box = document.body.appendChild(document.createElement('input'))
+      box.type = 'checkbox'
+      box.checked = true
+      box.style.transition = 'none'
+      const { backgroundColor } = getComputedStyle(box)
+      box.remove()
+      return backgroundColor
+    })
+  const black = await color()
+  await page.getByRole('radio', { name: 'Blue', exact: true }).check()
+  expect(await color()).not.toBe(black)
+  await page.getByRole('radiogroup', { name: 'Checked boxes' }).getByLabel('Black').check()
+  expect(await color()).toBe(black)
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Blue', exact: true })).toBeChecked()
+  expect(await color()).toBe(black)
 })
 
 test('animations hold nothing back and leave nothing behind', async ({ page, app }) => {

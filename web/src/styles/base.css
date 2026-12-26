@@ -179,14 +179,14 @@ input[type='checkbox'] {
 
 input[type='checkbox']::after {
   margin: 15%;
-  background: linear-gradient(var(--on-accent), var(--on-accent)) no-repeat 0 0 / 0 100%;
+  background: linear-gradient(var(--on-checkbox), var(--on-checkbox)) no-repeat 0 0 / 0 100%;
   clip-path: polygon(16% 46%, 2% 61%, 38% 94%, 100% 21%, 86% 8%, 37% 65%);
   content: '';
 }
 
 input[type='checkbox']:is(:checked, :indeterminate) {
-  border-color: var(--accent-line);
-  background: var(--accent);
+  border-color: var(--checkbox-line);
+  background: var(--checkbox);
 }
 
 input[type='checkbox']:is(:checked, :indeterminate)::after {

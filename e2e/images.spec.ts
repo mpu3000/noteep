@@ -23,7 +23,9 @@ const stored = async (app: App) => {
 /** Pastes or drops a file the way a browser does it. */
 const give = async (page: Page, type: 'paste' | 'drop', file: { name: string; buffer: Buffer }) =>
   editor(page).evaluate(
-    (element, [type, name, data]) => {
+    async (element, [type, name, data]) => {
+      // The editor learns about a moved cursor a moment later, which nobody is faster than.
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
       const transfer = new DataTransfer()
       const bytes = Uint8Array.from(atob(data!), (char) => char.charCodeAt(0))
       transfer.items.add(new File([bytes], name!))
