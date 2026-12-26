@@ -4,9 +4,10 @@
     trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
     bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
     italic: 'M10 5h7M7 19h7M14 5l-4 14',
+    format: 'M2.5 18.5L8 5l5.5 13.5M4.5 14h7M21 10v8.5M21 14.2a3 3.8 0 1 1-6 0 3 3.8 0 0 1 6 0z',
     link: 'M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-5.5l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 5.5l1-1',
     bulletList: 'M9 6h11M9 12h11M9 18h11M3 6h2M3 12h2M3 18h2',
-    orderedList: 'M10 6h10M10 12h10M10 18h10M4 4.5L5.5 4v5M4 15h3l-3 4h3',
+    orderedList: 'M9 6h11M9 12h11M9 18h11',
     taskList: 'M3 6l2 2 3-4M3 16l2 2 3-4M12 6h9M12 17h9',
     add: 'M12 5v14M5 12h14',
     menu: 'M4 6h16M4 12h16M4 18h16',
@@ -57,6 +58,8 @@
     signOut: 'M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4',
     more: 'M12 5v1.8M12 11.1v1.8M12 17.2V19',
     back: 'M20 12H5M11 6l-6 6 6 6',
+    previous: 'M15 5l-7 7 7 7',
+    next: 'M9 5l7 7-7 7',
     oneColumn: 'M5 4.5h14v6H5zM5 13.5h14v6H5z',
     twoColumns: 'M4 4.5h6.5v15H4zM13.5 4.5H20v15h-6.5z',
     warning: 'M12 4L2.5 20h19zM12 10v5M12 17v1',
@@ -65,6 +68,10 @@
 </script>
 
 <script lang="ts">
+  /** Numbers are too small for a line as thick as the rest. */
+  const NUMBERS =
+    'M3.8 4.9L5 4.3v3.4M3.4 11.3a1.2 1 0 0 1 2.4 0c0 .9-2.4 1.4-2.4 2.4h2.6M3.4 17.1a1.15 .85 0 1 1 1.1 .85a1.25 .9 0 1 1-1.2 1.05'
+
   let { name, filled = false }: { name: IconName; filled?: boolean } = $props()
 </script>
 
@@ -75,6 +82,9 @@
     stroke="currentColor"
     stroke-width="1.8"
   />
+  {#if name === 'orderedList'}
+    <path d={NUMBERS} fill="none" stroke="currentColor" stroke-width="1.15" />
+  {/if}
 </svg>
 
 <style>

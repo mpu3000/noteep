@@ -49,6 +49,14 @@ const findImage = (doc: DocNode, src: string, hint = -1): number | null => {
   return found
 }
 
+export const allImages = (doc: DocNode): OpenedImage[] => {
+  const found: OpenedImage[] = []
+  doc.descendants((node, pos) => {
+    if (isImage(node)) found.push({ src: node.attrs.src, pos })
+  })
+  return found
+}
+
 /** Leaves a place for typing after the last image and puts the cursor behind an image. */
 const continueAfter = (tr: Transaction, imagePos: number) => {
   if (isImage(tr.doc.lastChild)) {

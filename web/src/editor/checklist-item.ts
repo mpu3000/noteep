@@ -1,6 +1,7 @@
 import { TaskItem } from '@tiptap/extension-list'
 import type { ViewMutationRecord } from '@tiptap/pm/view'
 import { t } from '../i18n.ts'
+import { strike } from '../strike.ts'
 
 /**
  * An item with a handle for moving, see `checklist-drag.ts`. Unlike the original one, checking it
@@ -37,6 +38,7 @@ export const ChecklistItem = TaskItem.extend({
           return
         }
         view.dispatch(view.state.tr.setNodeAttribute(pos, 'checked', checkbox.checked))
+        if (checkbox.checked) strike(contentDOM.firstElementChild)
         // With a mouse the next Ctrl+Z belongs to the text. A phone would open the keyboard.
         if (!matchMedia('(pointer: coarse)').matches) view.focus()
       })

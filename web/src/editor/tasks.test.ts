@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from './markdown.ts'
-import { sinkTasks, taskItems, taskText, toggleTask } from './tasks.ts'
+import { settleTasks, taskItems, taskText, toggleTask } from './tasks.ts'
 
 const body = `# kept
 
@@ -38,7 +38,8 @@ describe('checklists on cards', () => {
 
   it('moves items to the end of their own list in the order they were checked', () => {
     const texts = (value: string) => taskItems(parseMarkdown(value)).map(taskText)
-    expect(texts(sinkTasks(body, [1, 0]))).toEqual([
+    const checked = body.replaceAll('[ ]', '[x]')
+    expect(texts(settleTasks(checked, [1, 0]))).toEqual([
       'c',
       'b',
       'nested 1',
@@ -46,7 +47,16 @@ describe('checklists on cards', () => {
       'a',
       'd bold',
     ])
-    expect(texts(sinkTasks(body, [2]))[2]).toBe('nested 2')
-    expect(sinkTasks(body, [])).toBe(body)
+    expect(texts(settleTasks(checked, [2]))[2]).toBe('nested 2')
+    expect(settleTasks(body, [])).toBe(body)
+  })
+
+  it('returns unchecked items above the first checked one', () => {
+    const texts = (body: string) => taskItems(parseMarkdown(body)).map(taskText).join('')
+    const list = '- [ ] a\n- [x] b\n- [x] c\n- [ ] d\n- [ ] e'
+    expect(texts(settleTasks(list, [3]))).toBe('adbce')
+    expect(texts(settleTasks(list, [4, 3]))).toBe('adebc')
+    // Nothing checked is above it.
+    expect(settleTasks(list, [0])).toBe(list)
   })
 })

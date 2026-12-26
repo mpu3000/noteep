@@ -64,7 +64,8 @@
   }
 
   const remove = async ({ id, username: name }: User) => {
-    if (!(await confirmation.ask(t('deleteUserConfirm', { name }), t('deleteAccount')))) return
+    if (!(await confirmation.ask(t('deleteUserConfirm', { name }), t('deleteAccount'), true)))
+      return
     void attempt(async () => {
       await api.deleteUser(id)
       session.notify(t('noticeUserDeleted', { name }))

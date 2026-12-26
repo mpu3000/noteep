@@ -22,7 +22,7 @@ and imports with the `.ts` extension.
 - `server/notes/`: `format.ts` (file format), `store.ts` (all file access), `service.ts` (rules for
   edits), `merge.ts` (three-way merge by lines), `history.ts`, `changes.ts` and
   `live-routes.ts` (tell open pages that something has changed), `looks.ts` (names of colors, labels
-  without a note, icons of labels, layout of cards), `routes.ts`
+  without a note, icons of labels, preferences of a user), `routes.ts`
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
   `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)
@@ -38,10 +38,13 @@ and imports with the `.ts` extension.
   a card shows
 - `web/src/import/`: `takeout.svelte.ts` (ZIP and the import), `keep.ts` (Keep note to Markdown),
   `stable-id.ts` (the same source always gets the same id). `server/export.ts`: ZIP with notes
-- `web/src/search.ts`: search. `diff.ts`: comparison of versions
+- `web/src/search.ts`: search. `diff.ts`: comparison of both sides of a conflict
 - `web/src/masonry.ts`: layout of cards. `reorder.ts`: dragging of pinned ones. `swipe.ts`: menu on a
-  phone
-- `web/src/route.svelte.ts`: current view and open note in the address
+  phone and cards pulled to the left. `long-press.ts`: selection by a finger. `pull-down.ts`: closing of a window by a finger. `pinch.ts`: zoom of an image. `keyboard.svelte.ts`: the part of the page above a keyboard. `move-notes.ts`: archive
+  and trash with undo
+- `web/src/glide.ts` (cards and the open note), `strike.ts`, `motion.ts`: animations
+- `web/src/route.svelte.ts`: current view, open note and layers in the address and history
+- `web/public/theme.js`: theme and style before the first paint, `settings.svelte.ts` calls it too
 - `locales/`: all UI texts
 - `e2e/app.ts`: starts and stops a real server for each test
 
@@ -89,6 +92,9 @@ and imports with the `.ts` extension.
 - Colors come from `tokens.css`, each for light and dark. Text on every note color needs a contrast of
   at least 4.5.
 - One system font. No decorative dots, gradients or other ornaments.
+- Everything that opens above the page registers `route.layer()`, so that the back button closes only it.
+- Animations take at most 200 ms, nothing waits for them and they are off with reduced motion, which the
+  end-to-end tests use.
 - Questions go through `confirmation.ask()`, never through `confirm()` or `alert()` of the browser.
 - Texts go through `t()` and `locales/en.json`.
 - The code, comments and UI are in English.

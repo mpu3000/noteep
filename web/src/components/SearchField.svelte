@@ -66,10 +66,11 @@
     min-width: 0;
     max-width: 560px;
     margin-inline: auto;
-    height: 40px;
+    height: 44px;
     padding-left: 12px;
     border-radius: var(--radius);
-    background: var(--hover);
+    /* Quiet, the field for a new note is more important. */
+    background: var(--search);
     color: var(--text-muted);
   }
   .search:focus-within {
@@ -88,10 +89,9 @@
     text-overflow: ellipsis;
     appearance: none;
   }
-  @media (pointer: coarse) {
-    .search {
-      height: 44px;
-    }
+  input::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
   }
   input::-webkit-search-cancel-button {
     display: none;

@@ -28,7 +28,7 @@
     <button class="primary" onclick={() => session.load()}>{t('tryAgain')}</button>
   </main>
 {:else}
-  <main class="message"><p>{t('loading')}</p></main>
+  <main class="message late"><p>{t('loading')}</p></main>
 {/if}
 
 {#if confirmation.question}<ConfirmDialog question={confirmation.question} />{/if}

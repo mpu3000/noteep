@@ -9,8 +9,10 @@ import { LocalCopy } from './store/local-copy.ts'
 import { NotesStore } from './store/notes.svelte.ts'
 
 const NOTICE_MS = 10_000
+/** Later nobody remembers what Ctrl+Z would undo. */
+const ACTION_MS = 60_000
 /** With a copy of notes here, the app does not wait for the server any longer. */
-const START_TIMEOUT_MS = 2000
+const START_TIMEOUT_MS = 300
 
 type View = 'loading' | 'unreachable' | 'setup' | 'login' | 'newPassword' | 'notes'
 
@@ -86,7 +88,7 @@ class Session {
   async signOut() {
     const saved = await this.notes?.saveEverything()
     if (this.view !== 'notes') return
-    if (saved === false && !(await confirmation.ask(t('logoutUnsaved'), t('logout')))) return
+    if (saved === false && !(await confirmation.ask(t('logoutUnsaved'), t('logout'), true))) return
     try {
       await api.logout()
     } catch {
@@ -114,7 +116,19 @@ class Session {
     clearTimeout(this.#noticeTimer)
     this.notice = text
     this.noticeAction = action
-    this.#noticeTimer = setTimeout(() => (this.notice = ''), NOTICE_MS)
+    this.#noticeTimer = setTimeout(() => {
+      this.notice = ''
+      this.#noticeTimer = setTimeout(() => (this.noticeAction = null), ACTION_MS - NOTICE_MS)
+    }, NOTICE_MS)
+  }
+
+  /** Also works for a while after the message has disappeared. Returns false when there is nothing. */
+  runNoticeAction(): boolean {
+    const action = this.noticeAction
+    if (!action) return false
+    this.notify('')
+    action.run()
+    return true
   }
 
   async #expire() {

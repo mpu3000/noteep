@@ -19,11 +19,11 @@ export const gridOf = (container: HTMLElement): Grid | undefined => grids.get(co
 /**
  * Places children into columns, always under the shortest one, so the order reads left to right.
  * The order in the document stays the same, which keeps keyboard navigation natural.
+ * Runs again when the width of the page changes.
  */
 export const masonry =
-  (twoOnPhone: boolean) =>
+  (twoOnPhone: boolean, _width: number) =>
   (container: HTMLElement): (() => void) => {
-    let frame = 0
     let arranged: HTMLElement[] | null = null
 
     const measure = () => {
@@ -50,7 +50,6 @@ export const masonry =
     }
 
     const layout = () => {
-      frame = 0
       const items = arranged ?? ([...container.children] as HTMLElement[])
       const { columnWidth } = measure()
       for (const item of items) {
@@ -71,14 +70,11 @@ export const masonry =
         layout()
       },
     })
-    const schedule = () => {
-      frame ||= requestAnimationFrame(layout)
-    }
-
-    const sizes = new ResizeObserver(schedule)
+    // Before the browser draws, so the cards never cover each other. The container is not observed,
+    // because its height changes here.
+    const sizes = new ResizeObserver(layout)
     const observeAll = () => {
       sizes.disconnect()
-      sizes.observe(container)
       for (const item of container.children) sizes.observe(item)
     }
     const children = new MutationObserver(() => {
@@ -89,7 +85,6 @@ export const masonry =
     observeAll()
     layout()
     return () => {
-      cancelAnimationFrame(frame)
       sizes.disconnect()
       children.disconnect()
     }

@@ -23,10 +23,12 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Formátování těla: tučné, kurzíva, odkazy, odrážky (i číslované) a checklisty (`- [ ]`). Nic dalšího, žádné tabulky ani nadpisy uvnitř poznámky.
 - Editor je WYSIWYG, ne surový Markdown. Ukládá ale do Markdownu.
 - Editor nesmí nic ztratit: Markdown, který nepodporuje (např. nadpis, tabulka nebo kód z ručně upraveného souboru), nechá beze změny jako obyčejný text. Samotné otevření poznámky nikdy nic neuloží.
-- Obrázky jdou vložit kamkoli do textu: vložením ze schránky, přetažením nebo tlačítkem. Na mobilu to tlačítko nabídne i fotoaparát. Když kliknu na fotku otevře se na fullscreen.
+- Obrázky jdou vložit kamkoli do textu: vložením ze schránky, přetažením nebo tlačítkem. Na mobilu to tlačítko nabídne i fotoaparát. Když kliknu na fotku otevře se na fullscreen. Mezi fotkami poznámky se tam listuje tahem prstu nebo šipkami. Dvěma prsty se zvětší jen fotka, ne celá stránka. Zvětšená se jedním prstem posouvá a na další se přejde až po oddálení. Klepnutí na zvětšenou ji vrátí na celou.
 - Položky checklistu jde v otevřené poznámce přesouvat tažením: na počítači za úchyt, který se objeví po najetí myší, na telefonu po podržení prstu na položce. Při psaní na telefonu má úchyt položka s kurzorem, protože podržení tam vybírá text. Z klávesnice Alt a šipky. Položka se přesouvá v rámci svého seznamu a bere s sebou vnořené.
-- Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu.
+- Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu. Odškrtnutá položka se po stejné době vrátí nad první zaškrtnutou.
 - Otevřená poznámka má formátování nahoře nad textem. Dole je historie a akce s poznámkou (připnout, barva, štítky, archiv, koš).
+- Na telefonu je nahoře Text format, checklist, obrázek, foťák a zavření. Text format na stejném místě ukáže tučné, kurzívu, odkaz a seznamy, takže jsou všechna tlačítka velká. Spodní lišta a plovoucí tlačítka mají odstup od zakulacených rohů a okrajů, které telefon hlásí. Nadpis se posouvá s textem. Dlouhý text se u okrajů ztrácí do ztracena. Nad klávesnicí poznámka zabírá jen viditelnou část, takže horní lišta zůstává na místě a roluje jen text. Spodní lišta a štítky se při psaní na telefonu schovají, aby bylo víc místa.
+- Na dotykové obrazovce jde otevřenou poznámku zavřít tahem dolů za horní lištu. Za text jde táhnout jen v krátké poznámce, která nemá kam rolovat, a jen když se zrovna nepíše. Stránka pod otevřeným oknem se neposouvá. Na počítači je navíc ztmavená a mírně rozmazaná, aby nerušila.
 - Štítek jde z otevřené poznámky odebrat křížkem.
 - Poznámka se ukládá automaticky (debounce zhruba 1 s), tlačítko Uložit není.
 - Otevřená poznámka ukazuje, že se ukládá, a čas posledního uložení. Mimo ni je vidět jen problém s uložením.
@@ -38,8 +40,10 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Kartička ukazuje nadpis, začátek textu, první obrázek jako náhled, štítky a barvu pozadí.
 - Na kartě jsou po najetí myší akce: připnout, barva, štítky, archivovat a smazat. Na dotykových zařízeních jsou jen v otevřené poznámce.
 - Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo.
+- Víc poznámek jde vybrat a změnit najednou (připnout, barva, štítky, archiv, koš): na počítači čtverečkem v rohu karty, `Ctrl` nebo `Shift` a kliknutím, na telefonu podržením karty. Akce jsou po dobu výběru v horní liště a jde je vrátit jedním krokem.
+- Na dotykové obrazovce jde kartu odtáhnout doleva: poznámka se archivuje, nebo smaže. Co z toho se stane, volí uživatel v menu u svého jména a v nastavení, platí to na všech jeho zařízeních.
 - Karta ukazuje asi prvních 10 řádků textu nebo položek. Delší text končí třemi tečkami, u checklistu je pod nimi tlumeně počet skrytých položek („+ 12“). Nic dalšího, celá karta je klikací.
-- Na dotykové obrazovce mají ovládací prvky plochu kolem 44 px, text otevřené poznámky 17 px a karet 16 px (dvě karty vedle sebe 14 px). Odškrtnutí položky nikdy neotevře klávesnici.
+- Na dotykové obrazovce mají ovládací prvky plochu kolem 44 px, text otevřené poznámky 16 px a karet 14 px, i když jsou dvě vedle sebe. Odškrtnutí položky nikdy neotevře klávesnici.
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje.
 - Na telefonu je jedna karta na řádek, ikonou v horní liště jde přepnout na dvě. Volba patří uživateli a platí na všech jeho telefonech. Novou poznámku tam zakládá plovoucí tlačítko.
@@ -52,18 +56,19 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Všechny poznámky (All notes)
 - Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat. Nový štítek jde založit i bez poznámky rovnou v menu: v místě pod štítky se po najetí myší objeví linka s plusem (na telefonu je vidět stále), klepnutí z ní udělá řádek pro psaní. Takový štítek zůstane v menu, dokud ho uživatel nesmaže.
 - Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
+- Hledání a pole pro novou poznámku jsou stejně vysoká a jejich text začíná ve stejném místě. Hledání je jen naznačené, nová poznámka vypadá jako prázdná karta s rámečkem a plusem a je výraznější. Platí to ve všech stylech.
 - Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
 - Štítky a barvy v menu nemají mezinadpisy. Otevřený štítek se upravuje tužkou u nadpisu: nadpis se změní na políčko a vedle něj je výběr ikony a smazání. Okno se všemi štítky není.
 - Barvy: kliknutí na barvu filtruje. Druhé kliknutí na barvu poznámky ji zase odbarví. V menu jsou jen barvy, které nějaká poznámka má, jako jeden řádek malých čtverečků. Paleta je pevná, zhruba 10 barev jako v Keepu, a musí fungovat ve světlém i tmavém režimu.
 - Štítku jde při úpravě vybrat ikonu z pevné sady. Ukazuje se v menu, patří uživateli a platí na všech zařízeních.
 - Barvu jde pojmenovat stejně, tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
 - Archiv a Koš
-- Nastavení a pod ním úplně dole přihlášený uživatel. Klepnutí na něj nabídne vzhled, správu uživatelů (jen adminovi) a odhlášení.
-- Na mobilu se menu skrývá za hamburger. Otevře se i tahem prstu doprava kdekoli na obrazovce a tahem doleva se zavře. Samotný okraj nestačí, telefony ho používají pro krok zpět.
+- Nastavení a pod ním úplně dole přihlášený uživatel. Klepnutí na něj nabídne režim, styl, na dotykové obrazovce akci pro tah karty, správu uživatelů (jen adminovi) a odhlášení.
+- Na mobilu se menu skrývá za hamburger. Otevře se i tahem prstu doprava kdekoli na obrazovce a tahem doleva se zavře. Samotný okraj nestačí, telefony ho používají pro krok zpět. Výjimkou je aplikace na ploše iPhonu, kde se historie nepoužívá a tah od okraje otevře menu.
 
 ### Nastavení
 
-- Pořadí: This device (vzhled, jazyk), Account (odhlášení), Security (heslo, 2FA, ostatní zařízení), Import and export, Server (jen admin). Dole je verze, čas sestavení a odkaz na zdrojový kód.
+- Pořadí: This device (režim, styl, jazyk), Notes (tah karty, přehled zkratek), Account (odhlášení), Security (heslo, 2FA, ostatní zařízení), Import and export, Server (jen admin). Dole je verze, čas sestavení a odkaz na zdrojový kód.
 - Správa uživatelů má vlastní stránku. Akce s účtem jsou v nabídce za třemi tečkami, mazání je poslední a červené.
 - Odhlášení ostatních zařízení chce potvrzení, protože z nich smaže poznámky.
 
@@ -71,7 +76,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 - Archivované poznámky nejsou v hlavním přehledu.
 - Smazaná poznámka jde do koše a po 30 dnech se trvale smaže, včetně svých obrázků a historie.
-- V koši jde poznámku obnovit (Restore) nebo hned trvale smazat (Delete forever, s potvrzením).
+- V koši jde poznámku obnovit (Restore) nebo hned trvale smazat (Delete forever, s potvrzením). Celý koš jde vysypat najednou.
 
 ### Hledání
 
@@ -84,7 +89,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Historie úprav
 
-- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit, porovnat s aktuální (diff) a obnovit. Otevírá se kliknutím na čas uložení v otevřené poznámce. Verze se stejným textem, jako má poznámka teď (typicky ta obnovená), je v seznamu tučně. U ostatních je počet řádků, které by obnovení přidalo a odebralo. Volba mezi porovnáním a prostým zobrazením se pamatuje v zařízení.
+- U každé poznámky je seznam verzí s časem. Verzi jde zobrazit a obnovit. Otevírá se kliknutím na čas uložení v otevřené poznámce. Verze se stejným textem, jako má poznámka teď (typicky ta obnovená), je v seznamu tučně.
 - Obnovení vrátí nadpis, text a obrázky. Barva, štítky a připnutí zůstanou. Nahrazený text se vždy uloží jako další verze, takže jde vrátit i samotné obnovení.
 - Nová verze vznikne nejvýš jednou za minutu úprav, ne při každém auto-save. Ukládá se vždy stav před úpravou.
 - Uchovává se posledních 20 verzí a k tomu poslední verze z každého z 5 předchozích dnů úpravy (obojí lze nastavit proměnnou prostředí).
@@ -96,9 +101,13 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Vzhled
 
-- Světlý a tmavý režim podle systému, s možností přepnout.
+- Světlý a tmavý režim podle systému, s možností přepnout. Navíc režim s černým pozadím pro OLED displeje.
+- Na zkoušku je devět stylů: Default, Layers (karty na šedém pozadí), Blue a Yellow (totéž s modrou nebo žlutou), Paper a Paper yellow (teplé pozadí s cihlovou nebo žlutou) a k Yellow, Paper a Paper yellow ještě verze „white“ se skoro bílým pozadím. V nastavení jde také zvolit, zda mají zaškrtnutá políčka barvu stylu, nebo zůstanou černá. Volba platí pro zařízení. Po vyzkoušení zůstane jeden.
+- Krátké animace: poznámka vyroste ze své karty a vrátí se do ní, karty plynule přejedou na nová místa, zaškrtnutí se nakreslí. Trvají nejvýš 200 ms (přesun položky checklistu 350 ms), nic na ně nečeká a při omezení pohybu v systému jsou vypnuté.
+- Tlačítko Zpět zavře vždy jen to, co je navrchu (okno, menu, výběr, poznámka). Aplikace na ploše iPhonu toto tlačítko nemá, a proto se v ní nedá přecházet mezi stránkami ani tahem prstu. Prázdné místo ukáže velkou ikonu a větu, co v něm bude.
+- Při načtení stránky jsou karty rovnou na svých místech. Prohlížeč si proto pamatuje rozměry obrázků.
 - Responzivní rozvržení: mobil, tablet, desktop.
-- Klávesové zkratky: `c` nová poznámka (mimo textová pole), `Ctrl/Cmd+K` hledání, `Esc` zavřít. `Ctrl+N` použít nejde, prohlížeč ho má vyhrazený pro nové okno.
+- Klávesové zkratky: `c` nová poznámka (mimo textová pole), `Ctrl/Cmd+K` hledání, `Esc` zavřít, `Ctrl/Cmd+Enter` zavřít poznámku při psaní, `Ctrl/Cmd+Z` vrátit archivaci nebo smazání, `?` přehled zkratek. `Ctrl+N` použít nejde, prohlížeč ho má vyhrazený pro nové okno.
 
 * Rozhraní je v angličtině. Všechny texty UI jsou v souborech překladů (např. `locales/en.json`), takže další jazyk jde přidat jen novým souborem, bez zásahu do kódu. Jazyk se volí v nastavení, výchozí podle prohlížeče.
 
@@ -313,7 +322,7 @@ Appka vzniká v šesti fázích. Po každé musí jít spustit přes `docker com
 
 1. **Kostra:** Dockerfile, compose, první admin, přihlášení, vytvoření, úprava a smazání poznámky, zápis do `.md` souborů, mřížka kartiček, editor s formátováním a checklisty. Kvůli bezpečí dat a účtů už i ukládání verzí do historie (bez zobrazení), omezení pokusů o přihlášení, příkaz `reset-password` a denní kopie `app.db`.
 2. **Organizace a obrázky:** obrázky v textu, štítky, barvy, připnutí, archiv, koš, levé menu, tmavý režim, mobilní rozvržení, nastavení s volbou vzhledu a jazyka.
-3. **Hledání a historie:** hledání v prohlížeči bez diakritiky s polem v hlavičce, historie verzí s diffem a obnovou. K tomu drobnosti v UI: plná ikona připnuté poznámky a výběr jazyka schovaný, dokud je jen jeden.
+3. **Hledání a historie:** hledání v prohlížeči bez diakritiky s polem v hlavičce, historie verzí s obnovou. K tomu drobnosti v UI: plná ikona připnuté poznámky a výběr jazyka schovaný, dokud je jen jeden.
 4. **Účty:** správa uživatelů adminem, změna hesla, TOTP 2FA se záložními kódy.
 5. **Import a export:** Google Takeout ZIP, export do ZIPu.
 6. **PWA a offline:** manifest, service worker, IndexedDB, outbox, synchronizace, slučování a označování konfliktů.

@@ -3,13 +3,13 @@
 
   interface Props {
     all: string[]
-    value: string[]
-    onchange: (labels: string[]) => void
+    /** Those that at least one of the notes has. */
+    some: string[]
+    /** Those that all the notes have. */
+    everywhere: string[]
+    onchange: (label: string, on: boolean) => void
   }
-  let { all, value, onchange }: Props = $props()
-
-  const toggle = (label: string) =>
-    onchange(value.includes(label) ? value.filter((item) => item !== label) : [...value, label])
+  let { all, some, everywhere, onchange }: Props = $props()
 </script>
 
 <div class="picker">
@@ -17,18 +17,18 @@
     <div class="list">
       {#each all as label (label)}
         <label>
-          <input type="checkbox" checked={value.includes(label)} onchange={() => toggle(label)} />
+          <input
+            type="checkbox"
+            checked={everywhere.includes(label)}
+            indeterminate={some.includes(label) && !everywhere.includes(label)}
+            onchange={() => onchange(label, !everywhere.includes(label))}
+          />
           <span>{label}</span>
         </label>
       {/each}
     </div>
   {/if}
-  <NewLabel
-    {all}
-    onadd={(label) => {
-      if (!value.includes(label)) onchange([...value, label])
-    }}
-  />
+  <NewLabel {all} onadd={(label) => onchange(label, true)} />
 </div>
 
 <style>
@@ -39,7 +39,7 @@
   }
   .list {
     /* The field for a new one stays in sight. */
-    max-height: min(320px, 45dvh);
+    max-height: min(320px, var(--visible-height, 100dvh) * 0.45);
     margin-bottom: 4px;
     padding-bottom: 4px;
     border-bottom: 1px solid var(--border);
@@ -68,8 +68,12 @@
     height: 18px;
     margin: 0;
     outline: 0;
-    accent-color: var(--text);
     cursor: inherit;
+  }
+  @media (pointer: coarse) and (max-width: 640px) {
+    .picker {
+      width: auto;
+    }
   }
   @media (pointer: coarse) {
     label {

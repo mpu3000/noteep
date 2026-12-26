@@ -56,6 +56,7 @@ test('a checked item is crossed out and moves to the end after three seconds', a
   page,
   app,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await setup(page, app)
   await page.keyboard.press('c')
   await page.getByRole('button', { name: 'Checklist', exact: true }).click()
@@ -72,7 +73,8 @@ test('a checked item is crossed out and moves to the end after three seconds', a
   await page.evaluate(() => {
     const watch = () => {
       if (document.querySelectorAll('.ProseMirror li').length > 0) {
-        const moving = document.getAnimations().length
+        const rows = document.querySelectorAll('.ProseMirror li')
+        const moving = [...rows].flatMap((row) => row.getAnimations()).length
         document.body.dataset.moving = String(
           Math.max(moving, Number(document.body.dataset.moving ?? 0)),
         )
@@ -85,6 +87,12 @@ test('a checked item is crossed out and moves to the end after three seconds', a
   await expect(items.locator('p')).toHaveText(['one', 'two', 'three'])
   await expect(items.locator('p')).toHaveText(['two', 'three', 'one'])
   await expect(page.locator('body')).toHaveAttribute('data-moving', '3')
+
+  // Unchecked again, it returns above the checked ones.
+  await items.nth(1).getByRole('checkbox').check()
+  await expect(items.locator('p')).toHaveText(['two', 'one', 'three'], { timeout: 6000 })
+  await items.nth(2).getByRole('checkbox').uncheck()
+  await expect(items.locator('p')).toHaveText(['two', 'three', 'one'], { timeout: 6000 })
 
   // Closing the note does not wait.
   await items.nth(0).getByRole('checkbox').check()
@@ -111,13 +119,13 @@ test('Markdown the editor does not know is never lost', async ({ page, app }) =>
   await page.reload()
 
   const before = await app.files()
-  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 5, y: 5 } })
+  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 40, y: 4 } })
   await expect(editor(page)).toContainText('# Heading')
   await page.waitForTimeout(1500)
   await close(page)
   expect(await app.files()).toEqual(before)
 
-  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 5, y: 5 } })
+  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 40, y: 4 } })
   await editor(page).press('Control+End')
   await page.keyboard.press('Enter')
   await page.keyboard.type('added')
@@ -145,7 +153,7 @@ test('dangerous content stays harmless', async ({ page, app }) => {
     if (!request.url().startsWith(app.url)) outside.push(request.url())
   })
   await expect(page.getByRole('article')).toContainText('onerror')
-  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 5, y: 5 } })
+  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 40, y: 4 } })
   await expect(editor(page)).toContainText('onerror')
   await expect(page.locator('img, a[href^="javascript"]')).toHaveCount(0)
   expect(await page.evaluate(() => 'hacked' in window)).toBe(false)
@@ -167,7 +175,7 @@ test('a file with damaged frontmatter is shown with a warning, read-only', async
   await app.start()
   await page.reload()
   await expect(page.getByRole('article')).toContainText('damaged frontmatter')
-  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 5, y: 5 } })
+  await page.getByRole('button', { name: /^Open note/ }).click({ position: { x: 40, y: 4 } })
   await expect(page.getByRole('dialog')).toContainText('important text')
   await expect(editor(page)).toHaveCount(0)
   expect(await app.files()).toEqual(before)

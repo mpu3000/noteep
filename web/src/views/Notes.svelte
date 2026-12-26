@@ -1,14 +1,19 @@
 <script lang="ts">
-  import { MediaQuery } from 'svelte/reactivity'
-  import { onMount } from 'svelte'
+  import { MediaQuery, SvelteSet } from 'svelte/reactivity'
+  import { onMount, tick, untrack } from 'svelte'
   import { newId } from '../../../shared/ids.ts'
   import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
-  import Icon from '../components/Icon.svelte'
+  import { errorText } from '../api.ts'
+  import { confirmation } from '../confirm.svelte.ts'
+  import { session } from '../session.svelte.ts'
+  import Icon, { type IconName } from '../components/Icon.svelte'
   import Menu from '../components/Menu.svelte'
+  import NoteActions from '../components/NoteActions.svelte'
   import NoteCard from '../components/NoteCard.svelte'
   import NoteDialog from '../components/NoteDialog.svelte'
   import Notice from '../components/Notice.svelte'
   import SaveStatus from '../components/SaveStatus.svelte'
+  import ShortcutsDialog from '../components/ShortcutsDialog.svelte'
   import SearchField from '../components/SearchField.svelte'
   import UserSettings from '../components/UserSettings.svelte'
   import ViewTitle from '../components/ViewTitle.svelte'
@@ -18,17 +23,24 @@
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import { search, searchWords } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
-  import { swipeMenu } from '../swipe.ts'
+  import { swipeCards, swipeMenu, type SwipedCard } from '../swipe.ts'
+  import { watchCards } from '../glide.ts'
+  import { longPress } from '../long-press.ts'
+  import { moveNotes, type Move } from '../move-notes.ts'
   import Settings from './Settings.svelte'
 
   let { notes }: { notes: NotesStore } = $props()
 
   /** Only for small screens, on a wide one the menu is always there. */
   let menuOpen = $state(false)
+  let shortcutsOpen = $state(false)
+  const twoOnPhone = $derived(notes.preferences.twoOnPhone)
   const phone = new MediaQuery('max-width: 451px')
+  let page: HTMLElement
   let menu: HTMLElement
   let shade: HTMLElement
   let scrollY = $state(0)
+  let width = $state(0)
   /** The field for a new note is out of sight. */
   const scrolled = $derived(scrollY > 80)
   let query = $state('')
@@ -90,15 +102,29 @@
     if (view.name === 'color') return notes.colorName(view.color)
     return ''
   })
-  const emptyText = $derived.by((): TextKey => {
-    if (!notes.loaded) return 'loading'
-    if (isSearching) return 'emptySearch'
-    const { name } = route.view
-    if (name === 'conflicts') return 'emptyConflicts'
-    if (name === 'archive') return 'emptyArchive'
-    if (name === 'trash') return 'emptyTrash'
-    return name === 'notes' ? 'emptyNotes' : 'emptyFilter'
+  const empty = $derived.by((): { icon: IconName; text: string } => {
+    if (isSearching) return { icon: 'search', text: t('emptySearch') }
+    const { view } = route
+    if (view.name === 'conflicts') return { icon: 'check', text: t('emptyConflicts') }
+    if (view.name === 'archive') return { icon: 'archive', text: t('emptyArchive') }
+    if (view.name === 'trash') return { icon: 'trash', text: t('emptyTrash') }
+    if (view.name === 'label') return { icon: notes.labelIcon(view.label), text: t('emptyLabel') }
+    if (view.name === 'color') return { icon: 'color', text: t('emptyColor') }
+    return { icon: 'notes', text: t('emptyNotes') }
   })
+
+  const emptyTrash = async () => {
+    const trashed = notes.all.filter((note) => note.trashedAt)
+    const question = t('emptyTheTrashConfirm', { count: String(trashed.length) })
+    if (!(await confirmation.ask(question, t('emptyTheTrash'), true))) return
+    try {
+      for (const { id } of trashed) await notes.deleteForever(id)
+      // An older offer to undo would not work any more.
+      session.notify(t('noticeTrashEmptied'))
+    } catch (error) {
+      session.notify(`${t('emptyTheTrashFailed')} ${errorText(error)}`)
+    }
+  }
 
   const inSettings = $derived(route.view.name === 'settings' || route.view.name === 'users')
   const canCreate = $derived(
@@ -118,9 +144,77 @@
     if (from !== to) notes.movePinned(list[from]!.id, list[to]!.id, after)
   }
 
+  const selected = new SvelteSet<string>()
+  /** In the order in which they are shown. Some may have been moved elsewhere meanwhile. */
+  const chosen = $derived(
+    shown.flatMap((section) => section.notes).filter((note) => selected.has(note.id)),
+  )
+  const selecting = $derived(chosen.length > 0)
+  /** Where a range selected with Shift starts. */
+  let lastSelected = ''
+  const select = (id: string, on: boolean) => {
+    if (on) selected.add(id)
+    else selected.delete(id)
+    lastSelected = id
+  }
+  const selectBy = (event: MouseEvent, id: string) => {
+    const ids = shown.flatMap((section) => section.notes).map((note) => note.id)
+    const [from, to] = [ids.indexOf(lastSelected), ids.indexOf(id)].toSorted((a, b) => a - b)
+    if (!event.shiftKey || !selecting || from! < 0) return select(id, !selected.has(id))
+    for (const between of ids.slice(from, to! + 1)) {
+      if (!notes.get(between)?.broken) selected.add(between)
+    }
+  }
+  $effect(() => {
+    void hrefTo(route.view)
+    void query
+    void route.noteId
+    selected.clear()
+  })
+  $effect(() => (selecting ? route.layer(() => selected.clear()) : undefined))
+
+  let swiped = $state.raw<SwipedCard | null>(null)
+  const swipeOf = (id: string): Move => {
+    if (notes.preferences.swipeDeletes) return 'delete'
+    return notes.get(id)?.archived ? 'unarchive' : 'archive'
+  }
+  const swipeMove = $derived(swiped && swipeOf(swiped.id))
+  const swiping = {
+    canSwipe: (id: string) => {
+      const note = notes.get(id)
+      return !!note && !note.trashedAt && !note.broken && !selecting && !menuOpen && !route.noteId
+    },
+    onchange: (card: SwipedCard | null) => (swiped = card),
+    ondone: (id: string) => moveNotes(notes, [notes.get(id)!], swipeOf(id)),
+  }
+
+  let previous = { href: '', order: '', noteId: null as string | null }
+  // Runs before the page changes, so that the cards can glide from where they are now.
+  $effect.pre(() => {
+    const now = {
+      href: `${hrefTo(route.view)} ${query}`,
+      order: shown.map(({ title, notes }) => `${title} ${notes.map(({ id }) => id)}`).join(),
+      noteId: route.noteId,
+    }
+    untrack(() => {
+      const { href, order, noteId } = previous
+      previous = now
+      const closed = now.noteId ? null : noteId
+      if (href !== now.href || (order === now.order && !closed) || !page) return
+      const glide = watchCards(page, closed)
+      if (glide) void tick().then(glide)
+    })
+  })
+
+  const onclick = (event: MouseEvent, note: Note) => {
+    const wantsMore = selecting || event.ctrlKey || event.metaKey
+    if (wantsMore && !note.broken) selectBy(event, note.id)
+    else if (!selecting) open(note.id)
+  }
+
   const open = (id: string) => {
     // The list must not change under the cursor later.
-    notes.sinkCheckedTasks(id)
+    notes.settleTasks(id)
     route.open(id)
   }
 
@@ -151,14 +245,31 @@
     scrollTo(0, 0)
   }
 
+  $effect(() => (menuOpen ? route.layer(() => (menuOpen = false)) : undefined))
+
+  // The cards are in their places before this runs.
+  $effect(() => {
+    void hrefTo(route.view)
+    if (notes.loaded) scrollTo(0, route.scroll)
+  })
+
   const onkeydown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') menuOpen = false
-    if (event.key !== 'c' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
+    if (event.key === 'Escape') {
+      menuOpen = false
+      if (!document.querySelector('dialog[open]')) selected.clear()
+    }
     const target = event.target as HTMLElement
-    if (route.noteId || menuOpen || !canCreate) return
-    if (target.closest('input, select, textarea, dialog, [contenteditable], [popover]')) return
+    if (event.altKey || event.repeat) return
+    if (target.closest('input:not([type="checkbox"]), select, textarea, [contenteditable]')) return
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key === 'z' && session.runNoticeAction()) event.preventDefault()
+      return
+    }
+    if (route.noteId || menuOpen || target.closest('dialog, [popover]')) return
+    if (event.key === '?') shortcutsOpen = true
+    else if (event.key === 'c' && canCreate) create()
+    else return
     event.preventDefault()
-    create()
   }
 
   // A file dropped next to the text would otherwise replace the whole page.
@@ -207,17 +318,34 @@
     onfocus={() => (menuOpen = false)}
     oninput={startSearch}
   />
-  {#if !inSettings}
+  {#if !inSettings && notes.loaded}
     <button
       class="icon columns"
-      aria-label={t(notes.twoOnPhone ? 'oneColumn' : 'twoColumns')}
-      title={t(notes.twoOnPhone ? 'oneColumn' : 'twoColumns')}
-      onclick={() => notes.setTwoOnPhone(!notes.twoOnPhone)}
+      aria-label={t(twoOnPhone ? 'oneColumn' : 'twoColumns')}
+      title={t(twoOnPhone ? 'oneColumn' : 'twoColumns')}
+      onclick={() => notes.setPreferences({ twoOnPhone: !twoOnPhone })}
     >
-      <Icon name={notes.twoOnPhone ? 'oneColumn' : 'twoColumns'} />
+      <Icon name={twoOnPhone ? 'oneColumn' : 'twoColumns'} />
     </button>
   {/if}
   <div class="status"><SaveStatus status={notes.status} waiting={notes.waiting} /></div>
+  {#if selecting}
+    <div class="selection" role="toolbar" aria-label={t('selected', { count: chosen.length })}>
+      <button
+        class="icon"
+        aria-label={t('selectNone')}
+        title={t('selectNone')}
+        onclick={() => selected.clear()}
+      >
+        <Icon name="close" />
+      </button>
+      <!-- Next to six buttons there is no room for more. -->
+      <p role="status">
+        {phone.current ? chosen.length : t('selected', { count: chosen.length })}
+      </p>
+      <NoteActions {notes} list={chosen} onmoved={() => selected.clear()} />
+    </div>
+  {/if}
 </header>
 
 <!-- On a small screen it slides over the notes, the bar with its button stays visible. -->
@@ -232,7 +360,25 @@
 ></div>
 
 <main inert={menuOpen}>
-  <div class="page">
+  <div
+    class="page"
+    bind:this={page}
+    bind:clientWidth={width}
+    {@attach swipeCards(swiping)}
+    {@attach longPress(select)}
+  >
+    {#if swiped && swipeMove}
+      <!-- Lies under the card that is being pulled away. -->
+      <div
+        class={['under', swipeMove, { far: swiped.isFar }]}
+        style:top="{swiped.box.top}px"
+        style:left="{swiped.box.left}px"
+        style:width="{swiped.box.width}px"
+        style:height="{swiped.box.height}px"
+      >
+        <Icon name={swipeMove === 'delete' ? 'trash' : swipeMove} />
+      </div>
+    {/if}
     {#if route.view.name === 'users' && notes.user.isAdmin}
       <UserSettings user={notes.user} />
     {:else if inSettings}
@@ -240,7 +386,7 @@
     {:else}
       {#if canCreate && !isSearching}
         <div class="new">
-          <button class="text" onclick={() => create()}>{t('takeNote')}</button>
+          <button class="text" onclick={() => create()}><Icon name="add" />{t('takeNote')}</button>
           <button
             class="icon"
             aria-label={t('newChecklist')}
@@ -257,36 +403,51 @@
         <div class="heading"><h1>{heading}</h1></div>
       {/if}
       {#if route.view.name === 'trash'}
-        <p class="hint">{t('trashHint', { days: TRASH_DAYS })}</p>
+        <div class="hint">
+          <p>{t('trashHint', { days: TRASH_DAYS })}</p>
+          {#if notes.all.some((note) => note.trashedAt)}
+            <button onclick={emptyTrash}>{t('emptyTheTrash')}</button>
+          {/if}
+        </div>
       {/if}
       {#each shown as section (section.title)}
         <section>
           {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
           <div
             class="grid"
-            {@attach masonry(notes.twoOnPhone)}
-            {@attach canReorder(section) && reorder(movePinned)}
+            {@attach masonry(twoOnPhone, width)}
+            {@attach canReorder(section) && reorder(movePinned, () => !selecting)}
           >
             {#each section.notes as note (note.id)}
               <NoteCard
-                narrow={phone.current && notes.twoOnPhone}
+                narrow={phone.current && twoOnPhone}
                 {notes}
                 {note}
                 {words}
                 movable={canReorder(section)}
-                onopen={() => open(note.id)}
+                onopen={(event) => onclick(event, note)}
+                onselect={note.broken ? undefined : (event) => selectBy(event, note.id)}
+                selected={selected.has(note.id)}
+                {selecting}
               />
             {/each}
           </div>
         </section>
       {:else}
-        <p class="empty">{t(emptyText)}</p>
+        {#if notes.loaded}
+          <div class="empty">
+            <Icon name={empty.icon} />
+            <p>{empty.text}</p>
+          </div>
+        {:else}
+          <p class="empty late">{t('loading')}</p>
+        {/if}
       {/each}
     {/if}
   </div>
 </main>
 
-{#if canCreate && !menuOpen}
+{#if canCreate && !menuOpen && !selecting}
   <button
     class={['primary add', { scrolled }]}
     aria-label={t('takeNote')}
@@ -310,20 +471,62 @@
   <NoteDialog {notes} id={route.noteId} {initialMeta} {checklist} onclose={() => route.close()} />
 {/if}
 
+{#if shortcutsOpen}<ShortcutsDialog onclose={() => (shortcutsOpen = false)} />{/if}
+
 {#if !route.noteId}<div class={{ raised: canCreate }}><Notice /></div>{/if}
 
 <style>
   header {
-    position: sticky;
+    /* As firmly in its place as the menu. A page pulled over its end would take a sticky one along. */
+    position: fixed;
     top: 0;
+    right: 0;
+    left: 0;
     z-index: 5;
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 56px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    height: var(--header);
+    padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) 0
+      calc(16px + env(safe-area-inset-left));
+    border-bottom: 1px solid var(--bar-border);
+    background: var(--background);
+  }
+  .selection {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: env(safe-area-inset-top) calc(8px + env(safe-area-inset-right)) 0
+      calc(8px + env(safe-area-inset-left));
+    background: var(--background);
+  }
+  .selection p {
+    flex: 1;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .under {
+    position: fixed;
+    display: grid;
+    align-items: center;
+    justify-items: end;
+    padding-right: 16px;
+    border-radius: var(--radius);
+    background: var(--pressed);
+    color: var(--text-muted);
+  }
+  .under.far {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .under.delete.far {
+    background: var(--danger);
+    color: var(--page);
   }
   .name {
     /* With the padding and the gap as wide as the menu, so the search is above the middle of notes. */
@@ -358,7 +561,7 @@
       right: 0;
       left: 0;
       padding: 0 16px;
-      background: var(--surface);
+      background: var(--background);
     }
   }
   @media (max-width: 899px) {
@@ -368,7 +571,7 @@
   }
   @media (min-width: 900px) {
     header {
-      padding-right: 0;
+      padding-right: env(safe-area-inset-right);
     }
     .status {
       margin-left: 248px;
@@ -377,17 +580,19 @@
   }
   aside {
     position: fixed;
-    top: 56px;
+    top: var(--header);
     bottom: 0;
     left: 0;
-    width: 248px;
-    border-right: 1px solid var(--border);
-    background: var(--surface);
+    box-sizing: content-box;
+    width: 247px;
+    padding-left: env(safe-area-inset-left);
+    border-right: 1px solid var(--bar-border);
+    background: var(--background);
     overflow-y: auto;
   }
   .shade {
     position: fixed;
-    inset: 56px 0 0;
+    inset: var(--header) 0 0;
     z-index: 3;
     background: rgb(0 0 0 / 45%);
     opacity: 0;
@@ -430,7 +635,7 @@
     }
   }
   main {
-    padding: 24px 16px 96px;
+    padding: calc(var(--header) + 24px) 16px calc(96px + env(safe-area-inset-bottom));
   }
   .page {
     max-width: 1600px;
@@ -452,15 +657,27 @@
     display: flex;
     align-items: center;
     max-width: 560px;
-    margin: 0 auto 32px;
-    padding-right: 6px;
+    height: 44px;
+    margin: 0 auto 28px;
+    padding-right: 3px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
-    color: var(--text-muted);
+    background: var(--page);
+    box-shadow: var(--card-shadow);
+    font-weight: 500;
+  }
+  .new .text :global(svg) {
+    color: var(--accent-line);
   }
   .new .text {
+    display: flex;
     flex: 1;
-    padding: 12px 16px;
+    align-items: center;
+    align-self: stretch;
+    /* The icon and the text are right under those in the search. */
+    gap: 10px;
+    min-height: 0;
+    padding: 0 10px;
     text-align: left;
     cursor: text;
   }
@@ -469,8 +686,8 @@
   }
   .add {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(8px + var(--bottom));
     z-index: 2;
     display: grid;
     place-items: center;
@@ -479,12 +696,12 @@
     padding: 0;
   }
   .primary.add:hover {
-    background: var(--text);
+    background: var(--accent);
   }
   .checklist,
   .checklist:hover {
-    right: 80px;
-    bottom: 20px;
+    right: calc(80px + env(safe-area-inset-right));
+    bottom: calc(12px + var(--bottom));
     width: 48px;
     height: 48px;
     border-color: var(--border-strong);
@@ -493,7 +710,20 @@
   /* A wide screen has the field above the notes and needs the buttons only below it. */
   @media (min-width: 900px) {
     .add:not(.scrolled) {
-      display: none;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(12px) scale(0.9);
+    }
+  }
+  @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+    /* Hidden only at the end, so that they are seen leaving too. */
+    .add {
+      transition:
+        background-color 120ms,
+        scale 120ms,
+        opacity 160ms ease-out,
+        transform 160ms ease-out,
+        visibility 160ms;
     }
   }
   @media (max-width: 899px) {
@@ -501,7 +731,7 @@
       display: none;
     }
     .raised {
-      --notice-bottom: 84px;
+      --notice-bottom: calc(76px + var(--bottom));
     }
   }
   .heading {
@@ -519,8 +749,16 @@
     overflow-wrap: anywhere;
   }
   .hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
     margin-bottom: 16px;
     color: var(--text-muted);
+  }
+  .hint button {
+    border-color: var(--border-strong);
+    color: var(--text);
   }
   section + section {
     margin-top: 32px;
@@ -541,6 +779,9 @@
   .grid:global([data-dragging]) > :global(*) {
     pointer-events: none;
   }
+  .grid > :global([data-swiped]) {
+    z-index: 2;
+  }
   .grid > :global([data-dragged]) {
     z-index: 2;
     box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
@@ -557,8 +798,19 @@
     }
   }
   .empty {
-    padding: 48px 0;
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    padding-top: 12vh;
     color: var(--text-muted);
     text-align: center;
+  }
+  .empty :global(svg) {
+    width: 72px;
+    height: 72px;
+    opacity: 0.5;
+  }
+  .empty :global(svg path) {
+    stroke-width: 1.2;
   }
 </style>

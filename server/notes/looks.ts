@@ -1,7 +1,7 @@
-import type { Color, ColorNames, LabelIcon } from '../../shared/types.ts'
+import type { Color, ColorNames, LabelIcon, Preferences } from '../../shared/types.ts'
 import type { AppDb } from '../db/app-db.ts'
 
-/** Names of colors, labels, their icons and the layout of cards. They belong to the user, not to any note. */
+/** Names of colors, labels, their icons and preferences. They belong to the user, not to any note. */
 export class LookStore {
   readonly #db: AppDb
 
@@ -27,18 +27,21 @@ export class LookStore {
     }
   }
 
-  /** Two narrow cards in a row on a phone instead of one. */
-  twoOnPhone(userId: string): boolean {
-    return (
-      this.#db
-        .prepare<[string], number>('SELECT two_on_phone FROM users WHERE id = ?')
-        .pluck()
-        .get(userId) === 1
-    )
+  preferences(userId: string): Preferences {
+    const row = this.#db
+      .prepare<[string], { two_on_phone: number; swipe_deletes: number }>(
+        'SELECT two_on_phone, swipe_deletes FROM users WHERE id = ?',
+      )
+      .get(userId)
+    return { twoOnPhone: row?.two_on_phone === 1, swipeDeletes: row?.swipe_deletes === 1 }
   }
 
-  setTwoOnPhone(userId: string, on: boolean): void {
-    this.#db.prepare('UPDATE users SET two_on_phone = ? WHERE id = ?').run(on ? 1 : 0, userId)
+  /** Changes only those that are given. */
+  setPreferences(userId: string, change: Partial<Preferences>): void {
+    const { twoOnPhone, swipeDeletes } = { ...this.preferences(userId), ...change }
+    this.#db
+      .prepare('UPDATE users SET two_on_phone = ?, swipe_deletes = ? WHERE id = ?')
+      .run(twoOnPhone ? 1 : 0, swipeDeletes ? 1 : 0, userId)
   }
 
   /** Labels that exist even when no note has them. */

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { closeAround } from '../close-around.ts'
   import { onMount, type Snippet } from 'svelte'
   import { t } from '../i18n.ts'
+  import { route } from '../route.svelte.ts'
 
   interface Props {
     title: string
@@ -29,6 +31,7 @@
   let error = $state('')
   let busy = $state(false)
 
+  onMount(() => route.layer(() => (important ? false : dialog.close())))
   onMount(() => {
     const before = document.activeElement
     dialog.showModal()
@@ -46,9 +49,9 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
+  {@attach closeAround(() => important || dialog.close())}
   aria-labelledby={id}
   {onclose}
   onkeydown={(event) => {
@@ -57,9 +60,6 @@
   }}
   oncancel={(event) => {
     if (important) event.preventDefault()
-  }}
-  onmousedown={(event) => {
-    if (event.target === dialog && !important) dialog.close()
   }}
 >
   <form onsubmit={submit}>
@@ -81,14 +81,6 @@
     width: min(400px, calc(100vw - 32px));
     max-height: calc(100dvh - 32px);
     margin: auto;
-    padding: 0;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 45%);
   }
   form {
     display: grid;
@@ -111,8 +103,5 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
-  }
-  .buttons .primary {
-    padding: 7px 14px;
   }
 </style>

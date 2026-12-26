@@ -92,8 +92,12 @@ test('on a phone the search is in the header and a problem still shows', async (
   await page.setViewportSize({ width: 360, height: 700 })
   await setup(page, app)
   await expect(field(page)).toBeInViewport()
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth)
-  expect(wide).toBe(360)
+  // Nothing is wider than the page.
+  const extra = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement
+    return scrollWidth - clientWidth
+  })
+  expect(extra).toBeLessThanOrEqual(0)
   await page.getByRole('button', { name: 'Take a note…' }).click()
   await app.stop()
   await page.keyboard.type('text')
@@ -125,7 +129,7 @@ test('found words are highlighted on cards, not in the open note', async ({ page
   const files = [...(await app.files()).values()].join()
   expect(files).toContain('- [x] sýr niva')
 
-  await long.getByRole('button', { name: 'Long' }).click()
+  await long.getByRole('button', { name: 'Open note Long' }).click()
   await expect(page.getByRole('dialog')).toContainText('sýr niva')
   await expect(page.getByRole('dialog').locator('mark')).toHaveCount(0)
 })

@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { closeAround } from '../close-around.ts'
+  import { pullDown } from '../pull-down.ts'
   import { onMount } from 'svelte'
   import type { Note, Resolution, Version } from '../../../shared/types.ts'
   import { api, ApiError, errorText } from '../api.ts'
   import { diffNotes } from '../diff.ts'
   import { formatDayTime, t } from '../i18n.ts'
+  import { route } from '../route.svelte.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Icon from './Icon.svelte'
@@ -65,22 +68,22 @@
     onclose()
   }
 
+  onMount(() => route.layer(onclose))
   onMount(() => {
     dialog.showModal()
     void load()
   })
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
+  class="window"
   bind:this={dialog}
+  {@attach closeAround(onclose)}
+  {@attach pullDown(onclose)}
   aria-labelledby="conflict"
   oncancel={(event) => {
     event.preventDefault()
     onclose()
-  }}
-  onclick={(event) => {
-    if (event.target === dialog) onclose()
   }}
 >
   <div class="content">
@@ -138,18 +141,7 @@
 
 <style>
   dialog {
-    width: min(960px, calc(100vw - 32px));
-    max-width: none;
-    max-height: 84dvh;
-    margin: 8dvh auto auto;
-    padding: 0;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 45%);
+    --width: 960px;
   }
   .content {
     display: flex;
@@ -247,15 +239,7 @@
   .bottom:empty {
     display: none;
   }
-  @media (max-width: 599px) {
-    dialog {
-      width: 100vw;
-      height: 100dvh;
-      max-height: none;
-      margin: 0;
-      border: 0;
-      border-radius: 0;
-    }
+  @media (max-width: 640px) {
     .content {
       height: 100%;
     }
@@ -269,6 +253,7 @@
     }
     .bottom {
       justify-content: stretch;
+      padding-bottom: calc(4px + var(--bottom));
       margin-top: auto;
     }
     .bottom button {

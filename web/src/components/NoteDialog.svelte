@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { closeAround } from '../close-around.ts'
+  import { pullDown } from '../pull-down.ts'
   import { onMount, untrack } from 'svelte'
   import type { AttachmentRef } from '../../../shared/attachments.ts'
   import { MAX_TITLE_LENGTH, type NoteMeta } from '../../../shared/types.ts'
   import { normalizeTitle } from '../../../shared/normalize.ts'
   import Editor from '../editor/Editor.svelte'
   import { errorText } from '../api.ts'
+  import { growFromCard } from '../glide.ts'
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
@@ -73,6 +76,7 @@
 
   onMount(() => {
     dialog.showModal()
+    growFromCard(dialog, id)
     // Reading a note must not open the keyboard on a phone.
     if (!isNew) dialog.focus()
     else if (checklist) editor?.startChecklist()
@@ -88,7 +92,7 @@
   </button>
 {/snippet}
 
-{#snippet heading()}
+{#snippet banner()}
   {#if note?.conflict && editable}
     <div class="conflict" role="status">
       <Icon name="warning" />
@@ -96,6 +100,9 @@
       <button onclick={() => (conflictOpen = true)}>{t('conflictCompare')}</button>
     </div>
   {/if}
+{/snippet}
+
+{#snippet heading()}
   <input
     class="title"
     placeholder={t('titlePlaceholder')}
@@ -104,14 +111,28 @@
     readonly={!editable}
     bind:value={title}
     oninput={change}
+    onkeydown={(event) => {
+      if (event.isComposing || !['Enter', 'ArrowDown'].includes(event.key)) return
+      event.preventDefault()
+      editor?.focusStart()
+    }}
   />
 {/snippet}
 
 <dialog
+  class="window note"
   bind:this={dialog}
+  {@attach closeAround(onclose)}
+  {@attach pullDown(onclose)}
   tabindex="-1"
   data-color={note?.color ?? initialMeta?.color ?? 'default'}
   aria-label={t('noteDialog')}
+  onkeydowncapture={(event) => {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    onclose()
+  }}
   oncancel={(event) => {
     event.preventDefault()
     onclose()
@@ -121,9 +142,6 @@
     if (event.key !== 'Escape' || event.isComposing) return
     event.preventDefault()
     onclose()
-  }}
-  onclick={(event) => {
-    if (event.target === dialog) onclose()
   }}
 >
   <div class="content">
@@ -142,6 +160,7 @@
         noteId={id}
         {editable}
         {close}
+        {banner}
         {heading}
         labels={note?.labels ?? initialMeta?.labels ?? []}
         onremovelabel={note ? removeLabel : undefined}
@@ -154,7 +173,7 @@
         }}
       />
     {/if}
-    <div class="bottom">
+    <div class={['bottom', { empty: !note }]}>
       <div class="status">
         {#if note && !note.broken && !note.trashedAt}
           <button class="history" title={t('history')} onclick={() => (historyOpen = true)}>
@@ -165,7 +184,7 @@
           <SaveStatus status={notes.status} waiting={notes.waiting} savedAt={note?.updated} />
         {/if}
       </div>
-      {#if note && !note.broken}<NoteActions {notes} {note} onmoved={onclose} />{/if}
+      {#if note && !note.broken}<NoteActions {notes} list={[note]} onmoved={onclose} />{/if}
     </div>
   </div>
   <Notice />
@@ -180,22 +199,10 @@
 
 <style>
   dialog {
-    width: min(640px, calc(100vw - 32px));
-    max-width: none;
-    max-height: 84dvh;
-    /* Fixed at the top, so a growing note does not move the text that is being written. */
-    margin: 8dvh auto auto;
-    padding: 0;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
+    --width: 640px;
   }
   dialog:focus {
     outline: 0;
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 45%);
   }
   .content {
     display: flex;
@@ -207,11 +214,27 @@
     padding: 6px 8px 0;
   }
   .bottom {
+    /* A finger on it must not move the page above a keyboard. */
+    touch-action: pinch-zoom;
     display: flex;
     flex: none;
     align-items: center;
     padding: 6px 8px 6px 20px;
     border-top: 1px solid var(--border);
+  }
+  /* A new note has no actions yet. The window must not jump when they appear. */
+  .empty {
+    border-color: transparent;
+  }
+  .bottom::before {
+    height: 38px;
+    content: '';
+  }
+  /* Above a keyboard there is little space, so while writing all of it is for the text. */
+  :global([data-keyboard])
+    .content:has(:global(.ProseMirror:focus), .title:focus)
+    :is(.bottom, :global(.labels)) {
+    display: none;
   }
   .status {
     flex: 1;
@@ -249,6 +272,11 @@
     padding: 12px 20px 4px;
     border: 0;
     outline: 0;
+    /* The text scrolls under it. */
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
     font-size: 20px;
     font-weight: 700;
   }
@@ -268,22 +296,27 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  @media (pointer: coarse) {
+    .bottom::before {
+      height: 44px;
+    }
+    /* A small screen is needed for the text. */
+    .title {
+      position: static;
+      padding: 18px 20px 0;
+      font-size: 19px;
+    }
+  }
   @media (max-width: 640px) {
     dialog {
-      width: 100vw;
-      height: 100dvh;
-      max-height: none;
-      margin: 0;
-      border: 0;
-      border-radius: 0;
       /* Above the bar with actions. */
-      --notice-bottom: 64px;
+      --notice-bottom: calc(60px + var(--bottom));
     }
     .content {
       height: 100%;
     }
     .bottom {
-      padding: 3px 6px 3px 16px;
+      padding: 4px 10px var(--bottom) 20px;
     }
   }
 </style>

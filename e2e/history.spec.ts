@@ -23,7 +23,7 @@ const write = async (page: Page, app: App, id: string, bodies: string[]) => {
   await page.getByRole('article').getByRole('button', { name: 'Trip' }).click()
 }
 
-test('an older version can be compared and restored with its image', async ({ page, app }) => {
+test('an older version can be shown and restored with its image', async ({ page, app }) => {
   await setup(page, app)
   const id = newId()
   const ref = { noteId: id, file: newAttachmentFile() }
@@ -37,12 +37,9 @@ test('an older version can be compared and restored with its image', async ({ pa
   await openHistory(page)
   const dialog = history(page)
   await expect(dialog.getByRole('listitem').getByRole('button')).toHaveCount(1)
-  await expect(dialog.locator('.added')).toHaveCount(2)
-  await expect(dialog.locator('.added').first()).toContainText('food')
-  await expect(dialog.locator('.removed')).toHaveText(/−\s*map/)
+  await expect(dialog.getByText('food')).toBeVisible()
   const loaded = (img: HTMLImageElement) => img.naturalWidth
   await expect.poll(() => dialog.locator('img').evaluate(loaded)).toBe(60)
-  await dialog.getByLabel('Compare with the current note').uncheck()
   await expect(dialog.getByText('map')).toHaveCount(0)
   await expect(dialog.getByText('tent')).toBeVisible()
 
@@ -63,13 +60,9 @@ test('an older version can be compared and restored with its image', async ({ pa
 
   // The replaced text is now the newest version.
   await openHistory(page)
-  // The choice from the first time is still there.
-  const compare = dialog.getByLabel('Compare with the current note')
-  await expect(compare).not.toBeChecked()
-  await compare.check()
   await expect(dialog.getByRole('listitem').getByRole('button')).toHaveCount(4)
-  await expect(dialog.getByRole('listitem').first()).toHaveText(/^Today .*\+1\s*−2$/)
-  await expect(dialog.locator('.added')).toHaveText(/\+\s*map/)
+  await expect(dialog.getByRole('listitem').first()).toHaveText(/^Today [\d:]+ [AP]M$/)
+  await expect(dialog.getByText('map')).toBeVisible()
   // The one that was restored stands out.
   const versions = dialog.getByRole('listitem').getByRole('button')
   await expect(versions.nth(0)).not.toHaveCSS('font-weight', '700')
@@ -88,14 +81,15 @@ test('closing versions keeps the note open and unsaved text is saved first', asy
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' and more')
   await openHistory(page)
-  await expect(history(page).locator('.removed')).toContainText('two and more')
+  await expect(history(page).getByText('one', { exact: true })).toBeVisible()
   await saved(page)
+  expect(await app.onlyBody()).toBe('two and more\n')
   await page.keyboard.press('Escape')
   await expect(history(page)).toHaveCount(0)
   await expect(editor(page)).toHaveText('two and more')
 
   await openHistory(page)
-  await expect(history(page).locator('.added')).toContainText('one')
+  await expect(history(page).getByText('one', { exact: true })).toBeVisible()
   await app.stop()
   await history(page).getByRole('button', { name: 'Restore this version' }).click()
   await expect(history(page).getByRole('alert')).toContainText('Cannot reach the server')

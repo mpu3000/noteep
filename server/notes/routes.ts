@@ -122,7 +122,7 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
       colorNames: looks.colorNames(id),
       labelIcons: looks.labelIcons(id),
       keptLabels: looks.keptLabels(id),
-      twoOnPhone: looks.twoOnPhone(id),
+      preferences: looks.preferences(id),
     })
   })
 
@@ -173,12 +173,14 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
   )
 
   app.put(
-    '/two-on-phone',
+    '/preferences',
     bodyLimit({ maxSize: 10_000, onError: (c) => fail(c, 413, 'too_large') }),
     async (c) => {
-      const { on } = (await readJson(c)) ?? {}
-      if (typeof on !== 'boolean') return fail(c, 400, 'bad_request')
-      looks.setTwoOnPhone(c.get('user').id, on)
+      const change = Object.entries((await readJson(c)) ?? {})
+      const isValid = ([name, value]: [string, unknown]) =>
+        ['twoOnPhone', 'swipeDeletes'].includes(name) && typeof value === 'boolean'
+      if (change.length === 0 || !change.every(isValid)) return fail(c, 400, 'bad_request')
+      looks.setPreferences(c.get('user').id, Object.fromEntries(change))
       notes.changes.notify(c.get('user').id)
       return c.body(null, 204)
     },

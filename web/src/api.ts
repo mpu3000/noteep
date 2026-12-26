@@ -9,6 +9,7 @@ import {
   type LabelIcon,
   type NewTwoFactorResponse,
   type Note,
+  type Preferences,
   type PutNoteRequest,
   type Resolution,
   type SessionResponse,
@@ -103,7 +104,8 @@ const apiOf = (owner: Owner) => ({
     request<void>(owner, 'PUT', '/label-icons', { label, icon }),
   keepLabel: (label: string, keep: boolean) =>
     request<void>(owner, 'PUT', '/kept-labels', { label, keep }),
-  setTwoOnPhone: (on: boolean) => request<void>(owner, 'PUT', '/two-on-phone', { on }),
+  setPreferences: (change: Partial<Preferences>) =>
+    request<void>(owner, 'PUT', '/preferences', change),
   putNote: (id: string, body: PutNoteRequest, keepalive = false) =>
     request<Note>(owner, 'PUT', `/notes/${id}`, body, keepalive),
   deleteNote: (id: string) => request<void>(owner, 'DELETE', `/notes/${id}`),

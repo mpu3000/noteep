@@ -2,6 +2,8 @@
   import { Editor } from '@tiptap/core'
   import { TextSelection } from '@tiptap/pm/state'
   import { onMount, tick, untrack, type Snippet } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
+  import { fly } from 'svelte/transition'
   import { attachmentPath, type AttachmentRef } from '../../../shared/attachments.ts'
   import { normalizeBody } from '../../../shared/normalize.ts'
   import type { IconName } from '../components/Icon.svelte'
@@ -9,9 +11,11 @@
   import Labels from '../components/Labels.svelte'
   import ImageViewer from '../components/ImageViewer.svelte'
   import { t } from '../i18n.ts'
-  import { sinkCheckedItems } from './checklist-sink.ts'
+  import { duration } from '../motion.ts'
+  import { settleItems } from './checklist-sink.ts'
   import { extensions } from './extensions.ts'
   import {
+    allImages,
     foreignImages,
     insertImages,
     leaveImage,
@@ -36,7 +40,9 @@
     onremovelabel?: ((label: string) => void) | undefined
     /** Next to the tools. */
     close: Snippet
-    /** Between the tools and the text. */
+    /** Between the tools and the text, always visible. */
+    banner: Snippet
+    /** Right above the text. */
     heading: Snippet
   }
   let {
@@ -50,10 +56,14 @@
     onlate,
     onremovelabel,
     close,
+    banner,
     heading,
   }: Props = $props()
 
+  const SCROLL_SPACE = { top: 56, right: 0, bottom: 40, left: 0 }
+
   let element: HTMLElement
+  let scroller: HTMLElement
   let editor = $state.raw<Editor>()
   /** The text the editor holds. It is saved only after the user changes something. */
   let current = ''
@@ -65,10 +75,22 @@
     orderedList: false,
     taskList: false,
   })
+  /** On a phone the tools for text take the place of the others, so that all of them can be big. */
+  const phone = new MediaQuery('(pointer: coarse) and (max-width: 640px)')
+  let formatting = $state(false)
+  /** When the note opens, the tools are simply there. */
+  let switched = false
+  const slide = (index: number) => ({
+    // Text tools come out of the button that shows them, the others return from the other side.
+    x: formatting ? -20 : 20,
+    duration: switched ? duration(140) : 0,
+    delay: switched ? duration(index * 15) : 0,
+  })
   let linkOpen = $state(false)
   let linkUrl = $state('')
   let linkError = $state(false)
-  let opened = $state.raw<OpenedImage | null>(null)
+  /** Images in the viewer, all of the note. */
+  let opened = $state.raw<{ images: OpenedImage[]; start: number } | null>(null)
   let files = $state<FileList>()
   const copying = new Set<string>()
 
@@ -130,11 +152,16 @@
     current = body
     const created = new Editor({
       element,
-      extensions: extensions({ onOpen: (image) => (opened = image), onFiles: insertFiles }),
+      extensions: extensions({ onOpen: openImage, onFiles: insertFiles }),
       editable: untrack(() => editable),
       content: open(body),
       injectCSS: false,
-      editorProps: { attributes: { class: 'note-text', 'aria-label': t('bodyPlaceholder') } },
+      editorProps: {
+        attributes: { class: 'note-text', 'aria-label': t('bodyPlaceholder') },
+        // The line that is being written is never in the faded edge.
+        scrollThreshold: SCROLL_SPACE,
+        scrollMargin: SCROLL_SPACE,
+      },
       onUpdate: ({ editor }) => {
         current = serializeMarkdown(editor.getJSON() as Doc)
         onchange(current)
@@ -154,7 +181,7 @@
     }
     editor = created
     return () => {
-      sinkCheckedItems(created.view)
+      settleItems(created.view)
       created.destroy()
     }
   })
@@ -164,6 +191,31 @@
     if (editor && normalizeBody(body) !== normalizeBody(current)) {
       current = body
       replaceContent(editor, open(body))
+    }
+  })
+
+  $effect(() => {
+    if (!editor) return
+    const { view } = editor
+    let height = scroller.clientHeight
+    let timer: ReturnType<typeof setTimeout>
+    const showCursor = () => {
+      if (view.hasFocus()) view.dispatch(view.state.tr.scrollIntoView())
+    }
+    // A keyboard has just opened over the line that is being written.
+    const size = new ResizeObserver(() => {
+      const isSmaller = scroller.clientHeight < height
+      height = scroller.clientHeight
+      if (!isSmaller) return
+      showCursor()
+      // The editor learns about the place that was touched a moment later.
+      clearTimeout(timer)
+      timer = setTimeout(showCursor, 100)
+    })
+    size.observe(scroller)
+    return () => {
+      size.disconnect()
+      clearTimeout(timer)
     }
   })
 
@@ -178,8 +230,12 @@
     untrack(() => void insertFiles(list, editor!.state.selection.to))
   })
 
-  const closeImage = (remove: boolean) => {
-    const image = opened!
+  const openImage = ({ pos }: OpenedImage) => {
+    const images = allImages(editor!.state.doc)
+    opened = { images, start: images.findIndex((image) => image.pos === pos) }
+  }
+
+  const closeImage = (image: OpenedImage, remove: boolean) => {
     opened = null
     if (!editable) return
     if (remove) removeImage(editor!.view, image)
@@ -190,6 +246,13 @@
 
   /** Focuses at once. The built-in command waits for a frame and fast typing would get lost. */
   export const focus = () => editor?.view.focus()
+
+  /** From the title to the first line. */
+  export const focusStart = () => {
+    const { state, dispatch } = editor!.view
+    dispatch(state.tr.setSelection(TextSelection.atStart(state.doc)).scrollIntoView())
+    focus()
+  }
 
   /** Prepares the first item. Until something is written, there is nothing to save. */
   export const startChecklist = () => {
@@ -239,18 +302,32 @@
   }
 
   type Tool = { name: IconName & keyof typeof active; run: () => void }
-  const tools: Tool[] = [
+  const textTools: Tool[] = [
     { name: 'bold', run: () => chain().toggleBold().run() },
     { name: 'italic', run: () => chain().toggleItalic().run() },
     { name: 'link', run: openLink },
     { name: 'bulletList', run: () => chain().toggleBulletList().run() },
     { name: 'orderedList', run: () => chain().toggleOrderedList().run() },
-    { name: 'taskList', run: () => chain().toggleTaskList().run() },
   ]
+  const checklist: Tool = { name: 'taskList', run: () => chain().toggleTaskList().run() }
 </script>
 
-{#snippet imageButton(name: 'addImage' | 'takePhoto')}
-  <label class={['icon', name]} title={t(name)}>
+{#snippet tool({ name, run }: Tool, index = 0)}
+  <button
+    class="icon"
+    in:fly|global={slide(index)}
+    aria-label={t(name)}
+    title={t(name)}
+    aria-pressed={active[name]}
+    onmousedown={(event) => event.preventDefault()}
+    onclick={run}
+  >
+    <Icon {name} />
+  </button>
+{/snippet}
+
+{#snippet imageButton(name: 'addImage' | 'takePhoto', index: number)}
+  <label class={['icon', name]} title={t(name)} in:fly|global={slide(index)}>
     <!-- Sent formats are listed, so that an iPhone converts HEIC by itself. -->
     <input
       type="file"
@@ -266,20 +343,29 @@
 
 <div class={['top', { line: editable }]}>
   <div class="toolbar" hidden={!editable}>
-    {#each tools as { name, run } (name)}
+    {#if phone.current}
       <button
         class="icon"
-        aria-label={t(name)}
-        title={t(name)}
-        aria-pressed={active[name]}
+        aria-label={t('textFormat')}
+        title={t('textFormat')}
+        aria-expanded={formatting}
         onmousedown={(event) => event.preventDefault()}
-        onclick={run}
+        onclick={() => {
+          switched = true
+          formatting = !formatting
+        }}
       >
-        <Icon {name} />
+        <Icon name="format" />
       </button>
-    {/each}
-    {@render imageButton('addImage')}
-    {@render imageButton('takePhoto')}
+    {/if}
+    {#if !phone.current || formatting}
+      {#each textTools as item, index (item.name)}{@render tool(item, index)}{/each}
+    {/if}
+    {#if !phone.current || !formatting}
+      {@render tool(checklist)}
+      {@render imageButton('addImage', 1)}
+      {@render imageButton('takePhoto', 2)}
+    {/if}
   </div>
   {@render close()}
 </div>
@@ -305,27 +391,45 @@
   </form>
 {/if}
 
-{@render heading()}
+{@render banner()}
 
-<div class="editor" bind:this={element}></div>
+<div class="scroller" bind:this={scroller}>
+  {@render heading()}
+  <div class="editor" bind:this={element}></div>
+</div>
 
 <div class="labels"><Labels {labels} onremove={editable ? onremovelabel : undefined} /></div>
 
 {#if opened}
-  <ImageViewer src={opened.src} removable={editable} onclose={closeImage} />
+  <ImageViewer {...opened} removable={editable} onclose={closeImage} />
 {/if}
 
 <style>
+  .scroller {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: min(166px, var(--visible-height, 100dvh) * 0.84 - 112px);
+    overflow-y: auto;
+    /* At the end of the text the page stays where it is. */
+    overscroll-behavior: contain;
+    /* The title is there. */
+    scroll-padding-top: 56px;
+  }
   .editor {
     /* The text fills the whole place, so a click below it works too. */
     display: grid;
+    flex: 1 0 auto;
+    /* As high as the text, or its padding would be lost under a long one. */
+    grid-template-rows: minmax(max-content, 1fr);
     grid-template-columns: minmax(0, 1fr);
-    flex: 1;
-    min-height: 120px;
-    overflow-y: auto;
+  }
+  .editor > :global(.ProseMirror) {
     padding: 4px 20px 16px;
   }
   .top {
+    /* A finger on it must not move the page above a keyboard. */
+    touch-action: pinch-zoom;
     display: flex;
     flex: none;
     align-items: flex-start;
@@ -335,19 +439,14 @@
   .line {
     border-bottom: 1px solid var(--border);
   }
+  .toolbar button[aria-expanded='true'] {
+    background: var(--pressed);
+  }
   .toolbar:not([hidden]) {
     display: flex;
     flex: 1;
     flex-wrap: wrap;
     gap: 2px;
-  }
-  @media (max-width: 400px) {
-    .top {
-      padding-left: 8px;
-    }
-    .toolbar:not([hidden]) {
-      gap: 0;
-    }
   }
   label {
     position: relative;
@@ -401,19 +500,33 @@
     color: var(--danger);
     font-size: 14px;
   }
-  /* Eight tools and the closing button in one row, each as big as the screen allows. */
+  @media (pointer: coarse) {
+    /* The text fades at the edges instead of being cut in the middle of a line. */
+    .scroller {
+      scroll-padding: 14px 0 40px;
+      mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 32px), transparent);
+    }
+    .editor > :global(.ProseMirror) {
+      padding: 10px 20px 40px;
+    }
+    label {
+      display: grid;
+      place-items: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    label > :global(svg) {
+      width: 24px;
+      height: 24px;
+    }
+  }
+  /* The first and the last icon are as far from the edge as the text. */
   @media (pointer: coarse) and (max-width: 640px) {
     .top {
-      padding: 3px 6px;
+      padding: 4px 10px;
     }
     .toolbar > * {
-      display: grid;
-      flex: 1;
-      place-items: center;
-      min-width: 0;
-      max-width: 44px;
-      height: 44px;
-      padding: 0;
+      width: 48px;
     }
   }
 </style>

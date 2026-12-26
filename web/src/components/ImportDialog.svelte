@@ -103,7 +103,6 @@
   }
   progress {
     width: 100%;
-    accent-color: var(--text);
   }
   p {
     overflow-wrap: anywhere;

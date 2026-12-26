@@ -77,7 +77,7 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   await eva.getByLabel('New password again').fill(NEW_PASSWORD)
   await eva.getByRole('button', { name: 'Save password' }).click()
   await notesAreOpen(eva)
-  await expect(eva.getByText('No notes yet')).toBeVisible()
+  await expect(eva.getByText('Your notes will be here')).toBeVisible()
   const statusOf = (target: Page) =>
     target.evaluate(async (url) => (await fetch(url)).status, new URL(src, app.url).href)
   expect([await statusOf(page), await statusOf(eva)]).toEqual([200, 404])
