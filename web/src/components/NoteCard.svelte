@@ -4,7 +4,7 @@
   import { t } from '../i18n.ts'
   import { parseMarkdown } from '../editor/markdown.ts'
   import { taskItems } from '../editor/tasks.ts'
-  import { plainText, shorten } from '../preview.ts'
+  import { MAX_LENGTH, perLine, plainText, shorten, textOf } from '../preview.ts'
   import { previewStart, splitByMatches } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Highlight from './Highlight.svelte'
@@ -41,27 +41,19 @@
     narrow = false,
   }: Props = $props()
 
-  /** More than a card can ever show. Parsing whole long notes would be slow. */
-  const MAX_LENGTH = 2000
-  /** Letters that fit in a line of a card. */
-  const PER_LINE = 32
-  const PER_NARROW_LINE = 19
   const TASK = /^\s*[-*+] \[[ xX]\] /gm
 
   const MAX_IMAGES = 4
-  /** Until the real one is known. */
-  const USUAL_SIZE = [4, 3] as const
-  const sizeOf = (file: string) => notes.imageSize(file) ?? USUAL_SIZE
   const images = $derived(note.broken ? [] : findAttachments(note.body))
   /** Files whose thumbnail is missing or too narrow here, the full image is shown instead. */
   let withoutThumbnail = $state<string[]>([])
-  const text = $derived(note.body.replace(/^[ \t]*!\[[^\]\n]*\]\([^)\n]*\)[ \t]*(\n+|$)/gm, ''))
+  const text = $derived(textOf(note.body))
   const cut = (from: number) => {
     let part = text.slice(from, from + MAX_LENGTH)
     const isPart = from + part.length < text.length
     // Between words, so that a link is not split into halves.
     if (isPart) part = part.replace(/\s\S*$/, '')
-    return shorten(parseMarkdown(part), narrow ? PER_NARROW_LINE : PER_LINE, isPart)
+    return shorten(parseMarkdown(part), perLine(narrow), isPart)
   }
   const top = $derived(cut(0))
   /** A long note is shown from the place where something was found. */
@@ -112,8 +104,8 @@
     <div class={['images', { several: images.length > 1 }]}>
       {#each images.slice(0, MAX_IMAGES) as { noteId, file }, index (index)}
         <img
-          width={sizeOf(file)[0]}
-          height={sizeOf(file)[1]}
+          width={notes.imageSize(file)[0]}
+          height={notes.imageSize(file)[1]}
           src={attachmentUrl({ noteId, file }, !withoutThumbnail.includes(file))}
           alt=""
           loading="lazy"

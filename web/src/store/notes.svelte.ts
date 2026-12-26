@@ -523,8 +523,9 @@ export class NotesStore {
     return (this.#syncing ??= this.#sync().finally(() => (this.#syncing = null)))
   }
 
-  imageSize(file: string): [number, number] | undefined {
-    return this.#imageSizes.get(file)
+  /** The usual shape until the real one is known. */
+  imageSize(file: string): readonly [number, number] {
+    return this.#imageSizes.get(file) ?? [4, 3]
   }
 
   /** Next time the card has its height before the image loads. */

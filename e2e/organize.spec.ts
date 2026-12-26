@@ -859,6 +859,9 @@ test('hundreds of notes are drawn as the page is scrolled', async ({ page, app }
   const drawn = () => page.getByRole('article').count()
   await expect.poll(drawn).toBeGreaterThan(20)
   expect(await drawn()).toBeLessThan(150)
+  // The page has its whole length from the start, so the scrollbar does not jump.
+  const length = () => page.evaluate(() => document.documentElement.scrollHeight)
+  const estimated = await length()
 
   // Also those that are not drawn can be found.
   await page.getByRole('searchbox').fill('note 1.')
@@ -872,6 +875,20 @@ test('hundreds of notes are drawn as the page is scrolled', async ({ page, app }
       return card(page, 'Note 1.').count()
     })
     .toBeGreaterThan(0)
+  await expect(page.getByRole('article')).toHaveCount(150)
+  expect(Math.abs((await length()) / estimated - 1)).toBeLessThan(0.05)
+
+  // A jump far down does not end at an empty place.
+  await page.reload()
+  await expect(card(page, 'Note 150.')).toBeVisible()
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight * 0.7))
+  const isCardSeen = () =>
+    [...document.querySelectorAll('article')].some((card) => {
+      const { top, bottom } = card.getBoundingClientRect()
+      return bottom > 100 && top < innerHeight
+    })
+  await expect.poll(() => page.evaluate(isCardSeen)).toBe(true)
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await expect(page.getByRole('article')).toHaveCount(150)
 
   // Coming back shows the same place.

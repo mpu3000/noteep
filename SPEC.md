@@ -242,7 +242,7 @@ Offline je nejsilnější zdroj složitosti v celé appce, proto se dělá jedno
 ### Klient
 
 - Service worker kešuje aplikační shell, takže appka se otevře i bez sítě.
-- Karty se vykreslují postupně při rolování, takže start ani hledání nezpomalí ani stovky poznámek.
+- Karty se vykreslují postupně při rolování, takže start ani hledání nezpomalí ani stovky poznámek. Délka stránky se odhadne předem, aby posuvník neskákal.
 - IndexedDB drží všechny poznámky přihlášeného uživatele a náhledy obrázků. Plné obrázky se kešují, až když je uživatel jednou otevře.
 - Každá změna jde nejdřív do fronty odchozích změn (outbox) v prohlížeči. UI tedy nikdy nečeká na server.
 - Fronta změn textu je v localStorage, ne v IndexedDB. Zápis je tam okamžitý, takže se neztratí ani písmeno napsané těsně před zavřením okna.

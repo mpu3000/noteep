@@ -19,6 +19,7 @@
   import ViewTitle from '../components/ViewTitle.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
+  import { estimateHeight } from '../preview.ts'
   import { reorder } from '../reorder.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import { search, searchWords } from '../search.ts'
@@ -113,13 +114,42 @@
       .filter(({ notes }) => notes.length > 0)
   })
   const isDrawn = $derived(count >= shown.reduce((sum, { notes }) => sum + notes.length, 0))
+
+  /**
+   * Space for the cards that are not drawn yet, so the page has its whole length from the start. The
+   * drawn ones say how far the estimate is from the truth.
+   */
+  let space = $state<HTMLElement>()
+  const reserve = () =>
+    untrack(() => {
+      const card = page?.querySelector('article')
+      if (!space || !card) return
+      const size = {
+        width: card.offsetWidth,
+        narrow: phone.current && twoOnPhone,
+        maxImage: innerWidth < 600 ? innerHeight * 0.6 : 900,
+        sizeOf: (file: string) => notes.imageSize(file),
+      }
+      const sum = (sections: Section[]) =>
+        sections
+          .flatMap(({ notes }) => notes)
+          .reduce((total, note) => total + estimateHeight(note, size), 0)
+      const grids = [...page.querySelectorAll<HTMLElement>('.grid')]
+      const height = grids.reduce((total, { offsetHeight }) => total + offsetHeight, 0)
+      space.style.height = `${height * (sum(shown) / sum(drawn) - 1)}px`
+    })
+
   /** Starts well before the end is seen. */
   const nearEnd = (end: HTMLElement) => {
+    // Again after every batch, because the end can stay near.
+    void drawn
+    // After the new cards get their places.
+    queueMicrotask(reserve)
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry!.isIntersecting) drawMore()
       },
-      { rootMargin: '1500px' },
+      { rootMargin: '2500px' },
     )
     observer.observe(end)
     return () => observer.disconnect()
@@ -280,7 +310,8 @@
   $effect(() => (menuOpen ? route.layer(() => (menuOpen = false)) : undefined))
 
   const restoreScroll = async () => {
-    const isShort = () => document.documentElement.scrollHeight < route.scroll + innerHeight
+    const isShort = () =>
+      space && space.getBoundingClientRect().top + scrollY < route.scroll + innerHeight
     while (!isDrawn && isShort()) {
       drawMore()
       await tick()
@@ -456,7 +487,7 @@
           {#if hasTitles}<h2>{t(section.title)}</h2>{/if}
           <div
             class="grid"
-            {@attach masonry(twoOnPhone, width)}
+            {@attach masonry(twoOnPhone, width, reserve)}
             {@attach canReorder(section) && reorder(movePinned, () => !selecting)}
           >
             {#each section.notes as note (note.id)}
@@ -485,8 +516,7 @@
         {/if}
       {/each}
       {#if !isDrawn}
-        <!-- A new one every time, because the end can stay near. -->
-        {#key count}<div {@attach nearEnd}></div>{/key}
+        <div bind:this={space} {@attach nearEnd}></div>
       {/if}
     {/if}
   </div>

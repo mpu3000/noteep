@@ -40,7 +40,8 @@ and imports with the `.ts` extension.
 - `web/src/import/`: `takeout.svelte.ts` (ZIP and the import), `keep.ts` (Keep note to Markdown),
   `stable-id.ts` (the same source always gets the same id). `server/export.ts`: ZIP with notes
 - `web/src/search.ts`: search. `diff.ts`: comparison of both sides of a conflict
-- `web/src/views/Notes.svelte` draws cards in batches as the page is scrolled. `web/src/masonry.ts`:
+- `web/src/views/Notes.svelte` draws cards in batches as the page is scrolled and
+  reserves space for the others (`estimateHeight` in `preview.ts`). `web/src/masonry.ts`:
   layout of cards. `reorder.ts`: dragging of pinned ones. `swipe.ts`: menu on a
   phone and cards pulled to the left. `long-press.ts`: selection by a finger. `pull-down.ts`: closing of a window by a finger. `finger.ts`: its position and speed for both. `pinch.ts`: zoom of an image. `keyboard.svelte.ts`: the part of the page above a keyboard. `move-notes.ts`: archive
   and trash with undo

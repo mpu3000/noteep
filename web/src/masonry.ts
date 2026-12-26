@@ -22,7 +22,7 @@ export const gridOf = (container: HTMLElement): Grid | undefined => grids.get(co
  * Runs again when the width of the page changes.
  */
 export const masonry =
-  (twoOnPhone: boolean, _width: number) =>
+  (twoOnPhone: boolean, _width: number, onlayout: () => void) =>
   (container: HTMLElement): (() => void) => {
     let arranged: HTMLElement[] | null = null
 
@@ -61,6 +61,7 @@ export const masonry =
         item.style.top = `${slots[index]!.top}px`
       })
       container.style.height = `${height}px`
+      onlayout()
     }
     grids.set(container, {
       slots: (items) => place(items).slots,
