@@ -101,7 +101,12 @@ export interface Preferences {
   twoOnPhone: boolean
   /** Pulling a card to the left deletes the note instead of archiving it. */
   swipeDeletes: boolean
+  /** The color of the app as `#rrggbb`, null for the usual one. */
+  accent: string | null
 }
+
+export const isAccent = (value: unknown): value is string | null =>
+  value === null || (typeof value === 'string' && /^#[0-9a-f]{6}$/.test(value))
 
 export interface SyncResponse {
   cursor: string

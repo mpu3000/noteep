@@ -48,7 +48,8 @@ and imports with the `.ts` extension.
 - `web/src/views/Settings.svelte`: tabs of settings, each is a part of the view in the address
 - `web/src/glide.ts` (cards and the open note), `strike.ts`, `motion.ts`: animations
 - `web/src/route.svelte.ts`: current view, open note and layers in the address and history
-- `web/public/theme.js`: theme before the first paint, `settings.svelte.ts` calls it too
+- `web/public/theme.js`: theme and the color of the app before the first paint, `settings.svelte.ts`
+  calls it too. `accent.ts`: readable shades from the color chosen by the user
 - `locales/`: all UI texts
 - `e2e/app.ts`: starts and stops a real server for each test
 

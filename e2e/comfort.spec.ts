@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import sharp from 'sharp'
 import { COLORS } from '../shared/types.ts'
-import { close, editor, expect, saved, setup, test } from './app.ts'
+import { close, editor, expect, saved, setup, signIn, test } from './app.ts'
 
 const write = async (page: Page, text: string) => {
   await page.getByRole('button', { name: 'Take a note…' }).click()
@@ -332,12 +332,48 @@ test('black is kept and everything is readable', async ({ page, app }) => {
       probe.remove()
       return [...pairs, ...notes]
     }, COLORS)
-  for (const name of ['Light', 'Black']) {
-    await theme.getByRole('radio', { name }).check()
-    for (const [pair, contrast] of await contrasts()) {
-      expect(contrast, `${pair}, ${name}`).toBeGreaterThanOrEqual(4.5)
+  const check = async () => {
+    for (const name of ['Light', 'Black']) {
+      await theme.getByRole('radio', { name }).check()
+      for (const [pair, contrast] of await contrasts()) {
+        expect(contrast, `${pair}, ${name}`).toBeGreaterThanOrEqual(4.5)
+      }
     }
   }
+  await check()
+  await page.getByLabel('Select color').fill('#ffe14d')
+  await check()
+})
+
+test('the color of the app belongs to the account', async ({ page, app, browser }) => {
+  await setup(page, app)
+  const button = (page: Page) => page.getByRole('button', { name: 'Take a note…' }).last()
+  await write(page, 'note')
+  await menu(page, 'Settings')
+  const restore = page.getByRole('button', { name: 'Restore default' })
+  await expect(restore).toHaveCount(0)
+  await page.getByLabel('Select color').fill('#0b4f96')
+  const current = page.getByRole('link', { name: 'General' })
+  await expect(current).not.toHaveCSS('color', 'rgb(135, 58, 4)')
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 } })
+  const other = await context.newPage()
+  await other.goto(app.url)
+  await signIn(other)
+  await expect(button(other)).toHaveCSS('background-color', 'rgb(11, 79, 150)')
+  // Right from the start, before the app asks for anything.
+  await other.route('**/api/**', () => {})
+  await other.reload()
+  const accent = () =>
+    other.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))
+  expect(await accent()).toContain('#0b4f96')
+  await other.unrouteAll({ behavior: 'ignoreErrors' })
+  await other.reload()
+
+  await restore.click()
+  await expect(restore).toHaveCount(0)
+  await expect(button(other)).toHaveCSS('background-color', 'rgb(168, 74, 8)')
+  await context.close()
 })
 
 test('animations hold nothing back and leave nothing behind', async ({ page, app }) => {

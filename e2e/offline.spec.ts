@@ -227,6 +227,8 @@ test('signing out removes everything from the browser', async ({ page, app }) =>
   await saved(page)
   await close(page)
   await expect.poll(async () => (await leftovers(page)).databases).toHaveLength(1)
+  await openSettings(page, 'General')
+  await page.getByLabel('Select color').fill('#0b4f96')
   await openSettings(page, 'Account')
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()

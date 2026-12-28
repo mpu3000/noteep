@@ -12,6 +12,16 @@ globalThis.applyTheme = (theme) => {
   }
 }
 
+/** Shades of the color chosen by the user, for the light and the black style. Null for the usual ones. */
+globalThis.applyAccent = (accent) => {
+  const { style } = document.documentElement
+  for (const name of ['accent', 'on-accent', 'current', 'on-current']) {
+    if (accent) style.setProperty(`--${name}`, `light-dark(${accent[name].join()})`)
+    else style.removeProperty(`--${name}`)
+  }
+}
+
 try {
   applyTheme(localStorage.getItem('noteep:theme'))
+  applyAccent(JSON.parse(localStorage.getItem('noteep:accent')))
 } catch {}

@@ -29,19 +29,23 @@ export class LookStore {
 
   preferences(userId: string): Preferences {
     const row = this.#db
-      .prepare<[string], { two_on_phone: number; swipe_deletes: number }>(
-        'SELECT two_on_phone, swipe_deletes FROM users WHERE id = ?',
+      .prepare<[string], { two_on_phone: number; swipe_deletes: number; accent: string | null }>(
+        'SELECT two_on_phone, swipe_deletes, accent FROM users WHERE id = ?',
       )
       .get(userId)
-    return { twoOnPhone: row?.two_on_phone === 1, swipeDeletes: row?.swipe_deletes === 1 }
+    return {
+      twoOnPhone: row?.two_on_phone === 1,
+      swipeDeletes: row?.swipe_deletes === 1,
+      accent: row?.accent ?? null,
+    }
   }
 
   /** Changes only those that are given. */
   setPreferences(userId: string, change: Partial<Preferences>): void {
-    const { twoOnPhone, swipeDeletes } = { ...this.preferences(userId), ...change }
+    const { twoOnPhone, swipeDeletes, accent } = { ...this.preferences(userId), ...change }
     this.#db
-      .prepare('UPDATE users SET two_on_phone = ?, swipe_deletes = ? WHERE id = ?')
-      .run(twoOnPhone ? 1 : 0, swipeDeletes ? 1 : 0, userId)
+      .prepare('UPDATE users SET two_on_phone = ?, swipe_deletes = ?, accent = ? WHERE id = ?')
+      .run(twoOnPhone ? 1 : 0, swipeDeletes ? 1 : 0, accent, userId)
   }
 
   /** Labels that exist even when no note has them. */

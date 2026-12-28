@@ -9,6 +9,7 @@ import {
   MAX_LABEL_LENGTH,
   MAX_LABELS,
   MAX_TITLE_LENGTH,
+  isAccent,
   type Color,
   type LabelIcon,
   type NoteMeta,
@@ -166,7 +167,9 @@ export const noteRoutes = (notes: NoteService, looks: LookStore) => {
   app.put('/preferences', smallBody, async (c) => {
     const change = Object.entries((await readJson(c)) ?? {})
     const isValid = ([name, value]: [string, unknown]) =>
-      ['twoOnPhone', 'swipeDeletes'].includes(name) && typeof value === 'boolean'
+      name === 'accent'
+        ? isAccent(value)
+        : ['twoOnPhone', 'swipeDeletes'].includes(name) && typeof value === 'boolean'
     if (change.length === 0 || !change.every(isValid)) return fail(c, 400, 'bad_request')
     looks.setPreferences(c.get('user').id, Object.fromEntries(change))
     return saved(c)

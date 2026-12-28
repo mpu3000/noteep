@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AccentPicker from '../components/AccentPicker.svelte'
   import AccountSettings from '../components/AccountSettings.svelte'
   import DataSettings from '../components/DataSettings.svelte'
   import GesturesDialog from '../components/GesturesDialog.svelte'
@@ -47,6 +48,7 @@
       <UserSettings user={notes.user} />
     {:else}
       <SettingsRow title={t('theme')} wide><Preference name="theme" {notes} /></SettingsRow>
+      <SettingsRow title={t('accent')} wide><AccentPicker {notes} /></SettingsRow>
       {#if languages.length > 1}
         <SettingsRow title={t('languageLabel')}>
           <select
@@ -87,7 +89,6 @@
 <style>
   .settings {
     max-width: 640px;
-    margin: 0 auto;
   }
   h1 {
     font-size: 24px;
