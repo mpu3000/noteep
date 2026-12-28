@@ -42,7 +42,7 @@
   ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 6px;
     padding: 0;
     list-style: none;
   }
@@ -53,7 +53,8 @@
     display: block;
     padding: 1px 8px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    /* They are so low that corners of a card would make them round. */
+    border-radius: 6px;
     /* They must not draw the eye from the text. */
     color: var(--text-muted);
     font-size: 13px;
@@ -65,7 +66,7 @@
     display: flex;
     align-items: center;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: 6px;
   }
   .removable span {
     border: 0;
@@ -79,6 +80,7 @@
     height: 26px;
     padding: 0;
     border: 0;
+    border-radius: 5px;
     background: none;
     color: var(--text-muted);
   }
@@ -105,8 +107,12 @@
       content: '';
     }
   }
+  /* Apart from the text above them. */
+  .quiet:not(:first-child) {
+    margin-top: 6px;
+  }
   .quiet span {
-    padding: 0 6px;
+    padding: 1px 7px;
     font-size: 12px;
   }
   a {
