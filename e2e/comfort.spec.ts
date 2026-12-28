@@ -201,6 +201,29 @@ test('the trash can be emptied', async ({ page, app }) => {
   await expect.poll(async () => (await app.files()).size).toBe(1)
 })
 
+test('closed menus are not in the page', async ({ page, app }) => {
+  await setup(page, app)
+  for (const text of ['one', 'two', 'three']) await write(page, text)
+  for (const text of ['one', 'two', 'three']) await card(page, text).hover()
+  await card(page, 'one').click()
+  // Bitwarden turns its menu off where there are many of them.
+  const menus = page.locator('[popover]')
+  await expect(menus).toHaveCount(0)
+  const button = dialog(page).getByRole('button', { name: 'Color', exact: true })
+  for (let i = 0; i < 2; i++) {
+    await button.click()
+    await expect(dialog(page).getByRole('button', { name: 'Blue' })).toBeVisible()
+    await expect(menus).toHaveCount(1)
+    await button.click()
+    await expect(menus).toHaveCount(0)
+  }
+  await button.press('Enter')
+  await expect(menus).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(menus).toHaveCount(0)
+  await expect(button).toBeFocused()
+})
+
 test('shortcuts are listed after a question mark', async ({ page, app }) => {
   await setup(page, app)
   await page.keyboard.press('?')
