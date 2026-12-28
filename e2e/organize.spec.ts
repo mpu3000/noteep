@@ -95,13 +95,16 @@ test('a label can be made in the menu without a note', async ({ page, app }) => 
     page.getByRole('navigation').getByRole('link', { name, exact: true })
   const add = page.getByRole('navigation').getByRole('button', { name: 'New label' })
   const field = page.getByRole('navigation').getByRole('textbox', { name: 'New label' })
+  // Until there is a label, the line is always seen. Later only under the mouse.
+  await expect(add).toHaveCSS('opacity', '1')
   await add.click()
   await expect(field).toBeFocused()
   await page.keyboard.type('Trips')
   await page.keyboard.press('Enter')
   await expect(link('Trips')).toBeFocused()
-  // It can be seen without a mouse over it too.
   await page.mouse.move(600, 400)
+  await expect(add).toHaveCSS('opacity', '0')
+  await add.hover()
   await expect(add).toHaveCSS('opacity', '1')
 
   // Escape throws the text away, leaving the field saves it.
