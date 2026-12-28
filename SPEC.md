@@ -46,7 +46,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Na dotykové obrazovce mají ovládací prvky plochu kolem 44 px, text otevřené poznámky 16 px a karet 14 px, i když jsou dvě vedle sebe. Odškrtnutí položky nikdy neotevře klávesnici.
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje. Na telefonu má štítek větší dotykovou plochu, než jak vypadá.
-- Prázdná appka nabídne pod textem odkaz na import z Google Keepu.
+- Prázdná appka nabídne pod textem odkaz na import z Google Keepu, který vede rovnou na tab Data.
 - Na telefonu je jedna karta na řádek, ikonou v horní liště jde přepnout na dvě. Volba patří uživateli a platí na všech jeho telefonech. Novou poznámku tam zakládá plovoucí tlačítko.
 - Řazení podle poslední úpravy, nejnovější nahoře. Připnuté poznámky jde přetahovat (na dotykovém zařízení po delším podržení, z klávesnice Shift a šipky). Okolní karty při tažení rovnou uhýbají. Po prvním přetažení drží své místo i po úpravě, nově připnutá je první.
 - Na počítači se po odrolování objeví stejná plovoucí tlačítka pro novou poznámku a checklist jako na telefonu.
@@ -69,8 +69,8 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Nastavení
 
-- Pořadí: This device (režim, styl, jazyk), Notes (tah karty, na dotykové obrazovce přehled gest, jinde přehled zkratek), Account (odhlášení), Security (heslo, 2FA, ostatní zařízení), Import and export, Server (jen admin). Dole je verze, čas sestavení a odkaz na zdrojový kód.
-- Správa uživatelů má vlastní stránku. Akce s účtem jsou v nabídce za třemi tečkami, mazání je poslední a červené.
+- Taby General (režim, jazyk, na dotykové obrazovce tah karty a přehled gest, jinde přehled zkratek), Account (odhlášení, heslo, 2FA, ostatní zařízení), Data (import a export) a Users (jen admin). Každý má vlastní adresu a jeho obsah je na kartě jako poznámka. Dole je verze, čas sestavení a odkaz na zdrojový kód.
+- Akce s účtem v tabu Users jsou v nabídce za třemi tečkami, mazání je poslední a červené.
 - Odhlášení ostatních zařízení chce potvrzení, protože z nich smaže poznámky.
 
 ### Archiv a koš

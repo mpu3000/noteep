@@ -20,8 +20,9 @@
     return [...notes.colors, view.color]
   })
   const unnamed = $derived(colors.filter((color) => !notes.colorNames[color]))
-  /** Users are a part of the settings. */
-  const current = $derived(hrefTo(route.view.name === 'users' ? { name: 'settings' } : route.view))
+  const current = $derived(
+    hrefTo(route.view.name === 'settings' ? { name: 'settings' } : route.view),
+  )
   const isCurrent = (view: View) => (hrefTo(view) === current ? 'page' : undefined)
 </script>
 

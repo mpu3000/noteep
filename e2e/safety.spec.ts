@@ -1,10 +1,8 @@
 import type { Browser, Page } from '@playwright/test'
-import { close, editor, expect, saved, setup, signIn, test, type App } from './app.ts'
+import { close, editor, expect, openSettings, saved, setup, signIn, test, type App } from './app.ts'
 
 const signOut = async (page: Page) => {
-  if (!page.url().includes('#/settings')) {
-    await page.getByRole('link', { name: 'Settings' }).click()
-  }
+  if (!page.url().includes('#/settings/account')) await openSettings(page, 'Account')
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
 }
 

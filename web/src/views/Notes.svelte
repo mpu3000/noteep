@@ -15,7 +15,6 @@
   import SaveStatus from '../components/SaveStatus.svelte'
   import ShortcutsDialog from '../components/ShortcutsDialog.svelte'
   import SearchField from '../components/SearchField.svelte'
-  import UserSettings from '../components/UserSettings.svelte'
   import ViewTitle from '../components/ViewTitle.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
@@ -189,7 +188,7 @@
     }
   }
 
-  const inSettings = $derived(route.view.name === 'settings' || route.view.name === 'users')
+  const inSettings = $derived(route.view.name === 'settings')
   const canCreate = $derived(
     !inSettings && !['conflicts', 'archive', 'trash'].includes(route.view.name),
   )
@@ -302,7 +301,7 @@
   const choose = (view: View) => {
     menuOpen = false
     // Other places can be combined with the search.
-    if (['notes', 'settings', 'users'].includes(view.name)) query = ''
+    if (['notes', 'settings'].includes(view.name)) query = ''
   }
 
   const startSearch = () => {
@@ -454,10 +453,8 @@
         <Icon name={swipeMove === 'delete' ? 'trash' : swipeMove} />
       </div>
     {/if}
-    {#if route.view.name === 'users' && notes.user.isAdmin}
-      <UserSettings user={notes.user} />
-    {:else if inSettings}
-      <Settings {notes} />
+    {#if route.view.name === 'settings'}
+      <Settings {notes} part={route.view.part} />
     {:else}
       {#if canCreate && !isSearching}
         <div class="new">
@@ -511,7 +508,7 @@
             <Icon name={empty.icon} />
             <p>{empty.text}</p>
             {#if notes.all.length === 0 && !isSearching && route.view.name === 'notes'}
-              <a href={hrefTo({ name: 'settings' })}>{t('importTitle')}</a>
+              <a href={hrefTo({ name: 'settings', part: 'data' })}>{t('importTitle')}</a>
             {/if}
           </div>
         {:else}

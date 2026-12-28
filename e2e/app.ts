@@ -141,3 +141,9 @@ export const saved = (page: Page) =>
     .toEqual([])
 
 export { expect }
+
+/** Opens the settings, on one of their tabs. */
+export const openSettings = async (page: Page, tab: 'General' | 'Account' | 'Data' | 'Users') => {
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('link', { name: tab, exact: true }).click()
+}

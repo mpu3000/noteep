@@ -2,7 +2,18 @@ import type { BrowserContext, Page } from '@playwright/test'
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { close, editor, expect, PASSWORD, saved, setup, signIn, test, type App } from './app.ts'
+import {
+  close,
+  editor,
+  expect,
+  openSettings,
+  PASSWORD,
+  saved,
+  setup,
+  signIn,
+  test,
+  type App,
+} from './app.ts'
 
 test.use({ serviceWorkers: 'allow' })
 
@@ -216,7 +227,7 @@ test('signing out removes everything from the browser', async ({ page, app }) =>
   await saved(page)
   await close(page)
   await expect.poll(async () => (await leftovers(page)).databases).toHaveLength(1)
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettings(page, 'Account')
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   expect(await leftovers(page)).toEqual({ databases: [], caches: [], storage: [] })
@@ -241,7 +252,7 @@ test('a device signed out from elsewhere deletes its notes but not unsent change
 
   const context = await browser.newContext()
   const other = await secondDevice(context, app)
-  await other.goto(`${app.url}/#/settings`)
+  await other.goto(`${app.url}/#/settings/account`)
   await other.getByRole('button', { name: 'Sign out others' }).click()
   await other.getByRole('alertdialog').getByRole('button', { name: 'Sign out others' }).click()
   await expect(other.getByText('Other devices were signed out')).toBeVisible()

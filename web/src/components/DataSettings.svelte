@@ -52,41 +52,37 @@
   }
 </script>
 
-<section aria-labelledby="data">
-  <h2 id="data">{t('data')}</h2>
-  {#snippet importText()}
-    {beforeLink}<a href={TAKEOUT_URL} target="_blank" rel="noopener noreferrer">
-      Google Takeout
-    </a>{afterLink}
-  {/snippet}
-  <SettingsRow title={t('importTitle')} text={importText}>
-    <button disabled={busy} onclick={() => input.click()}>
-      {t(busy ? 'importReading' : 'importChoose')}
-    </button>
-  </SettingsRow>
-  <SettingsRow title={t('export')} text={t('exportText')}>
-    <button onclick={download}>{t('exportDownload')}</button>
-  </SettingsRow>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <input
-    bind:this={input}
-    hidden
-    type="file"
-    accept=".zip,application/zip"
-    multiple
-    aria-label={t('importChoose')}
-    onchange={() => {
-      void open([...(input.files ?? [])])
-      // The same file can be chosen again.
-      input.value = ''
-    }}
-  />
-</section>
+{#snippet importText()}
+  {beforeLink}<a href={TAKEOUT_URL} target="_blank" rel="noopener noreferrer">
+    Google Takeout
+  </a>{afterLink}
+{/snippet}
+<SettingsRow title={t('importTitle')} text={importText}>
+  <button disabled={busy} onclick={() => input.click()}>
+    {t(busy ? 'importReading' : 'importChoose')}
+  </button>
+</SettingsRow>
+<SettingsRow title={t('export')} text={t('exportText')}>
+  <button onclick={download}>{t('exportDownload')}</button>
+</SettingsRow>
+{#if error}<p class="error" role="alert">{error}</p>{/if}
+<input
+  bind:this={input}
+  hidden
+  type="file"
+  accept=".zip,application/zip"
+  multiple
+  aria-label={t('importChoose')}
+  onchange={() => {
+    void open([...(input.files ?? [])])
+    // The same file can be chosen again.
+    input.value = ''
+  }}
+/>
 
 <style>
   .error {
-    max-width: 620px;
-    margin-top: 12px;
+    padding: 0 0 14px;
     color: var(--danger);
   }
 </style>

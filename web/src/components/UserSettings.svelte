@@ -6,10 +6,8 @@
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import CopyButton from './CopyButton.svelte'
-  import { hrefTo } from '../route.svelte.ts'
   import Field from './Field.svelte'
   import FormDialog from './FormDialog.svelte'
-  import Icon from './Icon.svelte'
   import Popover from './Popover.svelte'
   import SettingsRow from './SettingsRow.svelte'
 
@@ -93,47 +91,39 @@
   </button>
 {/snippet}
 
-<section aria-labelledby="users">
-  <div class="heading">
-    <a class="back" href={hrefTo({ name: 'settings' })} aria-label={t('backToSettings')}>
-      <Icon name="back" />
-    </a>
-    <h1 id="users">{t('users')}</h1>
-  </div>
-  {#each users as user (user.id)}
-    <SettingsRow
-      title={user.id === me.id ? `${user.username} (${t('you')})` : user.username}
-      text={about(user)}
-    >
-      {#if user.id !== me.id}
-        <Popover icon="more" atEnd label={t('actionsFor', { name: user.username })}>
-          {#snippet children(close)}
-            {@render action(t('resetPassword'), close, () => resetPassword(user))}
-            {#if user.twoFactor}
-              {@render action(t('turnOffTwoFactorOf'), close, () => turnOffTwoFactor(user))}
-            {/if}
-            {@render action(t('deleteAccount'), close, () => remove(user), true)}
-          {/snippet}
-        </Popover>
-      {/if}
-    </SettingsRow>
-  {/each}
-  <form novalidate onsubmit={add}>
-    <Field
-      label={t('newUser')}
-      name="new-user"
-      autocomplete="off"
-      autocapitalize="none"
-      spellcheck="false"
-      placeholder={t('username')}
-      maxlength={32}
-      required
-      bind:value={newName}
-    />
-    <button>{t('addUser')}</button>
-  </form>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-</section>
+{#each users as user (user.id)}
+  <SettingsRow
+    title={user.id === me.id ? `${user.username} (${t('you')})` : user.username}
+    text={about(user)}
+  >
+    {#if user.id !== me.id}
+      <Popover icon="more" atEnd label={t('actionsFor', { name: user.username })}>
+        {#snippet children(close)}
+          {@render action(t('resetPassword'), close, () => resetPassword(user))}
+          {#if user.twoFactor}
+            {@render action(t('turnOffTwoFactorOf'), close, () => turnOffTwoFactor(user))}
+          {/if}
+          {@render action(t('deleteAccount'), close, () => remove(user), true)}
+        {/snippet}
+      </Popover>
+    {/if}
+  </SettingsRow>
+{/each}
+<form novalidate onsubmit={add}>
+  <Field
+    label={t('newUser')}
+    name="new-user"
+    autocomplete="off"
+    autocapitalize="none"
+    spellcheck="false"
+    placeholder={t('username')}
+    maxlength={32}
+    required
+    bind:value={newName}
+  />
+  <button>{t('addUser')}</button>
+</form>
+{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if temporary}
   <FormDialog
@@ -150,30 +140,15 @@
 {/if}
 
 <style>
-  .heading {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-bottom: 12px;
-  }
-  h1 {
-    font-size: 24px;
-  }
-  .back {
-    margin-left: -8px;
-    padding: 8px;
-    border-radius: var(--radius);
-    color: inherit;
-  }
-  .back:hover {
-    background: var(--hover);
-  }
   form {
     display: flex;
     align-items: flex-end;
     gap: 8px;
-    max-width: 620px;
-    margin-top: 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+  }
+  form > :global(div) {
+    flex: 1;
   }
   form button {
     white-space: nowrap;
@@ -181,18 +156,12 @@
     border-color: var(--border-strong);
   }
   .error {
-    margin-top: 12px;
+    padding: 0 0 14px;
     color: var(--danger);
   }
   .password {
     font-size: 18px;
     font-weight: 600;
     user-select: all;
-  }
-  @media (pointer: coarse) {
-    .back {
-      margin-left: -12px;
-      padding: 12px;
-    }
   }
 </style>

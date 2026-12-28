@@ -45,6 +45,7 @@ and imports with the `.ts` extension.
   layout of cards. `reorder.ts`: dragging of pinned ones. `swipe.ts`: menu on a
   phone and cards pulled to the left. `long-press.ts`: selection by a finger. `pull-down.ts`: closing of a window by a finger. `finger.ts`: its position and speed for both. `pinch.ts`: zoom of an image. `keyboard.svelte.ts`: the part of the page above a keyboard. `move-notes.ts`: archive
   and trash with undo
+- `web/src/views/Settings.svelte`: tabs of settings, each is a part of the view in the address
 - `web/src/glide.ts` (cards and the open note), `strike.ts`, `motion.ts`: animations
 - `web/src/route.svelte.ts`: current view, open note and layers in the address and history
 - `web/public/theme.js`: theme before the first paint, `settings.svelte.ts` calls it too

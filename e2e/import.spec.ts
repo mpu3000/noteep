@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { buffer } from 'node:stream/consumers'
 import sharp from 'sharp'
 import { ZipFile } from 'yazl'
-import { expect, setup, test, type App } from './app.ts'
+import { expect, openSettings, setup, test, type App } from './app.ts'
 
 const zipOf = (files: Record<string, string | Buffer>): Promise<Buffer> => {
   const zip = new ZipFile()
@@ -63,15 +63,15 @@ const choose = async (page: Page, files: Record<string, Buffer>) => {
     })),
   )
 }
-const openSettings = async (page: Page, app: App) => {
+const start = async (page: Page, app: App) => {
   await setup(page, app)
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettings(page, 'Data')
 }
 const count = (page: Page, name: string) =>
   page.locator('dt', { hasText: name }).locator('xpath=following-sibling::dd[1]')
 
 test('notes from Google Keep are imported once, with everything', async ({ page, app }) => {
-  await openSettings(page, app)
+  await start(page, app)
   const first = await zipOf({
     'Takeout/archive_browser.html': '<html></html>',
     'Takeout/Photos/a.json': '{"photoTakenTime":{}}',
@@ -126,7 +126,7 @@ test('notes from Google Keep are imported once, with everything', async ({ page,
   await expect(cards).toHaveText([/Hidden/])
 
   // The same export again adds nothing.
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettings(page, 'Data')
   await choose(page, { 'takeout-1.zip': first, 'takeout-2.zip': second })
   await expect(count(page, 'Already here, will be skipped')).toHaveText('2')
   // One image could not be read before, so it is tried again.
@@ -143,7 +143,7 @@ test('images are found anywhere in the ZIP and added later when they were missin
   page,
   app,
 }) => {
-  await openSettings(page, app)
+  await start(page, app)
   const note = (name: string, data: object = {}) =>
     keepNote({ textContent: name, attachments: [{ filePath: `${name}.jpg` }], ...data })
   const notes = {
@@ -171,7 +171,7 @@ test('images are found anywhere in the ZIP and added later when they were missin
   await page.keyboard.press('Escape')
   await expect.poll(async () => [...(await app.files()).values()].join()).toContain('Mine')
 
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettings(page, 'Data')
   await run({
     ...notes,
     'Takeout/Keep media/elsewhere.jpg': image,
@@ -193,7 +193,7 @@ test('images are found anywhere in the ZIP and added later when they were missin
 })
 
 test('an import that was cut off can be finished', async ({ page, app }) => {
-  await openSettings(page, app)
+  await start(page, app)
   const notes = Object.fromEntries(
     Array.from({ length: 200 }, (_, i) => [
       `${FOLDER}${i}.json`,
@@ -222,7 +222,7 @@ test('an import that was cut off can be finished', async ({ page, app }) => {
   await dialog.getByRole('button', { name: 'Done' }).click()
 
   await page.unrouteAll()
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettings(page, 'Data')
   await choose(page, files)
   await expect(count(page, 'Already here')).toHaveText(String(some))
   await dialog.getByRole('button', { name: 'Import' }).click()
@@ -231,7 +231,7 @@ test('an import that was cut off can be finished', async ({ page, app }) => {
 })
 
 test('a wrong file is explained', async ({ page, app }) => {
-  await openSettings(page, app)
+  await start(page, app)
   await choose(page, { 'takeout.tgz': Buffer.from('not a zip') })
   await expect(page.getByText('takeout.tgz is not a ZIP file')).toBeVisible()
   await choose(page, { 'photos.zip': await zipOf({ 'Photos/a.json': '{}' }) })
@@ -243,7 +243,7 @@ test('notes are exported to a ZIP', async ({ page, app }) => {
   await page.keyboard.press('c')
   await page.keyboard.type('just written')
   await page.keyboard.press('Escape')
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettings(page, 'Data')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download ZIP' }).click(),
