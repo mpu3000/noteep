@@ -151,15 +151,19 @@
   }
 </script>
 
+<!-- A keyboard has the button with the pencil. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#snippet mark()}
   {#if view.name === 'label'}
-    <span class="mark"><Icon name={notes.labelIcon(view.label)} /></span>
+    <span class="mark" onclick={editable ? start : undefined}>
+      <Icon name={notes.labelIcon(view.label)} />
+    </span>
   {:else}
-    <span class="mark square" data-color={view.color}></span>
+    <span class="mark square" data-color={view.color} onclick={start}></span>
   {/if}
 {/snippet}
 
-<div class="title" bind:this={row} {onfocusout}>
+<div class={['title', { editable }]} bind:this={row} {onfocusout}>
   {#if editing}
     <!-- The field keeps the focus while the buttons around it are used. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -213,7 +217,8 @@
     </form>
   {:else}
     {@render mark()}
-    <h1>{name}</h1>
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+    <h1 onclick={editable ? start : undefined}>{name}</h1>
     {#if editable}
       <button
         class="icon edit"
@@ -248,6 +253,12 @@
   .mark {
     flex: none;
     margin: 9px;
+  }
+  .editable > .mark {
+    cursor: pointer;
+  }
+  .editable > h1 {
+    cursor: text;
   }
   .square {
     width: 20px;

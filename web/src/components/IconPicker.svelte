@@ -24,7 +24,12 @@
 <style>
   div {
     display: grid;
-    grid-template-columns: repeat(6, auto);
+    grid-template-columns: repeat(8, auto);
     gap: 4px;
+  }
+  @media (max-width: 599px) {
+    div {
+      grid-template-columns: repeat(6, auto);
+    }
   }
 </style>

@@ -71,7 +71,12 @@ test('labels can be created, filtered, renamed and deleted', async ({ page, app 
   await page.keyboard.type('Nothing')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shop / <b>50%</b>')
-  await page.getByRole('button', { name: 'Edit label' }).click()
+  // The name and the icon start it too.
+  await page.locator('.title .mark').click()
+  await expect(name).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.getByRole('heading', { level: 1 }).click()
+  await expect(name).toBeFocused()
   await page.keyboard.type('Groceries')
   // Leaving the field saves it.
   await page.mouse.click(700, 600)
@@ -252,7 +257,7 @@ test('a color can have a name', async ({ page, app }) => {
   await page.keyboard.press('Escape')
   await menu(page, 'Teal')
   const rename = async (name: string) => {
-    await page.getByRole('button', { name: 'Name color' }).click()
+    await page.getByRole('heading', { level: 1 }).click()
     await page.getByRole('textbox', { name: 'Name of the color' }).fill(name)
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name.trim())
