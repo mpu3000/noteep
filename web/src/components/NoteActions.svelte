@@ -75,8 +75,9 @@
 
 <div class="actions">
   {#if trashed}
-    {@render action('restore', t('restore'), () => move('restore'))}
-    {@render action('trash', t('deleteForever'), deleteForever)}
+    <!-- In words, because elsewhere the same bin only moves a note to the trash. -->
+    <button class="text" onclick={() => move('restore')}>{t('restore')}</button>
+    <button class="text danger" onclick={deleteForever}>{t('deleteForever')}</button>
   {:else}
     <button
       class="icon"
@@ -113,5 +114,12 @@
 <style>
   .actions {
     display: flex;
+  }
+  .text {
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+  .danger {
+    color: var(--danger);
   }
 </style>

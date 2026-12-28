@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import { checkFields } from '../check-fields.ts'
   import { t } from '../i18n.ts'
   import { SOURCE_URL } from '../source.ts'
 
@@ -17,9 +18,10 @@
   let error = $state('')
   let busy = $state(false)
 
-  const submit = async (event: SubmitEvent) => {
+  const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault()
-    error = ''
+    error = checkFields(event.currentTarget)
+    if (error) return
     busy = true
     error = await onsubmit()
     busy = false
@@ -27,7 +29,7 @@
 </script>
 
 <main>
-  <form onsubmit={submit}>
+  <form novalidate onsubmit={submit}>
     <p class="name">noteep</p>
     <h1>{title}</h1>
     {@render children()}

@@ -467,6 +467,32 @@ test.describe('with a finger', () => {
     return box.y + box.height / 2
   }
 
+  test('labels of a card can be hit with a finger', async ({ page, app }) => {
+    await setup(page, app)
+    await write(page, 'note')
+    await card(page, 'note').getByRole('button', { name: /^Open/ }).tap()
+    await dialog(page).getByRole('button', { name: 'Labels' }).tap()
+    const field = page.getByRole('textbox', { name: 'New label' })
+    for (const label of ['Home', 'Work']) {
+      await field.fill(label)
+      await field.press('Enter')
+    }
+    await page.keyboard.press('Escape')
+    await close(page)
+    const box = (await card(page, 'note').getByText('Work').boundingBox())!
+    // Not exactly on the label, but just under it.
+    await page.touchscreen.tap(box.x + 10, box.y + box.height + 9)
+    await expect(page.getByRole('heading', { name: 'Work', level: 1 })).toBeVisible()
+    await expect(dialog(page)).toHaveCount(0)
+  })
+
+  test('gestures are listed in the settings', async ({ page, app }) => {
+    await setup(page, app)
+    await page.goto(`${app.url}/#/settings`)
+    await page.getByRole('button', { name: 'Show' }).tap()
+    await expect(page.getByRole('dialog', { name: 'Gestures' })).toContainText('Archives the note')
+  })
+
   test('a card pulled to the left is archived or deleted', async ({ page, app }) => {
     await setup(page, app)
     for (const text of ['one', 'two', 'three']) await write(page, text)
@@ -478,6 +504,16 @@ test.describe('with a finger', () => {
     await expect(card(page, 'two')).toHaveCount(0)
     await expect(page.getByText('Note archived')).toBeVisible()
     await page.getByRole('button', { name: 'Undo' }).tap()
+    await expect(cards(page)).toHaveCount(3)
+
+    // The message does not stay over a note opened meanwhile.
+    await swipe(300, 100, await middle(page, 'two'))
+    await expect(page.getByText('Note archived')).toBeVisible()
+    await card(page, 'one').tap()
+    await expect(editor(page)).toBeVisible()
+    await expect(page.getByText('Note archived')).toHaveCount(0)
+    await close(page)
+    await page.keyboard.press('Control+z')
     await expect(cards(page)).toHaveCount(3)
 
     await page.getByRole('button', { name: 'Menu', exact: true }).tap()

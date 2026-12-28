@@ -27,7 +27,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Položky checklistu jde v otevřené poznámce přesouvat tažením: na počítači za úchyt, který se objeví po najetí myší, na telefonu po podržení prstu na položce. Při psaní na telefonu má úchyt položka s kurzorem, protože podržení tam vybírá text. Z klávesnice Alt a šipky. Položka se přesouvá v rámci svého seznamu a bere s sebou vnořené.
 - Zaškrtnuté položky checklistu jsou přeškrtnuté a automaticky se přesunou po 3 vteřinách na konec seznamu. Odškrtnutá položka se po stejné době vrátí nad první zaškrtnutou.
 - Otevřená poznámka má formátování nahoře nad textem. Dole je historie a akce s poznámkou (připnout, barva, štítky, archiv, koš).
-- Na telefonu je nahoře Text format, checklist, obrázek, foťák a zavření. Text format na stejném místě ukáže tučné, kurzívu, odkaz a seznamy, takže jsou všechna tlačítka velká. Spodní lišta a plovoucí tlačítka mají odstup od zakulacených rohů a okrajů, které telefon hlásí. Nadpis se posouvá s textem. Dlouhý text se u okrajů ztrácí do ztracena. Nad klávesnicí poznámka zabírá jen viditelnou část, takže horní lišta zůstává na místě a roluje jen text. Spodní lišta a štítky se při psaní na telefonu schovají, aby bylo víc místa.
+- Na telefonu je nahoře Text format, checklist, obrázek, foťák a zavření. Text format na stejném místě ukáže tučné, kurzívu, odkaz a seznamy, takže jsou všechna tlačítka velká. Spodní lišta a plovoucí tlačítka mají odstup od zakulacených rohů a okrajů, které telefon hlásí. Nadpis se posouvá s textem. Dlouhý text se u okrajů ztrácí do ztracena, na počítači jen dole. Nad klávesnicí poznámka zabírá jen viditelnou část, takže horní lišta zůstává na místě a roluje jen text. Spodní lišta a štítky se při psaní na telefonu schovají, aby bylo víc místa.
 - Na dotykové obrazovce jde otevřenou poznámku zavřít tahem dolů za horní lištu. Za text jde táhnout jen v krátké poznámce, která nemá kam rolovat, a jen když se zrovna nepíše. Stránka pod otevřeným oknem se neposouvá. Na počítači je navíc ztmavená a mírně rozmazaná, aby nerušila.
 - Štítek jde z otevřené poznámky odebrat křížkem.
 - Poznámka se ukládá automaticky (debounce zhruba 1 s), tlačítko Uložit není.
@@ -39,13 +39,14 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Mřížka kartiček (masonry) jako v Keepu. Připnuté poznámky jsou nahoře ve vlastní sekci.
 - Kartička ukazuje nadpis, začátek textu, první obrázek jako náhled, štítky a barvu pozadí.
 - Na kartě jsou po najetí myší akce: připnout, barva, štítky, archivovat a smazat. Na dotykových zařízeních jsou jen v otevřené poznámce.
-- Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo.
+- Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo. Hláška zmizí po 6 vteřinách nebo při otevření jiné poznámky, aby nepřekryla její text.
 - Víc poznámek jde vybrat a změnit najednou (připnout, barva, štítky, archiv, koš): na počítači čtverečkem v rohu karty, `Ctrl` nebo `Shift` a kliknutím, na telefonu podržením karty. Akce jsou po dobu výběru v horní liště a jde je vrátit jedním krokem.
 - Na dotykové obrazovce jde kartu odtáhnout doleva: poznámka se archivuje, nebo smaže. Co z toho se stane, volí uživatel v menu u svého jména a v nastavení, platí to na všech jeho zařízeních.
 - Karta ukazuje asi prvních 10 řádků textu nebo položek. Delší text končí třemi tečkami, u checklistu je pod nimi tlumeně počet skrytých položek („+ 12“). Nic dalšího, celá karta je klikací.
 - Na dotykové obrazovce mají ovládací prvky plochu kolem 44 px, text otevřené poznámky 16 px a karet 14 px, i když jsou dvě vedle sebe. Odškrtnutí položky nikdy neotevře klávesnici.
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
-- Kliknutí na štítek na kartě filtruje.
+- Kliknutí na štítek na kartě filtruje. Na telefonu má štítek větší dotykovou plochu, než jak vypadá.
+- Prázdná appka nabídne pod textem odkaz na import z Google Keepu.
 - Na telefonu je jedna karta na řádek, ikonou v horní liště jde přepnout na dvě. Volba patří uživateli a platí na všech jeho telefonech. Novou poznámku tam zakládá plovoucí tlačítko.
 - Řazení podle poslední úpravy, nejnovější nahoře. Připnuté poznámky jde přetahovat (na dotykovém zařízení po delším podržení, z klávesnice Shift a šipky). Okolní karty při tažení rovnou uhýbají. Po prvním přetažení drží své místo i po úpravě, nově připnutá je první.
 - Na počítači se po odrolování objeví stejná plovoucí tlačítka pro novou poznámku a checklist jako na telefonu.
@@ -54,7 +55,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 ### Levé menu
 
 - Všechny poznámky (All notes)
-- Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat. Nový štítek jde založit i bez poznámky rovnou v menu: v místě pod štítky se po najetí myší objeví linka s plusem (na telefonu je vidět stále), klepnutí z ní udělá řádek pro psaní. Takový štítek zůstane v menu, dokud ho uživatel nesmaže.
+- Seznam štítků: kliknutí na štítek filtruje. Štítky jde přejmenovat a smazat. Nový štítek jde založit i bez poznámky rovnou v menu: v místě pod štítky je vidět slabá linka s plusem, klepnutí z ní udělá řádek pro psaní. Takový štítek zůstane v menu, dokud ho uživatel nesmaže.
 - Pole pro novou poznámku má vpravo ikonu, která založí poznámku rovnou jako checklist. Na telefonu je to menší tlačítko vedle plovoucího „+“.
 - Hledání a pole pro novou poznámku jsou stejně vysoká a jejich text začíná ve stejném místě. Hledání je jen naznačené, nová poznámka vypadá jako prázdná karta s rámečkem a plusem a je výraznější. Platí to ve všech stylech.
 - Vysoký obrázek zabere na telefonu nejvýš 60 % výšky obrazovky, jinde se ukáže celý.
@@ -63,12 +64,12 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Štítku jde při úpravě vybrat ikonu z pevné sady. Ukazuje se v menu, patří uživateli a platí na všech zařízeních.
 - Barvu jde pojmenovat stejně, tužkou u nadpisu, když je otevřená. Pojmenovaná barva je v menu i ve výběru barvy na vlastním řádku se jménem. Jména patří uživateli a platí na všech zařízeních.
 - Archiv a Koš
-- Nastavení a pod ním úplně dole přihlášený uživatel. Klepnutí na něj nabídne režim, styl, na dotykové obrazovce akci pro tah karty, správu uživatelů (jen adminovi) a odhlášení.
+- Nastavení a pod ním úplně dole přihlášený uživatel. Klepnutí na něj nabídne režim, styl, na dotykové obrazovce akci pro tah karty a odhlášení. Správa uživatelů je jen v nastavení.
 - Na mobilu se menu skrývá za hamburger. Otevře se i tahem prstu doprava kdekoli na obrazovce a tahem doleva se zavře. Samotný okraj nestačí, telefony ho používají pro krok zpět. Výjimkou je aplikace na ploše iPhonu, kde se historie nepoužívá a tah od okraje otevře menu.
 
 ### Nastavení
 
-- Pořadí: This device (režim, styl, jazyk), Notes (tah karty, přehled zkratek), Account (odhlášení), Security (heslo, 2FA, ostatní zařízení), Import and export, Server (jen admin). Dole je verze, čas sestavení a odkaz na zdrojový kód.
+- Pořadí: This device (režim, styl, jazyk), Notes (tah karty, na dotykové obrazovce přehled gest, jinde přehled zkratek), Account (odhlášení), Security (heslo, 2FA, ostatní zařízení), Import and export, Server (jen admin). Dole je verze, čas sestavení a odkaz na zdrojový kód.
 - Správa uživatelů má vlastní stránku. Akce s účtem jsou v nabídce za třemi tečkami, mazání je poslední a červené.
 - Odhlášení ostatních zařízení chce potvrzení, protože z nich smaže poznámky.
 
@@ -76,7 +77,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 - Archivované poznámky nejsou v hlavním přehledu.
 - Smazaná poznámka jde do koše a po 30 dnech se trvale smaže, včetně svých obrázků a historie.
-- V koši jde poznámku obnovit (Restore) nebo hned trvale smazat (Delete forever, s potvrzením). Celý koš jde vysypat najednou.
+- V koši jde poznámku obnovit (Restore) nebo hned trvale smazat (Delete forever, s potvrzením). Obě tlačítka jsou slovy, protože ikona koše jinde do koše jen přesouvá. Otevřená poznámka v koši ukazuje, za kolik dní se smaže. Celý koš jde vysypat najednou.
 
 ### Hledání
 
@@ -270,7 +271,7 @@ Offline je nejsilnější zdroj složitosti v celé appce, proto se dělá jedno
 - Samotný diff3 hlásí konflikt i u změn na sousedních řádcích, což je u checklistů běžné. Změny se proto rozdělí na jednotlivé řádky, které se k původním přiřadí podle podobnosti, a řádky přidané z obou stran na stejné místo se ponechají obojí.
 - **Změny se nepřekrývají** (každé zařízení měnilo jiné řádky, odškrtlo jinou položku checklistu, přidalo jiný obrázek): server uloží sloučenou verzi jako novou revizi a klient ji převezme. Uživatel nic řešit nemusí.
 - **Změny se překrývají:** server uloží sloučený text, ve kterém sporné místo zůstane v serverové podobě. Celý text s klientskou podobou sporných míst uloží do `history/<note-id>/conflict-<timestamp>.md` a poznámce nastaví ve frontmatteru `conflict: <timestamp>`. Více konfliktů jedné poznámky se řeší postupně od nejstaršího. Odmítnutá verze zůstane v historii.
-- Poznámka s konfliktem má na kartičce výraznou výstražnou ikonu a v editoru nahoře barevný pruh „This note has a conflict“. Pruh otevře porovnání obou verzí s volbami Keep this / Use other / Keep both. Dokud uživatel konflikt nevyřeší, pruh nezmizí.
+- Poznámka s konfliktem má na kartičce výraznou výstražnou ikonu a v editoru nahoře barevný pruh „This note has a conflict“. Pruh otevře porovnání obou verzí s krátkým vysvětlením a volbami Keep this version / Keep other version / Keep both. Dokud uživatel konflikt nevyřeší, pruh nezmizí.
 - V levém menu je položka Conflicts s počtem, zobrazená jen když nějaký konflikt existuje.
 - Změny metadat (barva, štítky, připnutí, archiv) konflikt nevyvolávají: platí poslední zápis, po jednotlivých polích.
 - Když jedno zařízení poznámku smazalo a druhé ji upravilo, úprava vyhrává a poznámka se vrátí z koše.
@@ -299,7 +300,7 @@ Každý uživatel má vlastní účet a vidí jen svoje poznámky. 2FA přes TOT
 
 ### 2FA
 
-- TOTP kompatibilní s Google Authenticator, Aegis, 1Password apod. Zapnutí přes QR kód a ověření jednoho kódu.
+- TOTP kompatibilní s Google Authenticator, Aegis, 1Password apod. Zapnutí přes QR kód a ověření jednoho kódu. Na telefonu je místo QR kódu napřed odkaz, který otevře ověřovací aplikaci, protože vlastní displej telefon nenaskenuje.
 - Při zapnutí vznikne 10 jednorázových záložních kódů.
 - „Důvěřovat tomuto zařízení 30 dní“ je volitelné zaškrtávítko.
 - Passkeys nejsou v MVP.

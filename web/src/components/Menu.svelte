@@ -85,7 +85,7 @@
   </div>
   <div class="last">
     {@render item({ name: 'settings' }, 'settings', t('viewSettings'))}
-    <UserMenu {notes} onusers={() => onchoose({ name: 'users' })} />
+    <UserMenu {notes} />
   </div>
 </nav>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AccountSummary, User } from '../../../shared/types.ts'
   import { api } from '../api.ts'
+  import { checkFields } from '../check-fields.ts'
   import { confirmation } from '../confirm.svelte.ts'
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
@@ -36,8 +37,10 @@
       .filter((text) => text !== false)
       .join('. ')
 
-  const add = (event: SubmitEvent) => {
+  const add = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault()
+    error = checkFields(event.currentTarget)
+    if (error) return
     void attempt(async () => {
       const name = newName.trim().toLowerCase()
       const { password } = await api.createUser(name)
@@ -115,7 +118,7 @@
       {/if}
     </SettingsRow>
   {/each}
-  <form onsubmit={add}>
+  <form novalidate onsubmit={add}>
     <Field
       label={t('newUser')}
       name="new-user"

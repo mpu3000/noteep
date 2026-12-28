@@ -68,7 +68,8 @@
     background: var(--hover);
   }
   input:checked + span {
-    background: var(--pressed);
+    background: var(--current);
+    color: var(--on-current);
     font-weight: 600;
   }
   input:focus-visible + span {

@@ -134,8 +134,8 @@ test('text typed while two versions are being merged stays', async ({ page, app,
 })
 
 for (const [choice, result] of [
-  ['Keep this', 'base from the first'],
-  ['Use other', 'base from the second'],
+  ['Keep this version', 'base from the first'],
+  ['Keep other version', 'base from the second'],
   ['Keep both', 'base from the first\n\nbase from the second'],
 ] as const) {
   test(`edits of one line on two devices wait for a decision: ${choice}`, async ({
@@ -164,6 +164,7 @@ for (const [choice, result] of [
 
     await other.getByRole('button', { name: 'Compare' }).click()
     const compare = other.getByRole('dialog', { name: 'Two versions of this note' })
+    await expect(compare.getByText('changed in two places at once')).toBeVisible()
     await expect(compare.getByRole('region', { name: 'This version' })).toContainText('the first')
     await expect(compare.getByRole('region', { name: 'Other version' })).toContainText('the second')
     await compare.getByRole('button', { name: choice }).click()

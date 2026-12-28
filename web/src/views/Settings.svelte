@@ -4,6 +4,7 @@
   import DataSettings from '../components/DataSettings.svelte'
   import SettingsRow from '../components/SettingsRow.svelte'
   import Preference from '../components/Preference.svelte'
+  import GesturesDialog from '../components/GesturesDialog.svelte'
   import ShortcutsDialog from '../components/ShortcutsDialog.svelte'
   import { formatDayTime, languages, t } from '../i18n.ts'
   import { hrefTo } from '../route.svelte.ts'
@@ -13,6 +14,7 @@
   let { notes }: { notes: NotesStore } = $props()
 
   let shortcutsOpen = $state(false)
+  let gesturesOpen = $state(false)
 </script>
 
 <h1>{t('viewSettings')}</h1>
@@ -39,6 +41,11 @@
   <SettingsRow title={t('swipe')} text={t('swipeText')}>
     <Preference name="swipe" {notes} />
   </SettingsRow>
+  <div class="gestures">
+    <SettingsRow title={t('gestures')}>
+      <button onclick={() => (gesturesOpen = true)}>{t('shortcutsShow')}</button>
+    </SettingsRow>
+  </div>
   <div class="keys">
     <SettingsRow title={t('shortcuts')}>
       <button onclick={() => (shortcutsOpen = true)}>{t('shortcutsShow')}</button>
@@ -63,12 +70,18 @@
   <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a>
 </p>
 
+{#if gesturesOpen}<GesturesDialog {notes} onclose={() => (gesturesOpen = false)} />{/if}
 {#if shortcutsOpen}<ShortcutsDialog onclose={() => (shortcutsOpen = false)} />{/if}
 
 <style>
   /* A phone has no keyboard to use them with. */
   @media not (hover: hover) {
     .keys {
+      display: none;
+    }
+  }
+  @media not (pointer: coarse) {
+    .gestures {
       display: none;
     }
   }

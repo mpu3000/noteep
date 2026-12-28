@@ -20,7 +20,7 @@
     {#each labels as label (label)}
       <li class={{ removable: onremove }}>
         {#if links}
-          <a href={hrefTo({ name: 'label', label })}>{label}</a>
+          <a href={hrefTo({ name: 'label', label })} draggable="false"><span>{label}</span></a>
         {:else}
           <span>{label}</span>
         {/if}
@@ -49,7 +49,6 @@
   li {
     max-width: 100%;
   }
-  a,
   span {
     display: block;
     padding: 1px 8px;
@@ -106,21 +105,28 @@
       content: '';
     }
   }
-  .quiet :is(a, span) {
+  .quiet span {
     padding: 0 6px;
     font-size: 12px;
   }
-  /* Too small for a finger. A tap opens the note, the labels are in the menu. */
-  @media (pointer: coarse) {
-    .quiet :is(a, span) {
-      pointer-events: none;
-    }
-  }
   a {
     position: relative;
+    display: block;
     text-decoration: none;
   }
-  a:hover {
+  a:hover span {
     background: var(--hover);
+  }
+  /* The place to hit is bigger than the label, but never takes a part of another one. */
+  @media (pointer: coarse) {
+    a span {
+      position: relative;
+      z-index: 1;
+    }
+    a::before {
+      position: absolute;
+      inset: -8px -4px -12px;
+      content: '';
+    }
   }
 </style>

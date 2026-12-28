@@ -432,7 +432,11 @@
     /* At the end of the text the page stays where it is. */
     overscroll-behavior: contain;
     /* The title is there. */
-    scroll-padding-top: 56px;
+    scroll-padding: 56px 0 32px;
+    /* The text fades at the end instead of being cut in the middle of a line, the scrollbar does not. */
+    mask:
+      linear-gradient(#000 calc(100% - 28px), transparent) no-repeat,
+      linear-gradient(#000, #000) 100% 0 / 16px 100% no-repeat;
   }
   .editor {
     /* The text fills the whole place, so a click below it works too. */
@@ -443,7 +447,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .editor > :global(.ProseMirror) {
-    padding: 4px 20px 16px;
+    padding: 4px 20px 32px;
   }
   .top {
     /* A finger on it must not move the page above a keyboard. */
@@ -522,7 +526,7 @@
     /* The text fades at the edges instead of being cut in the middle of a line. */
     .scroller {
       scroll-padding: 14px 0 40px;
-      mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 32px), transparent);
+      mask: linear-gradient(transparent, #000 12px, #000 calc(100% - 32px), transparent);
     }
     .editor > :global(.ProseMirror) {
       padding: 10px 20px 40px;

@@ -20,6 +20,15 @@ const menu = (page: Page, name: string) =>
 const file = async (app: { files(): Promise<Map<string, string>> }, text: string) =>
   [...(await app.files()).values()].find((source) => source.includes(text)) ?? ''
 
+test('an empty app says where notes can come from', async ({ page, app }) => {
+  await setup(page, app)
+  await page.getByRole('link', { name: 'Import from Google Keep' }).click()
+  await expect(page.getByRole('button', { name: 'Choose ZIP' })).toBeVisible()
+  await menu(page, 'All notes')
+  await write(page, 'note')
+  await expect(page.getByRole('link', { name: 'Import from Google Keep' })).toHaveCount(0)
+})
+
 test('pinned notes have their own section and archived ones leave', async ({ page, app }) => {
   await setup(page, app)
   await write(page, 'first')
@@ -86,16 +95,13 @@ test('a label can be made in the menu without a note', async ({ page, app }) => 
     page.getByRole('navigation').getByRole('link', { name, exact: true })
   const add = page.getByRole('navigation').getByRole('button', { name: 'New label' })
   const field = page.getByRole('navigation').getByRole('textbox', { name: 'New label' })
-  // Until there is a label, the line is always seen. Later only under the mouse.
-  await expect(add).toHaveCSS('opacity', '1')
   await add.click()
   await expect(field).toBeFocused()
   await page.keyboard.type('Trips')
   await page.keyboard.press('Enter')
   await expect(link('Trips')).toBeFocused()
+  // It can be seen without a mouse over it too.
   await page.mouse.move(600, 400)
-  await expect(add).toHaveCSS('opacity', '0')
-  await add.hover()
   await expect(add).toHaveCSS('opacity', '1')
 
   // Escape throws the text away, leaving the field saves it.
@@ -518,6 +524,7 @@ test('the trash restores notes and deletes them forever', async ({ page, app }) 
 
   await card(page, 'one').click()
   await expect(editor(page)).toHaveAttribute('contenteditable', 'false')
+  await expect(page.getByRole('dialog')).toContainText('Will be deleted in 30 days')
   await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
   await expect(page.getByRole('article')).toHaveCount(1)
 

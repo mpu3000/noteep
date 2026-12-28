@@ -77,7 +77,6 @@
     </form>
   {:else}
     <button
-      class={{ always: notes.labels.length === 0 }}
       aria-label={t('newLabel')}
       title={t('newLabel')}
       onclick={() => {
@@ -107,27 +106,24 @@
     border: 0;
     background: none;
     color: var(--text-muted);
-    opacity: 0;
-    transition: opacity 120ms;
-  }
-  button:hover,
-  button:focus-visible,
-  .always {
-    background: none;
-    opacity: 1;
   }
   button:hover {
+    background: none;
     color: var(--text);
   }
   button::before,
   button::after {
     flex: 1;
-    border-top: 1px solid var(--border-strong);
+    border-top: 1px solid var(--border);
     content: '';
   }
   button :global(svg) {
     width: 18px;
     height: 18px;
+  }
+  button:hover::before,
+  button:hover::after {
+    border-color: var(--border-strong);
   }
   /* The same as a label, which it is about to be. */
   form {
@@ -152,17 +148,12 @@
     outline: 0;
     background: none;
   }
-  /* Nothing to point with, so the line is always there. */
-  @media (hover: none), (pointer: coarse) {
+  /* A finger needs more space than a mouse. */
+  @media (pointer: coarse) {
     button {
       /* Reaches a little over the rows around it. */
       height: 44px;
       margin-block: -6px;
-      opacity: 1;
-    }
-    button::before,
-    button::after {
-      border-color: var(--border);
     }
     form {
       min-height: 48px;

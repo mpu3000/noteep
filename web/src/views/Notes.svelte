@@ -2,7 +2,7 @@
   import { MediaQuery, SvelteSet } from 'svelte/reactivity'
   import { onMount, tick, untrack } from 'svelte'
   import { newId } from '../../../shared/ids.ts'
-  import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
+  import type { Note, NoteMeta } from '../../../shared/types.ts'
   import { errorText } from '../api.ts'
   import { confirmation } from '../confirm.svelte.ts'
   import { session } from '../session.svelte.ts'
@@ -278,6 +278,8 @@
   const open = (id: string) => {
     // The list must not change under the cursor later.
     notes.settleTasks(id)
+    // It would cover the text.
+    session.hideNotice()
     route.open(id)
   }
 
@@ -293,6 +295,7 @@
     checklist = asChecklist
     // A new note would not be among the results.
     query = ''
+    session.hideNotice()
     route.open(newId())
   }
 
@@ -472,12 +475,9 @@
       {#if route.view.name === 'label' || route.view.name === 'color'}
         <ViewTitle {notes} view={route.view} />
       {:else if heading}
-        <div class="heading"><h1>{heading}</h1></div>
-      {/if}
-      {#if route.view.name === 'trash'}
-        <div class="hint">
-          <p>{t('trashHint', { days: TRASH_DAYS })}</p>
-          {#if notes.all.some((note) => note.trashedAt)}
+        <div class="heading">
+          <h1>{heading}</h1>
+          {#if route.view.name === 'trash' && notes.all.some((note) => note.trashedAt)}
             <button onclick={emptyTrash}>{t('emptyTheTrash')}</button>
           {/if}
         </div>
@@ -510,6 +510,9 @@
           <div class="empty">
             <Icon name={empty.icon} />
             <p>{empty.text}</p>
+            {#if notes.all.length === 0 && !isSearching && route.view.name === 'notes'}
+              <a href={hrefTo({ name: 'settings' })}>{t('importTitle')}</a>
+            {/if}
           </div>
         {:else}
           <p class="empty late">{t('loading')}</p>
@@ -631,10 +634,12 @@
   /* There is no room beside the search, a problem gets its own line. */
   @media (max-width: 1299px) {
     .status {
-      top: 100%;
+      /* Right under the search, so that it does not look like a part of the heading below. */
+      top: calc(100% - 6px);
       right: 0;
       left: 0;
       padding: 0 16px;
+      line-height: 1.2;
       background: var(--background);
     }
   }
@@ -821,15 +826,8 @@
     font-size: 24px;
     overflow-wrap: anywhere;
   }
-  .hint {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 16px;
-    margin-bottom: 16px;
-    color: var(--text-muted);
-  }
-  .hint button {
+  .heading button {
+    margin-left: 16px;
     border-color: var(--border-strong);
     color: var(--text);
   }
