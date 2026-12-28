@@ -38,6 +38,20 @@ const appFiles = (): Plugin => ({
   },
 })
 
+/**
+ * An iPhone does not always get the icon for the home screen from the server, mainly over HTTPS. So
+ * it is right in the page. The file stays, that is where an iPhone looks when the page has none.
+ */
+const homeScreenIcon = (): Plugin => ({
+  name: 'home-screen-icon',
+  transformIndexHtml(html) {
+    const name = 'apple-touch-icon.png'
+    const data = readFileSync(`${PUBLIC_DIR}/${name}`, 'base64')
+    if (!html.includes(`"/${name}"`)) throw new Error('The page has no icon for the home screen')
+    return html.replace(`"/${name}"`, `"data:image/png;base64,${data}"`)
+  },
+})
+
 /** The server sends these instead of compressing the same files again and again. */
 const compressed = (): Plugin => ({
   name: 'compressed',
@@ -57,7 +71,7 @@ const compressed = (): Plugin => ({
 
 export default defineConfig({
   root: 'web',
-  plugins: [svelte(), appFiles(), compressed()],
+  plugins: [svelte(), homeScreenIcon(), appFiles(), compressed()],
   define: {
     NOTEEP_VERSION: JSON.stringify(version),
     NOTEEP_BUILD_TIME: JSON.stringify(new Date().toISOString()),

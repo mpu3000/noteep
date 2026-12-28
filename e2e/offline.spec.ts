@@ -283,6 +283,11 @@ test('an expired session keeps the notes for the next sign-in', async ({ page, a
 
 test('the app can be installed', async ({ page, app }) => {
   await setup(page, app)
+  // An iPhone takes the icon from the page, or from this address.
+  const inPage = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
+  const file = await page.request.get(`${app.url}/apple-touch-icon.png`)
+  expect(file.headers()['content-type']).toBe('image/png')
+  expect(inPage).toBe(`data:image/png;base64,${(await file.body()).toString('base64')}`)
   const cdp = await page.context().newCDPSession(page)
   const { errors, url } = await cdp.send('Page.getAppManifest')
   expect([errors, url]).toEqual([[], `${app.url}/manifest.webmanifest`])
