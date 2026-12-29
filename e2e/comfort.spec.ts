@@ -1027,3 +1027,17 @@ test('an image has its place in the open note before it loads', async ({ page, a
   const after = await places()
   after.forEach((top, index) => expect(Math.abs(top - before[index]!)).toBeLessThan(1))
 })
+
+test('cards on a phone are close together and dots follow the text', async ({ page, app }) => {
+  await setup(page, app)
+  await page.setViewportSize({ width: 390, height: 800 })
+  await write(page, Array.from({ length: 20 }, (_, index) => `line ${index + 1}`).join('\n'))
+  await expect(cards(page).getByText('line 8…', { exact: true })).toBeVisible()
+  await expect(cards(page).locator('p').filter({ hasText: /^…$/ })).toHaveCount(0)
+  await write(page, 'short')
+  const [first, second] = [
+    (await cards(page).nth(0).boundingBox())!,
+    (await cards(page).nth(1).boundingBox())!,
+  ]
+  expect(second.y - first.y - first.height).toBe(8)
+})

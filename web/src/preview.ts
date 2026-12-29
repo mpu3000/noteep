@@ -19,6 +19,30 @@ const linesOf = ({ content = [] }: Paragraph, perLine: number): number => {
   return lengths.reduce((sum, length) => sum + Math.max(1, Math.ceil(length / perLine)), 0)
 }
 
+/** The dots are right behind the last word, never on their own line. */
+const addDots = (paragraph: Paragraph): Paragraph => {
+  const content = [...(paragraph.content ?? [])]
+  while (content.length > 0) {
+    const last = content.pop()!
+    const text = last.text?.replace(/[\s.,:;…]+$/, '')
+    if (!text) continue
+    content.push({ ...last, text })
+    break
+  }
+  return { ...paragraph, content: [...content, { type: 'text', text: '…' }] }
+}
+
+/** A checklist says how many items are missing instead. */
+const endWithDots = (blocks: Block[]): Block[] => {
+  const last = blocks.at(-1)
+  if (last?.type === 'paragraph') return [...blocks.slice(0, -1), addDots(last)]
+  if (last?.type !== 'bulletList' && last?.type !== 'orderedList') return blocks
+  const item = last.content.at(-1)
+  if (!item) return blocks
+  const content = [...last.content.slice(0, -1), { ...item, content: endWithDots(item.content) }]
+  return [...blocks.slice(0, -1), { ...last, content }]
+}
+
 /** The start of a paragraph, ending between words. */
 const cutParagraph = (paragraph: Paragraph, lines: number, perLine: number): Paragraph => {
   const content: InlineNode[] = []
@@ -34,11 +58,11 @@ const cutParagraph = (paragraph: Paragraph, lines: number, perLine: number): Par
       left -= lengthOf(node)
     } else {
       const start = node.text!.slice(0, left)
-      content.push({ ...node, text: start.replace(/\s+\S*$/, '').replace(/[\s.,:;]+$/, '') })
+      content.push({ ...node, text: start.replace(/\s+\S*$/, '') })
       break
     }
   }
-  return { ...paragraph, content: [...content, { type: 'text', text: '…' }] }
+  return addDots({ ...paragraph, content })
 }
 
 const countLines = (blocks: Block[], perLine: number): number =>
@@ -82,7 +106,7 @@ export const shorten = (
     }
     return result
   }
-  return { doc: { ...doc, content: cut(doc.content) }, isCut: true }
+  return { doc: { ...doc, content: endWithDots(cut(doc.content)) }, isCut: true }
 }
 
 /** More than a card can ever show. Going through whole long notes would be slow. */

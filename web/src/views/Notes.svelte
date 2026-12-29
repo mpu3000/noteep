@@ -527,14 +527,7 @@
 </main>
 
 {#if canCreate && !menuOpen && !selecting}
-  <button
-    class={['primary add', { scrolled }]}
-    aria-label={t('takeNote')}
-    title={t('takeNote')}
-    onclick={() => create()}
-  >
-    <Icon name="add" />
-  </button>
+  <!-- Before the bigger one, so that its shadow does not fall on that. -->
   <button
     class={['add checklist', { scrolled }]}
     aria-label={t('newChecklist')}
@@ -542,6 +535,14 @@
     onclick={() => create(true)}
   >
     <Icon name="taskList" />
+  </button>
+  <button
+    class={['primary add', { scrolled }]}
+    aria-label={t('takeNote')}
+    title={t('takeNote')}
+    onclick={() => create()}
+  >
+    <Icon name="add" />
   </button>
 {/if}
 
@@ -789,6 +790,7 @@
     width: 56px;
     height: 56px;
     padding: 0;
+    box-shadow: var(--floating-shadow);
   }
   .primary.add:hover {
     background: var(--accent);
