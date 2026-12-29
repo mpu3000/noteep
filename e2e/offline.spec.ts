@@ -283,16 +283,12 @@ test('an expired session keeps the notes for the next sign-in', async ({ page, a
 
 test('the app can be installed', async ({ page, app }) => {
   await setup(page, app)
-  // An iPhone asks for the icon from outside of the page.
-  const icon = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
-  const response = await page.request.get(app.url + icon)
-  expect(response.headers()).toMatchObject({
-    'content-type': 'image/png',
-    'cross-origin-resource-policy': 'cross-origin',
-  })
-  expect((await page.request.get(app.url)).headers()).toMatchObject({
-    'cross-origin-resource-policy': 'same-origin',
-  })
+  // An iPhone takes the icon from the page, or from this address. An SVG in the page breaks it.
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/png')
+  const inPage = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
+  const file = await page.request.get(`${app.url}/apple-touch-icon.png`)
+  expect(file.headers()['content-type']).toBe('image/png')
+  expect(inPage).toBe(`data:image/png;base64,${(await file.body()).toString('base64')}`)
   const cdp = await page.context().newCDPSession(page)
   const { errors, url } = await cdp.send('Page.getAppManifest')
   expect([errors, url]).toEqual([[], `${app.url}/manifest.webmanifest`])
