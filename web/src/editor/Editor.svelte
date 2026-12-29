@@ -38,6 +38,8 @@
     oncopy: (noteId: string, from: AttachmentRef) => Promise<AttachmentRef | null>
     /** An image was uploaded after the editor had been closed. */
     onlate: (noteId: string, images: AttachmentRef[]) => void
+    /** Width and height of a thumbnail. */
+    sizeOf: (file: string) => readonly [number, number]
     onremovelabel?: ((label: string) => void) | undefined
     /** Next to the tools. */
     close: Snippet
@@ -55,6 +57,7 @@
     onupload,
     oncopy,
     onlate,
+    sizeOf,
     onremovelabel,
     close,
     banner,
@@ -170,7 +173,7 @@
     current = body
     const created = new Editor({
       element,
-      extensions: extensions({ onOpen: openImage, onFiles: insertFiles }),
+      extensions: extensions({ onOpen: openImage, onFiles: insertFiles, sizeOf }),
       editable: untrack(() => editable),
       content: open(body),
       injectCSS: false,

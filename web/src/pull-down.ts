@@ -25,7 +25,8 @@ export const pullDown =
     const isWriting = () => {
       const focused = document.activeElement
       return (
-        dialog.contains(focused) && focused!.matches('.ProseMirror, input:not([type=checkbox])')
+        dialog.contains(focused) &&
+        focused!.matches('.ProseMirror, textarea, input:not([type=checkbox])')
       )
     }
 

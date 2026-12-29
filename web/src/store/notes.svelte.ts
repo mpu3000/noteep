@@ -6,6 +6,7 @@ import {
   attachmentUrl,
   findAttachments,
   newAttachmentFile,
+  THUMBNAIL_WIDTH,
   type AttachmentRef,
 } from '../../../shared/attachments.ts'
 import {
@@ -523,9 +524,9 @@ export class NotesStore {
     return (this.#syncing ??= this.#sync().finally(() => (this.#syncing = null)))
   }
 
-  /** The usual shape until the real one is known. */
+  /** Of its thumbnail. The usual shape until the real one is known. */
   imageSize(file: string): readonly [number, number] {
-    return this.#imageSizes.get(file) ?? [4, 3]
+    return this.#imageSizes.get(file) ?? [THUMBNAIL_WIDTH, THUMBNAIL_WIDTH * 0.75]
   }
 
   /** Next time the card has its height before the image loads. */

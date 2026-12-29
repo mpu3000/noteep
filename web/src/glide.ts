@@ -64,6 +64,8 @@ const copyOf = (dialog: HTMLElement) => {
     if (field.type === 'checkbox') fields[index]!.checked = field.checked
     else if (field.type !== 'file') fields[index]!.value = field.value
   })
+  const title = dialog.querySelector('textarea')
+  if (title) copy.querySelector('textarea')!.value = title.value
   const scroll = dialog.querySelector('.scroller')?.scrollTop ?? 0
   return (target: DOMRect | undefined) => {
     document.body.append(copy)

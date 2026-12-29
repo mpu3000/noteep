@@ -19,7 +19,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 
 ### Poznámky a editor
 
-- Poznámka má volitelný nadpis a tělo.
+- Poznámka má volitelný nadpis a tělo. Dlouhý nadpis se v otevřené poznámce zalomí na víc řádků, nikdy se neusekne.
 - Formátování těla: tučné, kurzíva, odkazy, odrážky (i číslované) a checklisty (`- [ ]`). Nic dalšího, žádné tabulky ani nadpisy uvnitř poznámky.
 - Editor je WYSIWYG, ne surový Markdown. Ukládá ale do Markdownu.
 - Editor nesmí nic ztratit: Markdown, který nepodporuje (např. nadpis, tabulka nebo kód z ručně upraveného souboru), nechá beze změny jako obyčejný text. Samotné otevření poznámky nikdy nic neuloží.
@@ -42,7 +42,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Přesun do archivu nebo koše jde hned vrátit tlačítkem Undo. Hláška zmizí po 6 vteřinách nebo při otevření jiné poznámky, aby nepřekryla její text.
 - Víc poznámek jde vybrat a změnit najednou (připnout, barva, štítky, archiv, koš): na počítači čtverečkem v rohu karty, `Ctrl` nebo `Shift` a kliknutím, na telefonu podržením karty. Akce jsou po dobu výběru v horní liště a jde je vrátit jedním krokem.
 - Na dotykové obrazovce jde kartu odtáhnout doleva: poznámka se archivuje, nebo smaže. Co z toho se stane, volí uživatel v menu u svého jména a v nastavení, platí to na všech jeho zařízeních.
-- Karta ukazuje asi prvních 10 řádků textu nebo položek. Delší text končí třemi tečkami, u checklistu je pod nimi tlumeně počet skrytých položek („+ 12“). Nic dalšího, celá karta je klikací.
+- Karta ukazuje asi prvních 10 řádků textu nebo položek, na telefonu 8. Delší text končí třemi tečkami, u checklistu je pod nimi tlumeně počet skrytých položek („+ 12“). Nic dalšího, celá karta je klikací.
 - Na dotykové obrazovce mají ovládací prvky plochu kolem 44 px, text otevřené poznámky 16 px a karet 14 px, i když jsou dvě vedle sebe. Odškrtnutí položky nikdy neotevře klávesnici.
 - Checklist jde odškrtávat přímo na kartě. Karta při tom zůstává na místě.
 - Kliknutí na štítek na kartě filtruje. Na telefonu má štítek větší dotykovou plochu, než jak vypadá.
@@ -108,7 +108,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Barva aplikace je rezavá. Má ji hlavní tlačítko, zaškrtnutá políčka a otevřená položka menu.
 - Krátké animace: poznámka vyroste ze své karty a vrátí se do ní, karty plynule přejedou na nová místa, zaškrtnutí se nakreslí. Trvají nejvýš 200 ms (přesun položky checklistu 350 ms), nic na ně nečeká a při omezení pohybu v systému jsou vypnuté.
 - Tlačítko Zpět zavře vždy jen to, co je navrchu (okno, menu, výběr, poznámka). Aplikace na ploše iPhonu toto tlačítko nemá, a proto se v ní nedá přecházet mezi stránkami ani tahem prstu. Prázdné místo ukáže velkou ikonu a větu, co v něm bude.
-- Při načtení stránky jsou karty rovnou na svých místech. Prohlížeč si proto pamatuje rozměry obrázků.
+- Při načtení stránky jsou karty rovnou na svých místech. Prohlížeč si proto pamatuje rozměry obrázků. Podle nich má obrázek předem své místo i v otevřené poznámce a do stažení je v něm náhled, takže se text nepohne.
 - Responzivní rozvržení: mobil, tablet, desktop.
 - Klávesové zkratky: `c` nová poznámka (mimo textová pole), `Ctrl/Cmd+K` hledání, `Esc` zavřít, `Ctrl/Cmd+Enter` zavřít poznámku při psaní, `Ctrl/Cmd+Z` vrátit archivaci nebo smazání, `?` přehled zkratek. `Ctrl+N` použít nejde, prohlížeč ho má vyhrazený pro nové okno.
 
