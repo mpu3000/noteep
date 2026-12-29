@@ -32,7 +32,7 @@ import {
   type Text,
 } from './draft-storage.ts'
 import { limit } from '../../../shared/limit.ts'
-import { forgetLocalCopy, LocalCopy } from './local-copy.ts'
+import { LocalCopy } from './local-copy.ts'
 
 const SAVE_DELAY_MS = 500
 /** Other devices see a text while it is being written, not only after a pause. */
@@ -570,7 +570,7 @@ export class NotesStore {
     this.#drafts.clear()
     this.#storage.clear()
     this.#local.close()
-    await forgetLocalCopy(this.user.id)
+    await this.#local.forget()
   }
 
   /** Starts from the copy in the browser, so that nothing waits for the server. */
