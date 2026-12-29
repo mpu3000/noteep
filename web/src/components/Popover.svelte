@@ -36,8 +36,8 @@
   const place = () => {
     if (!panel) return
     const anchor = button.getBoundingClientRect()
-    // Under a whole row it is as wide as the row, and as far from it as the rows from each other.
-    if (text) panel.style.width = `${anchor.width}px`
+    // Under a whole row it is at least as wide as the row, and as far from it as the rows from each other.
+    if (text) panel.style.minWidth = `${anchor.width}px`
     // From edge to edge it has to be clear of the whole bar, not only of the button.
     const gap = text ? 2 : full && phone.matches ? 16 : 8
     const { offsetWidth: width, offsetHeight: height } = panel

@@ -1,6 +1,6 @@
 {
   "name": "noteep",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Simple self-hosted notes. Every note is a Markdown file on your disk.",
   "license": "AGPL-3.0-only",
   "private": true,
