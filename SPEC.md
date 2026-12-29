@@ -70,7 +70,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 ### Nastavení
 
 - Taby General (režim, barva appky, jazyk, na dotykové obrazovce tah karty a přehled gest, jinde přehled zkratek), Account (odhlášení, heslo, 2FA, ostatní zařízení), Data (import a export) a Users (jen admin). Každý má vlastní adresu a jeho obsah je na kartě jako poznámka. Dole je verze, čas sestavení a odkaz na zdrojový kód.
-- Barvu appky (tlačítka, zaškrtnutí, vybraná položka) si uživatel může zvolit sám (Select color) a kdykoli vrátit původní (Restore default). Patří účtu a platí na všech zařízeních. Odstíny pro světlý a černý režim se z ní dopočítají tak, aby byl text vždy čitelný. Ikona appky zůstává stejná.
+- Barvu appky (tlačítka, zaškrtnutí, vybraná položka) si uživatel může zvolit sám (Select color) a kdykoli vrátit původní (Restore default). Patří účtu a platí na všech zařízeních. Odstíny pro světlý a černý režim se z ní dopočítají tak, aby byl text vždy čitelný. Ikona appky (lístek s ohnutým rohem v původní barvě) zůstává stejná.
 - Akce s účtem v tabu Users jsou v nabídce za třemi tečkami, mazání je poslední a červené.
 - Odhlášení ostatních zařízení chce potvrzení, protože z nich smaže poznámky.
 
