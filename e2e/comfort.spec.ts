@@ -914,3 +914,22 @@ test.describe('with a finger', () => {
     await expect(dialog(page)).toBeVisible()
   })
 })
+
+test('the bar stands out only from notes that are under it', async ({ page, app }) => {
+  await setup(page, app)
+  await page.setViewportSize({ width: 390, height: 300 })
+  for (const name of ['one', 'two', 'three', 'four']) await write(page, name)
+  const shadow = () =>
+    page.evaluate(() =>
+      Number(getComputedStyle(document.querySelector('header')!, '::after').opacity),
+    )
+  const scroll = (y: number) => page.evaluate((y) => scrollTo(0, y), y)
+  await scroll(0)
+  await expect.poll(shadow).toBe(0)
+  await scroll(20)
+  await expect.poll(shadow).toBe(0.5)
+  await scroll(60)
+  await expect.poll(shadow).toBe(1)
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect.poll(shadow).toBe(0)
+})

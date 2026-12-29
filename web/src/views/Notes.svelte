@@ -43,6 +43,8 @@
   let width = $state(0)
   /** The field for a new note is out of sight. */
   const scrolled = $derived(scrollY > 80)
+  /** From 0 to 1, how much the bar stands out from the notes that are going under it. */
+  const lift = $derived(menuOpen ? 0 : Math.min(1, Math.max(0, scrollY / 40)))
   let query = $state('')
   const words = $derived(searchWords(query))
   const isSearching = $derived(query.trim() !== '')
@@ -372,7 +374,7 @@
 
 <svelte:window bind:scrollY {onkeydown} ondragover={ignoreFiles} ondrop={ignoreFiles} />
 
-<header>
+<header style:--lift={lift}>
   <button
     class="icon hamburger"
     aria-label={t('menu')}
@@ -566,6 +568,23 @@
       calc(16px + env(safe-area-inset-left));
     background: var(--background);
   }
+  /* A shadow would not be seen on black, so notes get lost in the color of the bar there. */
+  header::after {
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 28px;
+    background:
+      linear-gradient(
+          light-dark(rgb(0 0 0 / 13%), transparent),
+          light-dark(rgb(0 0 0 / 4%), transparent) 45%,
+          transparent
+        )
+        0 0 / 100% 12px no-repeat,
+      linear-gradient(light-dark(transparent, var(--background)), transparent) no-repeat;
+    opacity: var(--lift);
+    pointer-events: none;
+    content: '';
+  }
   .selection {
     position: absolute;
     inset: 0;
@@ -648,6 +667,12 @@
   @media (min-width: 900px) {
     header {
       padding-right: env(safe-area-inset-right);
+    }
+    /* The menu does not go under the bar. */
+    header::after {
+      background-position:
+        0 0,
+        calc(248px + env(safe-area-inset-left)) 0;
     }
     .status {
       margin-left: 248px;
