@@ -28,27 +28,14 @@ const appFiles = (): Plugin => ({
       }
       for (const name of readdirSync(PUBLIC_DIR).sort()) {
         hash.update(name).update(readFileSync(`${PUBLIC_DIR}/${name}`))
-        files.push(`/${name}`)
+        // The system asks for the rest when the app is installed, always from the server.
+        if (/\.(js|svg)$/.test(name)) files.push(`/${name}`)
       }
       worker.code = worker.code
         .replaceAll('APP_FILES', () => JSON.stringify(files))
         .replaceAll('APP_VERSION', () => JSON.stringify(hash.digest('hex').slice(0, 16)))
       if (/APP_(FILES|VERSION)/.test(worker.code)) throw new Error('Unexpected service worker code')
     },
-  },
-})
-
-/**
- * An iPhone does not always get the icon for the home screen from the server, mainly over HTTPS. So
- * it is right in the page. The file stays, that is where an iPhone looks when the page has none.
- */
-const homeScreenIcon = (): Plugin => ({
-  name: 'home-screen-icon',
-  transformIndexHtml(html) {
-    const name = 'apple-touch-icon.png'
-    const data = readFileSync(`${PUBLIC_DIR}/${name}`, 'base64')
-    if (!html.includes(`"/${name}"`)) throw new Error('The page has no icon for the home screen')
-    return html.replace(`"/${name}"`, `"data:image/png;base64,${data}"`)
   },
 })
 
@@ -71,7 +58,7 @@ const compressed = (): Plugin => ({
 
 export default defineConfig({
   root: 'web',
-  plugins: [svelte(), homeScreenIcon(), appFiles(), compressed()],
+  plugins: [svelte(), appFiles(), compressed()],
   define: {
     NOTEEP_VERSION: JSON.stringify(version),
     NOTEEP_BUILD_TIME: JSON.stringify(new Date().toISOString()),

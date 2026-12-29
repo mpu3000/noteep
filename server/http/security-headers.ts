@@ -15,6 +15,8 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ')
 
+const RESOURCE_POLICY = 'Cross-Origin-Resource-Policy'
+
 export const securityHeaders =
   (config: Config): MiddlewareHandler =>
   async (c, next) => {
@@ -23,7 +25,8 @@ export const securityHeaders =
     c.header('X-Content-Type-Options', 'nosniff')
     c.header('X-Frame-Options', 'DENY')
     c.header('Referrer-Policy', 'same-origin')
-    c.header('Cross-Origin-Opener-Policy', 'same-origin')
-    c.header('Cross-Origin-Resource-Policy', 'same-origin')
+    // Without Cross-Origin-Opener-Policy. It works only over HTTPS, the only place where an iPhone did
+    // not get the icon for the home screen, so it is a suspect. Frames are forbidden anyway.
+    if (!c.res.headers.has(RESOURCE_POLICY)) c.header(RESOURCE_POLICY, 'same-origin')
     if (isHttps(c, config)) c.header('Strict-Transport-Security', 'max-age=31536000')
   }

@@ -91,6 +91,11 @@ export const createApp = ({
           // Files in assets/ have a content hash in the name, everything else can change.
           const hashed = /[\\/]assets[\\/]/.test(path)
           c.header('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'no-cache')
+          // The system downloads icons for the home screen by itself, not as a part of the page.
+          if (/\.(png|webmanifest)$/.test(path)) {
+            c.header('Cache-Control', 'public, max-age=86400')
+            c.header('Cross-Origin-Resource-Policy', 'cross-origin')
+          }
         },
       }),
     )
