@@ -43,7 +43,7 @@
   let width = $state(0)
   /** The field for a new note is out of sight. */
   const scrolled = $derived(scrollY > 80)
-  /** From 0 to 1, how much the bar stands out from the notes that are going under it. */
+  /** From 0 to 1, how much the notes going under the bar get lost in it. */
   const lift = $derived(menuOpen ? 0 : Math.min(1, Math.max(0, scrollY / 40)))
   let query = $state('')
   const words = $derived(searchWords(query))
@@ -568,19 +568,15 @@
       calc(16px + env(safe-area-inset-left));
     background: var(--background);
   }
-  /* A shadow would not be seen on black, so notes get lost in the color of the bar there. */
+  /*
+   * Notes get lost in the color of the bar just before they go under it. No shadow, the bar and the menu
+   * are one frame and only the notes move in it.
+   */
   header::after {
     position: absolute;
     inset: 100% 0 auto;
-    height: 28px;
-    background:
-      linear-gradient(
-          light-dark(rgb(0 0 0 / 13%), transparent),
-          light-dark(rgb(0 0 0 / 4%), transparent) 45%,
-          transparent
-        )
-        0 0 / 100% 12px no-repeat,
-      linear-gradient(light-dark(transparent, var(--background)), transparent) no-repeat;
+    height: 14px;
+    background: linear-gradient(var(--background), transparent);
     opacity: var(--lift);
     pointer-events: none;
     content: '';
@@ -668,11 +664,8 @@
     header {
       padding-right: env(safe-area-inset-right);
     }
-    /* The menu does not go under the bar. */
     header::after {
-      background-position:
-        0 0,
-        calc(248px + env(safe-area-inset-left)) 0;
+      left: calc(248px + env(safe-area-inset-left));
     }
     .status {
       margin-left: 248px;
