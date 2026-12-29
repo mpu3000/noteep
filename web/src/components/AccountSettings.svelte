@@ -31,7 +31,8 @@
   void load()
 
   const twoFactorText = $derived.by(() => {
-    if (!account) return ''
+    // The place for it, so that the rows below do not move.
+    if (!account) return '\u00a0'
     const { twoFactor, backupCodesLeft: count } = account
     if (!twoFactor) return t('twoFactorOff')
     return t(count < FEW_CODES ? 'twoFactorNewCodes' : 'twoFactorOn', { count })
@@ -50,39 +51,32 @@
   }
 </script>
 
-<section aria-labelledby="account">
-  <h2 id="account">{t('account')}</h2>
-  <SettingsRow title={t('signedInAs', { name: user.username })}>
-    <button onclick={() => session.signOut()}>{t('logout')}</button>
-  </SettingsRow>
-</section>
-
-<section aria-labelledby="security">
-  <h2 id="security">{t('security')}</h2>
-  <SettingsRow title={t('password')}>
-    <button aria-label={t('changePassword')} onclick={() => (open = 'password')}>
-      {t('change')}
+<SettingsRow title={t('signedInAs', { name: user.username })}>
+  <button onclick={() => session.signOut()}>{t('logout')}</button>
+</SettingsRow>
+<SettingsRow title={t('password')}>
+  <button aria-label={t('changePassword')} onclick={() => (open = 'password')}>
+    {t('change')}
+  </button>
+</SettingsRow>
+<SettingsRow title={t('twoFactor')} text={twoFactorText}>
+  {#if account?.twoFactor}
+    <button aria-label={t('turnOffTwoFactor')} onclick={() => (open = 'twoFactorOff')}>
+      {t('turnOff')}
     </button>
-  </SettingsRow>
-  <SettingsRow title={t('twoFactor')} text={twoFactorText}>
-    {#if account?.twoFactor}
-      <button aria-label={t('turnOffTwoFactor')} onclick={() => (open = 'twoFactorOff')}>
-        {t('turnOff')}
-      </button>
-    {:else if account}
-      <button
-        aria-label={t('turnOnTwoFactor')}
-        onclick={() => attempt(async () => void (newTwoFactor = await api.newTwoFactor()))}
-      >
-        {t('turnOn')}
-      </button>
-    {/if}
-  </SettingsRow>
-  <SettingsRow title={t('otherDevices')} text={t('otherDevicesText')}>
-    <button onclick={signOutOthers}>{t('signOutOthers')}</button>
-  </SettingsRow>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-</section>
+  {:else if account}
+    <button
+      aria-label={t('turnOnTwoFactor')}
+      onclick={() => attempt(async () => void (newTwoFactor = await api.newTwoFactor()))}
+    >
+      {t('turnOn')}
+    </button>
+  {/if}
+</SettingsRow>
+<SettingsRow title={t('otherDevices')} text={t('otherDevicesText')}>
+  <button onclick={signOutOthers}>{t('signOutOthers')}</button>
+</SettingsRow>
+{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if open === 'password'}
   <PasswordDialog username={user.username} onclose={close} />
@@ -94,7 +88,7 @@
 
 <style>
   .error {
-    margin-top: 12px;
+    padding: 0 0 14px;
     color: var(--danger);
   }
 </style>

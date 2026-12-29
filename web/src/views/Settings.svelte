@@ -1,86 +1,140 @@
 <script lang="ts">
-  import type { NotesStore } from '../store/notes.svelte.ts'
+  import AccentPicker from '../components/AccentPicker.svelte'
   import AccountSettings from '../components/AccountSettings.svelte'
   import DataSettings from '../components/DataSettings.svelte'
-  import SettingsRow from '../components/SettingsRow.svelte'
+  import GesturesDialog from '../components/GesturesDialog.svelte'
   import Preference from '../components/Preference.svelte'
+  import SettingsRow from '../components/SettingsRow.svelte'
   import ShortcutsDialog from '../components/ShortcutsDialog.svelte'
+  import UserSettings from '../components/UserSettings.svelte'
   import { formatDayTime, languages, t } from '../i18n.ts'
-  import { hrefTo } from '../route.svelte.ts'
+  import { hrefTo, SETTINGS_PARTS, type SettingsPart } from '../route.svelte.ts'
   import { settings } from '../settings.svelte.ts'
   import { BUILD_TIME, SOURCE_URL, VERSION } from '../source.ts'
+  import type { NotesStore } from '../store/notes.svelte.ts'
 
-  let { notes }: { notes: NotesStore } = $props()
+  let { notes, part = 'general' }: { notes: NotesStore; part?: SettingsPart | undefined } = $props()
 
-  let shortcutsOpen = $state(false)
+  const parts = $derived(SETTINGS_PARTS.filter((name) => name !== 'users' || notes.user.isAdmin))
+  const shown = $derived(parts.includes(part) ? part : 'general')
+
+  /** Cards are pulled only by a finger, and a phone has no keyboard. */
+  const isTouch = matchMedia('(pointer: coarse)').matches
+  const canHover = matchMedia('(hover: hover)').matches
+
+  let open = $state<'gestures' | 'shortcuts' | null>(null)
+  const close = () => (open = null)
 </script>
 
-<h1>{t('viewSettings')}</h1>
-
-<section aria-labelledby="device">
-  <h2 id="device">{t('thisDevice')}</h2>
-  <SettingsRow title={t('theme')} wide><Preference name="theme" {notes} /></SettingsRow>
-  {#if languages.length > 1}
-    <SettingsRow title={t('languageLabel')}>
-      <select
-        aria-label={t('languageLabel')}
-        value={settings.language ?? ''}
-        onchange={(event) => settings.setLanguage(event.currentTarget.value || null)}
+<div class="settings">
+  <h1>{t('viewSettings')}</h1>
+  <nav aria-label={t('viewSettings')}>
+    {#each parts as name (name)}
+      <a
+        href={hrefTo({ name: 'settings', part: name })}
+        aria-current={name === shown ? 'page' : undefined}
       >
-        <option value="">{t('languageBrowser')}</option>
-        {#each languages as { code, name } (code)}<option value={code}>{name}</option>{/each}
-      </select>
-    </SettingsRow>
-  {/if}
-</section>
+        {t(`settings_${name}`)}
+      </a>
+    {/each}
+  </nav>
 
-<section aria-labelledby="notes">
-  <h2 id="notes">{t('notesSettings')}</h2>
-  <SettingsRow title={t('swipe')} text={t('swipeText')}>
-    <Preference name="swipe" {notes} />
-  </SettingsRow>
-  <div class="keys">
-    <SettingsRow title={t('shortcuts')}>
-      <button onclick={() => (shortcutsOpen = true)}>{t('shortcutsShow')}</button>
-    </SettingsRow>
-  </div>
-</section>
-
-<AccountSettings user={notes.user} />
-<DataSettings {notes} />
-
-{#if notes.user.isAdmin}
-  <section aria-labelledby="server">
-    <h2 id="server">{t('server')}</h2>
-    <SettingsRow title={t('users')} text={t('usersText')}>
-      <a class="button" href={hrefTo({ name: 'users' })}>{t('manageUsers')}</a>
-    </SettingsRow>
+  <section aria-label={t(`settings_${shown}`)}>
+    {#if shown === 'account'}
+      <AccountSettings user={notes.user} />
+    {:else if shown === 'data'}
+      <DataSettings {notes} />
+    {:else if shown === 'users'}
+      <UserSettings user={notes.user} />
+    {:else}
+      <SettingsRow title={t('theme')} wide><Preference name="theme" {notes} /></SettingsRow>
+      <SettingsRow title={t('accent')} wide><AccentPicker {notes} /></SettingsRow>
+      {#if languages.length > 1}
+        <SettingsRow title={t('languageLabel')}>
+          <select
+            aria-label={t('languageLabel')}
+            value={settings.language ?? ''}
+            onchange={(event) => settings.setLanguage(event.currentTarget.value || null)}
+          >
+            <option value="">{t('languageBrowser')}</option>
+            {#each languages as { code, name } (code)}<option value={code}>{name}</option>{/each}
+          </select>
+        </SettingsRow>
+      {/if}
+      {#if isTouch}
+        <SettingsRow title={t('swipe')} text={t('swipeText')} wide>
+          <Preference name="swipe" {notes} />
+        </SettingsRow>
+        <SettingsRow title={t('gestures')}>
+          <button onclick={() => (open = 'gestures')}>{t('shortcutsShow')}</button>
+        </SettingsRow>
+      {/if}
+      {#if canHover}
+        <SettingsRow title={t('shortcuts')}>
+          <button onclick={() => (open = 'shortcuts')}>{t('shortcutsShow')}</button>
+        </SettingsRow>
+      {/if}
+    {/if}
   </section>
-{/if}
 
-<p class="about">
-  {t('version', { version: VERSION, time: formatDayTime(BUILD_TIME) })}
-  <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a>
-</p>
+  <p class="about">
+    {t('version', { version: VERSION, time: formatDayTime(BUILD_TIME) })}
+    <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a>
+  </p>
+</div>
 
-{#if shortcutsOpen}<ShortcutsDialog onclose={() => (shortcutsOpen = false)} />{/if}
+{#if open === 'gestures'}<GesturesDialog {notes} onclose={close} />{/if}
+{#if open === 'shortcuts'}<ShortcutsDialog onclose={close} />{/if}
 
 <style>
-  /* A phone has no keyboard to use them with. */
-  @media not (hover: hover) {
-    .keys {
-      display: none;
-    }
+  .settings {
+    max-width: 640px;
   }
   h1 {
     font-size: 24px;
   }
-  /* Also those inside the components. */
-  h1 ~ :global(section) {
-    margin-top: 32px;
+  nav {
+    display: flex;
+    gap: 4px;
+    margin: 12px 0 20px;
+    border-bottom: 1px solid var(--border);
   }
-  h1 ~ :global(section h2) {
-    font-size: 18px;
+  nav a {
+    position: relative;
+    padding: 8px 14px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    color: var(--text-muted);
+    text-align: center;
+    text-decoration: none;
+  }
+  /* On a touch screen it would stay after a tap. */
+  @media (hover: hover) {
+    nav a:hover {
+      background: var(--hover);
+    }
+  }
+  nav a[aria-current] {
+    color: var(--on-current);
+    font-weight: 600;
+  }
+  /* Covers the line under all of them. */
+  nav a[aria-current]::after {
+    position: absolute;
+    right: 8px;
+    bottom: -1px;
+    left: 8px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--accent);
+    content: '';
+  }
+  /* The same as a card with a note. */
+  section {
+    padding: 0 16px;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
   }
   select {
     padding: 8px 10px;
@@ -90,22 +144,23 @@
     color: inherit;
     font: inherit;
   }
-  .button {
-    padding: 7px 14px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    color: inherit;
-    text-decoration: none;
-  }
-  .button:hover {
-    background: var(--hover);
-  }
   .about {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 16px;
-    margin-top: 32px;
+    margin-top: 20px;
     color: var(--text-muted);
     font-size: 14px;
+  }
+  @media (max-width: 599px) {
+    nav a {
+      flex: 1;
+      padding-inline: 0;
+    }
+  }
+  @media (pointer: coarse) {
+    nav a {
+      padding-block: 10px;
+    }
   }
 </style>

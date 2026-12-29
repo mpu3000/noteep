@@ -128,7 +128,8 @@
     text-align: left;
   }
   .versions button[aria-current='true'] {
-    background: var(--pressed);
+    background: var(--current);
+    color: var(--on-current);
   }
   /* The one the note was restored from. */
   .versions .current {

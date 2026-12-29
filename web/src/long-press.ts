@@ -36,7 +36,7 @@ export const longPress =
       if (event.pointerType === 'mouse') return
       if (id || !event.isPrimary) return stop()
       const target = event.target as Element
-      if (target.closest('a, input')) return
+      if (target.closest('.body a, input')) return
       id = target.closest<HTMLElement>('article[data-id]')?.dataset.id
       if (!id) return
       start = { x: event.clientX, y: event.clientY }

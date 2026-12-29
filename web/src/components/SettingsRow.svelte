@@ -28,9 +28,10 @@
     grid-template-columns: 1fr auto;
     align-items: center;
     column-gap: 16px;
-    max-width: 620px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--border);
+    padding: 14px 0;
+  }
+  :global(.row) + .row {
+    border-top: 1px solid var(--border);
   }
   .title {
     overflow-wrap: anywhere;

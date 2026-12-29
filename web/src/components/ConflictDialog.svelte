@@ -31,7 +31,7 @@
       keep: 'other' as const,
       title: t('conflictOther'),
       time: other?.updated ?? '',
-      action: t('conflictUseOther'),
+      action: t('conflictKeepOther'),
       lines: lines.filter(({ change }) => change !== 'removed'),
     },
   ])
@@ -69,6 +69,7 @@
 
 <Window title={t('conflictTitle')} width="960px" {onclose}>
   {#if readable}
+    <p class="about">{t('conflictText')}</p>
     <div class="sides">
       {#each sides as side (side.keep)}
         <section aria-label={side.title}>
@@ -113,6 +114,12 @@
 </Window>
 
 <style>
+  .about {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 14px;
+  }
   .sides {
     display: grid;
     flex: 1;

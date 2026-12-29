@@ -1,8 +1,13 @@
 import { isId } from '../../shared/ids.ts'
 import { COLORS, type Color } from '../../shared/types.ts'
 
+export const SETTINGS_PARTS = ['general', 'account', 'data', 'users'] as const
+export type SettingsPart = (typeof SETTINGS_PARTS)[number]
+
 export type View =
-  | { name: 'notes' | 'conflicts' | 'archive' | 'trash' | 'settings' | 'users' }
+  | { name: 'notes' | 'conflicts' | 'archive' | 'trash' }
+  /** Without a part it is the first one. */
+  | { name: 'settings'; part?: SettingsPart }
   | { name: 'label'; label: string }
   | { name: 'color'; color: Color }
 
@@ -10,19 +15,17 @@ export const hrefTo = (view: View): string => {
   if (view.name === 'notes') return '#/'
   if (view.name === 'label') return `#/label/${encodeURIComponent(view.label)}`
   if (view.name === 'color') return `#/color/${view.color}`
+  if (view.name === 'settings' && view.part && view.part !== 'general') {
+    return `#/settings/${view.part}`
+  }
   return `#/${view.name}`
 }
 
 const parseView = (path: string): View => {
   const [name, value = ''] = path.replace(/^#\/?/, '').split('/')
-  if (
-    name === 'conflicts' ||
-    name === 'archive' ||
-    name === 'trash' ||
-    name === 'settings' ||
-    name === 'users'
-  ) {
-    return { name }
+  if (name === 'conflicts' || name === 'archive' || name === 'trash') return { name }
+  if (name === 'settings') {
+    return { name, part: SETTINGS_PARTS.find((part) => part === value) ?? 'general' }
   }
   if (name === 'color' && COLORS.includes(value as Color)) {
     return { name, color: value as Color }

@@ -189,6 +189,8 @@ test('an image opens on the whole screen, typing then continues behind it', asyn
   await images(page).click()
   const viewer = page.getByRole('dialog', { name: 'Image' })
   await expect(viewer).toBeVisible()
+  // Also the place of a scrollbar, which no window covers.
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
   await page.keyboard.press('Escape')
   await expect(viewer).toHaveCount(0)
   await page.keyboard.type('caption')

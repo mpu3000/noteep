@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte'
+  import { flushSync, type Snippet } from 'svelte'
   import { keyboard } from '../keyboard.svelte.ts'
   import { route } from '../route.svelte.ts'
   import Icon, { type IconName } from './Icon.svelte'
@@ -20,15 +20,21 @@
 
   const MARGIN = 8
   const phone = matchMedia('(pointer: coarse) and (max-width: 640px)')
-  const close = () => panel.hidePopover()
+  const close = () => panel?.hidePopover()
 
   let button: HTMLButtonElement
-  let panel: HTMLElement
+  let panel = $state<HTMLElement>()
+  /**
+   * The panel is in the page only while it is needed. There are two on every card, and Bitwarden takes
+   * a page with many of them, even closed, for one that wants to cover its menu.
+   */
+  let exists = $state(false)
   let open = $state(false)
   $effect(() => (open ? route.layer(close) : undefined))
 
   /** Below the button, or above it when there is no room, and always inside the window. */
   const place = () => {
+    if (!panel) return
     const anchor = button.getBoundingClientRect()
     // Under a whole row it is as wide as the row, and as far from it as the rows from each other.
     if (text) panel.style.width = `${anchor.width}px`
@@ -50,15 +56,22 @@
     if (open) place()
   })
 
-  onMount(() => {
-    // The browser knows that they belong together. Otherwise touching the button would close it and
-    // the click right after that would open it again.
-    button.popoverTargetElement = panel
-    // The height is known only after the content appears, and it can change later.
+  /**
+   * Only prepares the panel, the browser then opens or closes it. It knows that they belong together.
+   * Otherwise touching the button would close it and the click right after that would open it again.
+   */
+  const prepare = () => {
+    if (exists) return
+    flushSync(() => (exists = true))
+    button.popoverTargetElement = panel!
+  }
+
+  /** The height is known only after the content appears, and it can change later. */
+  const watchSize = (panel: HTMLElement) => {
     const size = new ResizeObserver(() => open && place())
     size.observe(panel)
     return () => size.disconnect()
-  })
+  }
 </script>
 
 <svelte:window onresize={() => open && place()} />
@@ -67,7 +80,7 @@
 <div
   onkeydown={(event) => {
     // Closes only this, not the note around it.
-    if (event.key !== 'Escape' || !panel.matches(':popover-open')) return
+    if (event.key !== 'Escape' || !panel?.matches(':popover-open')) return
     event.preventDefault()
     event.stopPropagation()
     panel.hidePopover()
@@ -81,23 +94,27 @@
     aria-label={label}
     title={text ? undefined : label}
     aria-expanded={open}
+    onclick={prepare}
   >
     <Icon name={icon} />
     {#if text}<span>{text}</span>{/if}
   </button>
-  <div
-    class={['panel', { wide: text, full }]}
-    popover="auto"
-    role="group"
-    aria-label={label}
-    data-color="default"
-    bind:this={panel}
-    ontoggle={(event) => {
-      open = event.newState === 'open'
-    }}
-  >
-    {#if open}{@render children(close)}{/if}
-  </div>
+  {#if exists}
+    <div
+      class={['panel', { wide: text, full }]}
+      popover="auto"
+      role="group"
+      aria-label={label}
+      data-color="default"
+      bind:this={panel}
+      {@attach watchSize}
+      ontoggle={(event) => {
+        open = exists = event.newState === 'open'
+      }}
+    >
+      {#if open}{@render children(close)}{/if}
+    </div>
+  {/if}
 </div>
 
 <style>

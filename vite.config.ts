@@ -38,6 +38,21 @@ const appFiles = (): Plugin => ({
   },
 })
 
+/**
+ * The window that adds the app to the home screen of iOS 27 cannot download the icon and shows only a
+ * letter. An icon written in the page works, together with a PNG for the tab instead of an SVG. The
+ * file stays for older versions, they look for it at this address.
+ */
+const homeScreenIcon = (): Plugin => ({
+  name: 'home-screen-icon',
+  transformIndexHtml(html) {
+    const name = 'apple-touch-icon.png'
+    const data = readFileSync(`${PUBLIC_DIR}/${name}`, 'base64')
+    if (!html.includes(`"/${name}"`)) throw new Error('The page has no icon for the home screen')
+    return html.replace(`"/${name}"`, `"data:image/png;base64,${data}"`)
+  },
+})
+
 /** The server sends these instead of compressing the same files again and again. */
 const compressed = (): Plugin => ({
   name: 'compressed',
@@ -57,7 +72,7 @@ const compressed = (): Plugin => ({
 
 export default defineConfig({
   root: 'web',
-  plugins: [svelte(), appFiles(), compressed()],
+  plugins: [svelte(), homeScreenIcon(), appFiles(), compressed()],
   define: {
     NOTEEP_VERSION: JSON.stringify(version),
     NOTEEP_BUILD_TIME: JSON.stringify(new Date().toISOString()),

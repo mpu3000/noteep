@@ -136,7 +136,7 @@ export const estimateHeight = (note: Note, { width, narrow, maxImage, sizeOf }: 
     parts++
   }
   if (note.labels.length > 0) {
-    height += 26
+    height += 32
     parts++
   }
   return parts > 0 ? height + 24 + 8 * (parts - 1) : height

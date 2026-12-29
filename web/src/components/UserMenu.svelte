@@ -1,17 +1,12 @@
 <script lang="ts">
   import { t } from '../i18n.ts'
-  import { hrefTo } from '../route.svelte.ts'
   import { session } from '../session.svelte.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Icon from './Icon.svelte'
   import Popover from './Popover.svelte'
   import Preference from './Preference.svelte'
 
-  interface Props {
-    notes: NotesStore
-    onusers: () => void
-  }
-  let { notes, onusers }: Props = $props()
+  let { notes }: { notes: NotesStore } = $props()
 
   const { user } = $derived(notes)
 </script>
@@ -26,19 +21,6 @@
         </div>
       {/each}
     </div>
-    {#if user.isAdmin}
-      <a
-        class="item"
-        href={hrefTo({ name: 'users' })}
-        onclick={() => {
-          close()
-          onusers()
-        }}
-      >
-        <Icon name="people" />
-        {t('users')}
-      </a>
-    {/if}
     <button
       class="item"
       onclick={() => {

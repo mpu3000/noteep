@@ -2,7 +2,7 @@
   import { MediaQuery, SvelteSet } from 'svelte/reactivity'
   import { onMount, tick, untrack } from 'svelte'
   import { newId } from '../../../shared/ids.ts'
-  import { TRASH_DAYS, type Note, type NoteMeta } from '../../../shared/types.ts'
+  import type { Note, NoteMeta } from '../../../shared/types.ts'
   import { errorText } from '../api.ts'
   import { confirmation } from '../confirm.svelte.ts'
   import { session } from '../session.svelte.ts'
@@ -15,7 +15,6 @@
   import SaveStatus from '../components/SaveStatus.svelte'
   import ShortcutsDialog from '../components/ShortcutsDialog.svelte'
   import SearchField from '../components/SearchField.svelte'
-  import UserSettings from '../components/UserSettings.svelte'
   import ViewTitle from '../components/ViewTitle.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
@@ -189,7 +188,7 @@
     }
   }
 
-  const inSettings = $derived(route.view.name === 'settings' || route.view.name === 'users')
+  const inSettings = $derived(route.view.name === 'settings')
   const canCreate = $derived(
     !inSettings && !['conflicts', 'archive', 'trash'].includes(route.view.name),
   )
@@ -278,6 +277,8 @@
   const open = (id: string) => {
     // The list must not change under the cursor later.
     notes.settleTasks(id)
+    // It would cover the text.
+    session.hideNotice()
     route.open(id)
   }
 
@@ -293,13 +294,14 @@
     checklist = asChecklist
     // A new note would not be among the results.
     query = ''
+    session.hideNotice()
     route.open(newId())
   }
 
   const choose = (view: View) => {
     menuOpen = false
     // Other places can be combined with the search.
-    if (['notes', 'settings', 'users'].includes(view.name)) query = ''
+    if (['notes', 'settings'].includes(view.name)) query = ''
   }
 
   const startSearch = () => {
@@ -451,10 +453,8 @@
         <Icon name={swipeMove === 'delete' ? 'trash' : swipeMove} />
       </div>
     {/if}
-    {#if route.view.name === 'users' && notes.user.isAdmin}
-      <UserSettings user={notes.user} />
-    {:else if inSettings}
-      <Settings {notes} />
+    {#if route.view.name === 'settings'}
+      <Settings {notes} part={route.view.part} />
     {:else}
       {#if canCreate && !isSearching}
         <div class="new">
@@ -472,12 +472,9 @@
       {#if route.view.name === 'label' || route.view.name === 'color'}
         <ViewTitle {notes} view={route.view} />
       {:else if heading}
-        <div class="heading"><h1>{heading}</h1></div>
-      {/if}
-      {#if route.view.name === 'trash'}
-        <div class="hint">
-          <p>{t('trashHint', { days: TRASH_DAYS })}</p>
-          {#if notes.all.some((note) => note.trashedAt)}
+        <div class="heading">
+          <h1>{heading}</h1>
+          {#if route.view.name === 'trash' && notes.all.some((note) => note.trashedAt)}
             <button onclick={emptyTrash}>{t('emptyTheTrash')}</button>
           {/if}
         </div>
@@ -510,6 +507,9 @@
           <div class="empty">
             <Icon name={empty.icon} />
             <p>{empty.text}</p>
+            {#if notes.all.length === 0 && !isSearching && route.view.name === 'notes'}
+              <a href={hrefTo({ name: 'settings', part: 'data' })}>{t('importTitle')}</a>
+            {/if}
           </div>
         {:else}
           <p class="empty late">{t('loading')}</p>
@@ -631,10 +631,12 @@
   /* There is no room beside the search, a problem gets its own line. */
   @media (max-width: 1299px) {
     .status {
-      top: 100%;
+      /* Right under the search, so that it does not look like a part of the heading below. */
+      top: calc(100% - 6px);
       right: 0;
       left: 0;
       padding: 0 16px;
+      line-height: 1.2;
       background: var(--background);
     }
   }
@@ -821,15 +823,8 @@
     font-size: 24px;
     overflow-wrap: anywhere;
   }
-  .hint {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 16px;
-    margin-bottom: 16px;
-    color: var(--text-muted);
-  }
-  .hint button {
+  .heading button {
+    margin-left: 16px;
     border-color: var(--border-strong);
     color: var(--text);
   }

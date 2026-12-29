@@ -20,7 +20,7 @@
     {#each labels as label (label)}
       <li class={{ removable: onremove }}>
         {#if links}
-          <a href={hrefTo({ name: 'label', label })}>{label}</a>
+          <a href={hrefTo({ name: 'label', label })} draggable="false"><span>{label}</span></a>
         {:else}
           <span>{label}</span>
         {/if}
@@ -42,19 +42,19 @@
   ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 6px;
     padding: 0;
     list-style: none;
   }
   li {
     max-width: 100%;
   }
-  a,
   span {
     display: block;
     padding: 1px 8px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    /* They are so low that corners of a card would make them round. */
+    border-radius: 6px;
     /* They must not draw the eye from the text. */
     color: var(--text-muted);
     font-size: 13px;
@@ -66,7 +66,7 @@
     display: flex;
     align-items: center;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: 6px;
   }
   .removable span {
     border: 0;
@@ -80,6 +80,7 @@
     height: 26px;
     padding: 0;
     border: 0;
+    border-radius: 5px;
     background: none;
     color: var(--text-muted);
   }
@@ -106,21 +107,32 @@
       content: '';
     }
   }
-  .quiet :is(a, span) {
-    padding: 0 6px;
-    font-size: 12px;
+  /* Apart from the text above them. */
+  .quiet:not(:first-child) {
+    margin-top: 6px;
   }
-  /* Too small for a finger. A tap opens the note, the labels are in the menu. */
-  @media (pointer: coarse) {
-    .quiet :is(a, span) {
-      pointer-events: none;
-    }
+  .quiet span {
+    padding: 1px 7px;
+    font-size: 12px;
   }
   a {
     position: relative;
+    display: block;
     text-decoration: none;
   }
-  a:hover {
+  a:hover span {
     background: var(--hover);
+  }
+  /* The place to hit is bigger than the label, but never takes a part of another one. */
+  @media (pointer: coarse) {
+    a span {
+      position: relative;
+      z-index: 1;
+    }
+    a::before {
+      position: absolute;
+      inset: -8px -4px -12px;
+      content: '';
+    }
   }
 </style>

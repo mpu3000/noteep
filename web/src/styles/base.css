@@ -37,6 +37,11 @@ html:has(dialog:modal ~ dialog:modal, dialog:modal dialog:modal) {
   background: color-mix(in srgb, var(--background), #000 70%);
 }
 
+/* An image is on the whole screen. */
+:root:has(dialog.viewer:modal) {
+  background: #000;
+}
+
 body {
   min-height: 100dvh;
   /* Round corners and cutouts of a phone. The top and the bottom are up to what is there. */

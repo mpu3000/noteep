@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import sharp from 'sharp'
 import { COLORS } from '../shared/types.ts'
-import { close, editor, expect, saved, setup, test } from './app.ts'
+import { close, editor, expect, saved, setup, signIn, test } from './app.ts'
 
 const write = async (page: Page, text: string) => {
   await page.getByRole('button', { name: 'Take a note…' }).click()
@@ -201,6 +201,29 @@ test('the trash can be emptied', async ({ page, app }) => {
   await expect.poll(async () => (await app.files()).size).toBe(1)
 })
 
+test('closed menus are not in the page', async ({ page, app }) => {
+  await setup(page, app)
+  for (const text of ['one', 'two', 'three']) await write(page, text)
+  for (const text of ['one', 'two', 'three']) await card(page, text).hover()
+  await card(page, 'one').click()
+  // Bitwarden turns its menu off where there are many of them.
+  const menus = page.locator('[popover]')
+  await expect(menus).toHaveCount(0)
+  const button = dialog(page).getByRole('button', { name: 'Color', exact: true })
+  for (let i = 0; i < 2; i++) {
+    await button.click()
+    await expect(dialog(page).getByRole('button', { name: 'Blue' })).toBeVisible()
+    await expect(menus).toHaveCount(1)
+    await button.click()
+    await expect(menus).toHaveCount(0)
+  }
+  await button.press('Enter')
+  await expect(menus).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(menus).toHaveCount(0)
+  await expect(button).toBeFocused()
+})
+
 test('shortcuts are listed after a question mark', async ({ page, app }) => {
   await setup(page, app)
   await page.keyboard.press('?')
@@ -309,12 +332,48 @@ test('black is kept and everything is readable', async ({ page, app }) => {
       probe.remove()
       return [...pairs, ...notes]
     }, COLORS)
-  for (const name of ['Light', 'Black']) {
-    await theme.getByRole('radio', { name }).check()
-    for (const [pair, contrast] of await contrasts()) {
-      expect(contrast, `${pair}, ${name}`).toBeGreaterThanOrEqual(4.5)
+  const check = async () => {
+    for (const name of ['Light', 'Black']) {
+      await theme.getByRole('radio', { name }).check()
+      for (const [pair, contrast] of await contrasts()) {
+        expect(contrast, `${pair}, ${name}`).toBeGreaterThanOrEqual(4.5)
+      }
     }
   }
+  await check()
+  await page.getByLabel('Select color').fill('#ffe14d')
+  await check()
+})
+
+test('the color of the app belongs to the account', async ({ page, app, browser }) => {
+  await setup(page, app)
+  const button = (page: Page) => page.getByRole('button', { name: 'Take a note…' }).last()
+  await write(page, 'note')
+  await menu(page, 'Settings')
+  const restore = page.getByRole('button', { name: 'Restore default' })
+  await expect(restore).toHaveCount(0)
+  await page.getByLabel('Select color').fill('#0b4f96')
+  const current = page.getByRole('link', { name: 'General' })
+  await expect(current).not.toHaveCSS('color', 'rgb(135, 58, 4)')
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 } })
+  const other = await context.newPage()
+  await other.goto(app.url)
+  await signIn(other)
+  await expect(button(other)).toHaveCSS('background-color', 'rgb(11, 79, 150)')
+  // Right from the start, before the app asks for anything.
+  await other.route('**/api/**', () => {})
+  await other.reload()
+  const accent = () =>
+    other.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))
+  expect(await accent()).toContain('#0b4f96')
+  await other.unrouteAll({ behavior: 'ignoreErrors' })
+  await other.reload()
+
+  await restore.click()
+  await expect(restore).toHaveCount(0)
+  await expect(button(other)).toHaveCSS('background-color', 'rgb(168, 74, 8)')
+  await context.close()
 })
 
 test('animations hold nothing back and leave nothing behind', async ({ page, app }) => {
@@ -467,6 +526,32 @@ test.describe('with a finger', () => {
     return box.y + box.height / 2
   }
 
+  test('labels of a card can be hit with a finger', async ({ page, app }) => {
+    await setup(page, app)
+    await write(page, 'note')
+    await card(page, 'note').getByRole('button', { name: /^Open/ }).tap()
+    await dialog(page).getByRole('button', { name: 'Labels' }).tap()
+    const field = page.getByRole('textbox', { name: 'New label' })
+    for (const label of ['Home', 'Work']) {
+      await field.fill(label)
+      await field.press('Enter')
+    }
+    await page.keyboard.press('Escape')
+    await close(page)
+    const box = (await card(page, 'note').getByText('Work').boundingBox())!
+    // Not exactly on the label, but just under it.
+    await page.touchscreen.tap(box.x + 10, box.y + box.height + 9)
+    await expect(page.getByRole('heading', { name: 'Work', level: 1 })).toBeVisible()
+    await expect(dialog(page)).toHaveCount(0)
+  })
+
+  test('gestures are listed in the settings', async ({ page, app }) => {
+    await setup(page, app)
+    await page.goto(`${app.url}/#/settings`)
+    await page.getByRole('button', { name: 'Show' }).tap()
+    await expect(page.getByRole('dialog', { name: 'Gestures' })).toContainText('Archives the note')
+  })
+
   test('a card pulled to the left is archived or deleted', async ({ page, app }) => {
     await setup(page, app)
     for (const text of ['one', 'two', 'three']) await write(page, text)
@@ -478,6 +563,16 @@ test.describe('with a finger', () => {
     await expect(card(page, 'two')).toHaveCount(0)
     await expect(page.getByText('Note archived')).toBeVisible()
     await page.getByRole('button', { name: 'Undo' }).tap()
+    await expect(cards(page)).toHaveCount(3)
+
+    // The message does not stay over a note opened meanwhile.
+    await swipe(300, 100, await middle(page, 'two'))
+    await expect(page.getByText('Note archived')).toBeVisible()
+    await card(page, 'one').tap()
+    await expect(editor(page)).toBeVisible()
+    await expect(page.getByText('Note archived')).toHaveCount(0)
+    await close(page)
+    await page.keyboard.press('Control+z')
     await expect(cards(page)).toHaveCount(3)
 
     await page.getByRole('button', { name: 'Menu', exact: true }).tap()

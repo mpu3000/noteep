@@ -127,7 +127,7 @@ export class NotesStore {
   #keptLabels = $state.raw<string[]>([])
   /** Grows with every change of colors and labels made here. */
   #looksVersion = 0
-  #preferences = $state.raw<Preferences>({ twoOnPhone: false, swipeDeletes: false })
+  #preferences = $state.raw<Preferences>({ twoOnPhone: false, swipeDeletes: false, accent: null })
   /** Choices that the server does not have yet. */
   #unsentPreferences: Partial<Preferences> = {}
 

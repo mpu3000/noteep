@@ -1049,13 +1049,21 @@ describe('preferences', () => {
     const put = (body: unknown) => send('PUT', '/api/preferences', body, { Cookie })
     const get = async (Cookie: string) =>
       (await (await send('GET', '/api/sync', undefined, { Cookie })).json()).preferences
-    const usual = { twoOnPhone: false, swipeDeletes: false }
+    const usual = { twoOnPhone: false, swipeDeletes: false, accent: null }
     expect(await get(Cookie)).toEqual(usual)
     expect((await put({ twoOnPhone: true })).status).toBe(204)
     expect((await put({ swipeDeletes: true })).status).toBe(204)
-    expect(await get(Cookie)).toEqual({ twoOnPhone: true, swipeDeletes: true })
+    expect((await put({ accent: '#2a6fdb' })).status).toBe(204)
+    expect(await get(Cookie)).toEqual({ twoOnPhone: true, swipeDeletes: true, accent: '#2a6fdb' })
     expect(await get(other)).toEqual(usual)
-    for (const body of [{}, { twoOnPhone: 1 }, { other: true }, null]) {
+    for (const body of [
+      {},
+      { twoOnPhone: 1 },
+      { accent: 'red' },
+      { accent: true },
+      { other: true },
+      null,
+    ]) {
       expect((await put(body)).status).toBe(400)
     }
     await put(usual)

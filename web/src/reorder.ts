@@ -159,7 +159,8 @@ export const reorder =
       // A second finger means zooming.
       if (item) return finish()
       const place = event.target as HTMLElement
-      if (event.button !== 0 || !canStart() || place.closest('a, input, .actions, .select')) return
+      if (event.button !== 0 || !canStart() || place.closest('.body a, input, .actions, .select'))
+        return
       item = items().find((element) => element.contains(place)) ?? null
       if (!item) return
       const { left, top } = item.getBoundingClientRect()

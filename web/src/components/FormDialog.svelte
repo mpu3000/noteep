@@ -1,6 +1,7 @@
 <script lang="ts">
   import { closeAround } from '../close-around.ts'
   import { onMount, type Snippet } from 'svelte'
+  import { checkFields } from '../check-fields.ts'
   import { t } from '../i18n.ts'
   import { route } from '../route.svelte.ts'
 
@@ -40,9 +41,10 @@
     }
   })
 
-  const submit = async (event: SubmitEvent) => {
+  const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault()
-    error = ''
+    error = checkFields(event.currentTarget)
+    if (error) return
     busy = true
     error = await onsubmit()
     busy = false
@@ -62,7 +64,7 @@
     if (important) event.preventDefault()
   }}
 >
-  <form onsubmit={submit}>
+  <form novalidate onsubmit={submit}>
     <h2 {id}>{title}</h2>
     {@render children()}
     <p class="error" role="alert">{error}</p>

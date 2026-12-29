@@ -28,6 +28,8 @@ and imports with the `.ts` extension.
   `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)
 - `server/http/`, `server/db/`, `server/cli/`
 - `vite.config.ts` also makes compressed copies of the files, the server only sends them
+- `web/icon.svg` is the source of the PNG icons in `web/public/` and is not sent to browsers. The icon for
+  iPhones is put into the page by `vite.config.ts`
 - `web/src/store/`: `notes.svelte.ts` (notes in the browser, saving, sync), `draft-storage.ts`
   (unsent edits in localStorage), `local-copy.ts` (notes and images in IndexedDB and Cache API),
   `last-user.ts` (who to open the app for when offline)
@@ -45,9 +47,11 @@ and imports with the `.ts` extension.
   layout of cards. `reorder.ts`: dragging of pinned ones. `swipe.ts`: menu on a
   phone and cards pulled to the left. `long-press.ts`: selection by a finger. `pull-down.ts`: closing of a window by a finger. `finger.ts`: its position and speed for both. `pinch.ts`: zoom of an image. `keyboard.svelte.ts`: the part of the page above a keyboard. `move-notes.ts`: archive
   and trash with undo
+- `web/src/views/Settings.svelte`: tabs of settings, each is a part of the view in the address
 - `web/src/glide.ts` (cards and the open note), `strike.ts`, `motion.ts`: animations
 - `web/src/route.svelte.ts`: current view, open note and layers in the address and history
-- `web/public/theme.js`: theme before the first paint, `settings.svelte.ts` calls it too
+- `web/public/theme.js`: theme and the color of the app before the first paint, `settings.svelte.ts`
+  calls it too. `accent.ts`: readable shades from the color chosen by the user
 - `locales/`: all UI texts
 - `e2e/app.ts`: starts and stops a real server for each test
 

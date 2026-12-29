@@ -2,7 +2,18 @@ import type { BrowserContext, Page } from '@playwright/test'
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { close, editor, expect, PASSWORD, saved, setup, signIn, test, type App } from './app.ts'
+import {
+  close,
+  editor,
+  expect,
+  openSettings,
+  PASSWORD,
+  saved,
+  setup,
+  signIn,
+  test,
+  type App,
+} from './app.ts'
 
 test.use({ serviceWorkers: 'allow' })
 
@@ -216,7 +227,9 @@ test('signing out removes everything from the browser', async ({ page, app }) =>
   await saved(page)
   await close(page)
   await expect.poll(async () => (await leftovers(page)).databases).toHaveLength(1)
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettings(page, 'General')
+  await page.getByLabel('Select color').fill('#0b4f96')
+  await openSettings(page, 'Account')
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   expect(await leftovers(page)).toEqual({ databases: [], caches: [], storage: [] })
@@ -241,7 +254,7 @@ test('a device signed out from elsewhere deletes its notes but not unsent change
 
   const context = await browser.newContext()
   const other = await secondDevice(context, app)
-  await other.goto(`${app.url}/#/settings`)
+  await other.goto(`${app.url}/#/settings/account`)
   await other.getByRole('button', { name: 'Sign out others' }).click()
   await other.getByRole('alertdialog').getByRole('button', { name: 'Sign out others' }).click()
   await expect(other.getByText('Other devices were signed out')).toBeVisible()
@@ -270,6 +283,12 @@ test('an expired session keeps the notes for the next sign-in', async ({ page, a
 
 test('the app can be installed', async ({ page, app }) => {
   await setup(page, app)
+  // An iPhone takes the icon from the page, or from this address. An SVG in the page breaks it.
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/png')
+  const inPage = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
+  const file = await page.request.get(`${app.url}/apple-touch-icon.png`)
+  expect(file.headers()['content-type']).toBe('image/png')
+  expect(inPage).toBe(`data:image/png;base64,${(await file.body()).toString('base64')}`)
   const cdp = await page.context().newCDPSession(page)
   const { errors, url } = await cdp.send('Page.getAppManifest')
   expect([errors, url]).toEqual([[], `${app.url}/manifest.webmanifest`])

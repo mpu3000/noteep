@@ -8,8 +8,8 @@ import { lastUser } from './store/last-user.ts'
 import { LocalCopy } from './store/local-copy.ts'
 import { NotesStore } from './store/notes.svelte.ts'
 
-const NOTICE_MS = 10_000
-/** Later nobody remembers what Ctrl+Z would undo. */
+const NOTICE_MS = 6000
+/** Counted from when the message disappears. Later nobody remembers what Ctrl+Z would undo. */
 const ACTION_MS = 60_000
 /** With a copy of notes here, the app does not wait for the server any longer. */
 const START_TIMEOUT_MS = 300
@@ -116,10 +116,14 @@ class Session {
     clearTimeout(this.#noticeTimer)
     this.notice = text
     this.noticeAction = action
-    this.#noticeTimer = setTimeout(() => {
-      this.notice = ''
-      this.#noticeTimer = setTimeout(() => (this.noticeAction = null), ACTION_MS - NOTICE_MS)
-    }, NOTICE_MS)
+    this.#noticeTimer = setTimeout(() => this.hideNotice(), NOTICE_MS)
+  }
+
+  /** Its action still works for a while, for those who press Ctrl+Z. */
+  hideNotice() {
+    clearTimeout(this.#noticeTimer)
+    this.notice = ''
+    this.#noticeTimer = setTimeout(() => (this.noticeAction = null), ACTION_MS)
   }
 
   /** Also works for a while after the message has disappeared. Returns false when there is nothing. */

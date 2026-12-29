@@ -20,6 +20,15 @@ const menu = (page: Page, name: string) =>
 const file = async (app: { files(): Promise<Map<string, string>> }, text: string) =>
   [...(await app.files()).values()].find((source) => source.includes(text)) ?? ''
 
+test('an empty app says where notes can come from', async ({ page, app }) => {
+  await setup(page, app)
+  await page.getByRole('link', { name: 'Import from Google Keep' }).click()
+  await expect(page.getByRole('button', { name: 'Choose ZIP' })).toBeVisible()
+  await menu(page, 'All notes')
+  await write(page, 'note')
+  await expect(page.getByRole('link', { name: 'Import from Google Keep' })).toHaveCount(0)
+})
+
 test('pinned notes have their own section and archived ones leave', async ({ page, app }) => {
   await setup(page, app)
   await write(page, 'first')
@@ -62,7 +71,12 @@ test('labels can be created, filtered, renamed and deleted', async ({ page, app 
   await page.keyboard.type('Nothing')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shop / <b>50%</b>')
-  await page.getByRole('button', { name: 'Edit label' }).click()
+  // The name and the icon start it too.
+  await page.locator('.title .mark').click()
+  await expect(name).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.getByRole('heading', { level: 1 }).click()
+  await expect(name).toBeFocused()
   await page.keyboard.type('Groceries')
   // Leaving the field saves it.
   await page.mouse.click(700, 600)
@@ -243,7 +257,7 @@ test('a color can have a name', async ({ page, app }) => {
   await page.keyboard.press('Escape')
   await menu(page, 'Teal')
   const rename = async (name: string) => {
-    await page.getByRole('button', { name: 'Name color' }).click()
+    await page.getByRole('heading', { level: 1 }).click()
     await page.getByRole('textbox', { name: 'Name of the color' }).fill(name)
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name.trim())
@@ -518,6 +532,7 @@ test('the trash restores notes and deletes them forever', async ({ page, app }) 
 
   await card(page, 'one').click()
   await expect(editor(page)).toHaveAttribute('contenteditable', 'false')
+  await expect(page.getByRole('dialog')).toContainText('Will be deleted in 30 days')
   await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
   await expect(page.getByRole('article')).toHaveCount(1)
 

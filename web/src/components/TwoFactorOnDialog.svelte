@@ -16,6 +16,9 @@
   let code = $state('')
   let password = $state('')
   let backupCodes = $state.raw<string[]>([])
+  /** A phone cannot scan its own screen. */
+  const isTouch = matchMedia('(pointer: coarse)').matches
+  let showsQr = $state(!isTouch)
 
   /** Drawn here, the secret must not go to any QR code service. */
   const drawQr = async () => {
@@ -71,14 +74,24 @@
   </FormDialog>
 {:else}
   <FormDialog title={t('turnOnTwoFactor')} submitLabel={t('turnOn')} onsubmit={turnOn} {onclose}>
-    <p>{t('twoFactorScan')}</p>
-    {#await drawQr() then { size, path }}
-      <svg viewBox="0 0 {size} {size}" role="img" aria-label={t('twoFactorQr')}>
-        <path d={path} />
-      </svg>
-    {/await}
-    <p class="touch"><a href={uri}>{t('twoFactorOpen')}</a></p>
+    {#if isTouch}
+      <p>{t('twoFactorHere')}</p>
+      <a class="open" href={uri}>{t('twoFactorOpen')}</a>
+    {/if}
+    {#if showsQr}
+      <p>{t('twoFactorScan')}</p>
+      {#await drawQr() then { size, path }}
+        <svg viewBox="0 0 {size} {size}" role="img" aria-label={t('twoFactorQr')}>
+          <path d={path} />
+        </svg>
+      {/await}
+    {/if}
     <p>{t('twoFactorKey')} <span class="key">{secret.match(/.{4}/g)!.join(' ')}</span></p>
+    {#if !showsQr}
+      <button class="qr" type="button" onclick={() => (showsQr = true)}>
+        {t('twoFactorShowQr')}
+      </button>
+    {/if}
     <Field
       label={t('twoFactorCode')}
       name="code"
@@ -121,13 +134,20 @@
     font-variant-numeric: tabular-nums;
     list-style: none;
   }
-  /* A phone cannot scan its own screen. */
-  .touch {
-    display: none;
+  .qr {
+    justify-self: start;
+    min-height: 0;
+    padding: 0;
+    color: var(--link);
+    font-size: 14px;
+    text-decoration: underline;
   }
-  @media (pointer: coarse) {
-    .touch {
-      display: block;
-    }
+  .open {
+    padding: 9px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    color: inherit;
+    text-align: center;
+    text-decoration: none;
   }
 </style>

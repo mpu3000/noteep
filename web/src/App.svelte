@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showAccent } from './accent.ts'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
   import ImportDialog from './components/ImportDialog.svelte'
   import { confirmation } from './confirm.svelte.ts'
@@ -9,6 +10,13 @@
   import Notes from './views/Notes.svelte'
 
   void session.load()
+
+  $effect(() => {
+    // Until the notes are here, the color from the last time is shown.
+    if (session.view === 'notes' && session.notes?.loaded) {
+      showAccent(session.notes.preferences.accent ?? null)
+    } else if (session.view === 'login') showAccent(null)
+  })
 </script>
 
 {#if session.view === 'notes' && session.notes}

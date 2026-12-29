@@ -1,13 +1,22 @@
 import type { Browser, Page } from '@playwright/test'
 import sharp from 'sharp'
 import { codeForStep, secretFromBase32, stepAt } from '../server/auth/totp.ts'
-import { close, expect, PASSWORD, saved, setup, signIn, test, type App } from './app.ts'
+import {
+  close,
+  expect,
+  openSettings,
+  PASSWORD,
+  saved,
+  setup,
+  signIn,
+  test,
+  type App,
+} from './app.ts'
 
 const NEW_PASSWORD = 'my own new password'
 
-const openSettings = (page: Page) => page.getByRole('link', { name: 'Settings' }).click()
 const signOut = async (page: Page) => {
-  await openSettings(page)
+  await openSettings(page, 'Account')
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 }
@@ -63,8 +72,7 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   const cardImage = page.getByRole('article').locator('img')
   const src = (await cardImage.getAttribute('src'))!
 
-  await openSettings(page)
-  await page.getByRole('link', { name: 'Manage' }).click()
+  await openSettings(page, 'Users')
   await page.getByLabel('New user').fill('Eva')
   await page.getByRole('button', { name: 'Add user' }).click()
   const first = await temporaryPassword(page)
@@ -83,11 +91,11 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   const statusOf = (target: Page) =>
     target.evaluate(async (url) => (await fetch(url)).status, new URL(src, app.url).href)
   expect([await statusOf(page), await statusOf(eva)]).toEqual([200, 404])
-  await openSettings(eva)
+  await openSettings(eva, 'Account')
   await expect(eva.getByText('Signed in as eva')).toBeVisible()
-  await expect(eva.getByRole('link', { name: 'Manage' })).toBeHidden()
-  await eva.goto(`${app.url}/#/users`)
-  await expect(eva.getByRole('heading', { name: 'Security' })).toBeVisible()
+  await expect(eva.getByRole('link', { name: 'Users' })).toBeHidden()
+  await eva.goto(`${app.url}/#/settings/users`)
+  await expect(eva.getByRole('region', { name: 'General' })).toBeVisible()
   await expect(eva.getByLabel('New user')).toBeHidden()
 
   await act(page, 'eva', 'Reset password')
@@ -113,7 +121,7 @@ test('changing the password signs out other devices', async ({ page, app, browse
   await signIn(other)
   await notesAreOpen(other)
 
-  await openSettings(page)
+  await openSettings(page, 'Account')
   const dialog = page.getByRole('dialog', { name: 'Change password' })
   await page.getByRole('button', { name: 'Change password' }).click()
   await dialog.getByLabel('Current password').fill('wrong password')
@@ -148,7 +156,7 @@ test('2FA works with a code from the app and with a backup code', async ({
   browser,
 }) => {
   await setup(page, app)
-  await openSettings(page)
+  await openSettings(page, 'Account')
   await page.getByRole('button', { name: 'Turn on two-factor sign-in' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('img', { name: 'QR code' })).toBeVisible()
@@ -193,7 +201,7 @@ test('2FA works with a code from the app and with a backup code', async ({
   await other.getByRole('button', { name: 'Sign in' }).click()
   await notesAreOpen(other)
 
-  await openSettings(page)
+  await openSettings(page, 'Account')
   await expect(page.getByText('Backup codes left: 9')).toBeVisible()
   await page.getByRole('button', { name: 'Turn off two-factor sign-in' }).click()
   await dialog.getByLabel('Current password').fill(PASSWORD)
@@ -209,16 +217,58 @@ test('2FA works with a code from the app and with a backup code', async ({
   await notesAreOpen(other)
 })
 
+test('an empty field is explained in the form', async ({ page, app }) => {
+  await setup(page, app)
+  await signOut(page)
+  await page.getByLabel('Username').fill('admin')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Fill in the field Password.')
+  await expect(page.getByLabel('Password')).toBeFocused()
+  await signIn(page)
+  await notesAreOpen(page)
+
+  await openSettings(page, 'Account')
+  await page.getByRole('button', { name: 'Change password' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Current password').fill(PASSWORD)
+  await dialog.getByLabel('New password', { exact: true }).fill('short')
+  await dialog.getByRole('button', { name: 'Save password' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('The password must have')
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })
+
+  test('2FA starts with the app in the same phone', async ({ page, app }) => {
+    await setup(page, app)
+    await page.goto(`${app.url}/#/settings/account`)
+    await page.getByRole('button', { name: 'Turn on two-factor sign-in' }).tap()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('link', { name: 'Open the app' })).toHaveAttribute(
+      'href',
+      /^otpauth:/,
+    )
+    await expect(dialog.getByRole('button', { name: 'Turn on' })).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('img')).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Show a QR code' }).tap()
+    await expect(dialog.getByRole('img', { name: 'QR code' })).toBeVisible()
+  })
+})
+
 test('the account in the menu offers quick actions', async ({ page, app }) => {
   await setup(page, app)
   const button = page.getByRole('navigation').getByRole('button', { name: 'Account admin' })
   await button.click()
   await page.getByRole('radio', { name: 'Black' }).check()
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
-  await page.getByRole('link', { name: 'Users' }).click()
-  await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await openSettings(page, 'Users')
+  await expect(page.getByLabel('New user')).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
-  await page.getByRole('link', { name: 'Back to settings' }).click()
+  // Every tab has its address.
+  await page.reload()
+  await expect(page.getByLabel('New user')).toBeVisible()
+  await page.getByRole('link', { name: 'General' }).click()
   await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked()
   await expect(page.getByText(/^Version \d/)).toBeVisible()
   await button.click()

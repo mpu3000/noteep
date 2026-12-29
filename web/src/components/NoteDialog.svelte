@@ -181,7 +181,12 @@
             <SaveStatus status={notes.status} waiting={notes.waiting} savedAt={note.updated} />
           </button>
         {:else}
-          <SaveStatus status={notes.status} waiting={notes.waiting} savedAt={note?.updated} />
+          <SaveStatus
+            status={notes.status}
+            waiting={notes.waiting}
+            savedAt={note?.updated}
+            trashedAt={note?.trashedAt}
+          />
         {/if}
       </div>
       {#if note && !note.broken}<NoteActions {notes} list={[note]} onmoved={onclose} />{/if}
@@ -303,6 +308,9 @@
   @media (pointer: coarse) {
     .bottom::before {
       height: 44px;
+    }
+    .history {
+      min-height: 44px;
     }
     /* A small screen is needed for the text. */
     .title {
