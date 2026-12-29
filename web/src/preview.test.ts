@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown, serializeMarkdown } from './editor/markdown.ts'
 import type { Note } from '../../shared/types.ts'
-import { estimateHeight, plainText, shorten } from './preview.ts'
+import { estimateHeight, maxLines, plainText, shorten } from './preview.ts'
 
-const short = (body: string, isPart = false) => {
-  const { doc, isCut } = shorten(parseMarkdown(body), 20, isPart)
+const short = (body: string, isPart = false, phone = false) => {
+  const { doc, isCut } = shorten(parseMarkdown(body), 20, isPart, maxLines(phone))
   return { text: serializeMarkdown(doc), isCut }
 }
 const items = (count: number) =>
@@ -26,6 +26,11 @@ describe('the start of a note on a card', () => {
     })
   })
 
+  it('is shorter on a phone', () => {
+    expect(short(items(10), false, true)).toEqual({ text: items(10), isCut: false })
+    expect(short(items(11), false, true)).toEqual({ text: items(8), isCut: true })
+  })
+
   it('ends a long text between words', () => {
     const { text, isCut } = short('**letters** '.repeat(40))
     expect(isCut).toBe(true)
@@ -34,7 +39,7 @@ describe('the start of a note on a card', () => {
   })
 
   it('counts lines inside a paragraph', () => {
-    const { doc } = shorten(parseMarkdown('a\\\n'.repeat(30) + 'b'), 20, false)
+    const { doc } = shorten(parseMarkdown('a\\\n'.repeat(30) + 'b'), 20, false, 10)
     expect(plainText(doc.content).split('\n').length).toBeLessThanOrEqual(12)
   })
 
@@ -44,7 +49,13 @@ describe('the start of a note on a card', () => {
 })
 
 describe('the estimated height of a card', () => {
-  const card = { width: 300, narrow: false, maxImage: 500, sizeOf: () => [100, 400] as const }
+  const card = {
+    width: 300,
+    narrow: false,
+    lines: 10,
+    maxImage: 500,
+    sizeOf: () => [100, 400] as const,
+  }
   const height = (body: string, more: Partial<Note> = {}) =>
     estimateHeight({ title: '', labels: [], body, ...more } as Note, card)
 

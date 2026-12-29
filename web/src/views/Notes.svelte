@@ -18,7 +18,7 @@
   import ViewTitle from '../components/ViewTitle.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
-  import { estimateHeight } from '../preview.ts'
+  import { estimateHeight, maxLines } from '../preview.ts'
   import { reorder } from '../reorder.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import { search, searchWords } from '../search.ts'
@@ -128,6 +128,7 @@
       const size = {
         width: card.offsetWidth,
         narrow: phone.current && twoOnPhone,
+        lines: maxLines(phone.current),
         maxImage: innerWidth < 600 ? innerHeight * 0.6 : 900,
         sizeOf: (file: string) => notes.imageSize(file),
       }
@@ -492,6 +493,7 @@
             {#each section.notes as note (note.id)}
               <NoteCard
                 narrow={phone.current && twoOnPhone}
+                phone={phone.current}
                 {notes}
                 {note}
                 {words}

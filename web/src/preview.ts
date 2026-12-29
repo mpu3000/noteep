@@ -2,8 +2,8 @@ import { findAttachments } from '../../shared/attachments.ts'
 import type { Note } from '../../shared/types.ts'
 import type { Block, Doc, InlineNode, ListItem, Paragraph } from './editor/markdown.ts'
 
-/** Lines of text on a card. The rest is in the open note. */
-const MAX_LINES = 10
+/** Lines of text on a card. The rest is in the open note. A phone has less space. */
+export const maxLines = (phone: boolean) => (phone ? 8 : 10)
 /** Hiding just a line or two would only make people open the note. */
 const TOLERANCE = 2
 
@@ -56,20 +56,21 @@ export const shorten = (
   doc: Doc,
   perLine: number,
   isPart: boolean,
+  lines: number,
 ): { doc: Doc; isCut: boolean } => {
-  if (!isPart && countLines(doc.content, perLine) <= MAX_LINES + TOLERANCE) {
+  if (!isPart && countLines(doc.content, perLine) <= lines + TOLERANCE) {
     return { doc, isCut: false }
   }
-  let left = MAX_LINES
+  let left = lines
   const cut = (blocks: Block[]): Block[] => {
     const result: Block[] = []
     for (const block of blocks) {
       if (left <= 0) break
       if (block.type === 'image') result.push(block)
       else if (block.type === 'paragraph') {
-        const lines = linesOf(block, perLine)
-        result.push(lines <= left ? block : cutParagraph(block, left, perLine))
-        left -= lines
+        const length = linesOf(block, perLine)
+        result.push(length <= left ? block : cutParagraph(block, left, perLine))
+        left -= length
       } else {
         const items: ListItem[] = []
         for (const item of block.content) {
@@ -96,13 +97,17 @@ export const textOf = (body: string) =>
 interface Card {
   width: number
   narrow: boolean
+  lines: number
   /** The highest image. */
   maxImage: number
   sizeOf: (file: string) => readonly [number, number]
 }
 
 /** About how high a card would be, without drawing it. In pixels, but only for comparing cards. */
-export const estimateHeight = (note: Note, { width, narrow, maxImage, sizeOf }: Card): number => {
+export const estimateHeight = (
+  note: Note,
+  { width, narrow, lines: most, maxImage, sizeOf }: Card,
+): number => {
   const images = findAttachments(note.body)
   let height = 2
   if (images.length === 1) {
@@ -118,7 +123,7 @@ export const estimateHeight = (note: Note, { width, narrow, maxImage, sizeOf }: 
     parts++
   }
   if (text) {
-    let left = MAX_LINES
+    let left = most
     for (const line of text.split('\n')) {
       if (left <= 0) {
         height += 25
