@@ -14,7 +14,9 @@
     taskList: ROWS,
     add: 'M12 5v14M5 12h14',
     menu: 'M4 6h16M4 12h16M4 18h16',
-    notes: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8 8h8M8 12h5',
+    // The icon of the app, `web/icon.svg`.
+    notes:
+      'M7 4h10a3 3 0 0 1 3 3v7l-6 6H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM20 14h-4.5a1.5 1.5 0 0 0-1.5 1.5V20M7.5 8h9M7.5 11.5h6M7.5 15h3',
     archive: 'M4 4h16v5H4zM5 9v11h14V9M9 13h6',
     unarchive: 'M4 4h16v5H4zM5 9v11h14V9M12 18v-6M9.5 14L12 11.5l2.5 2.5',
     settings: 'M4 7h9M17 7h3M13 4.5h4v5h-4zM4 17h3M11 17h9M7 14.5h4v5H7z',
