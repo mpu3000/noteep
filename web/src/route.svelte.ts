@@ -119,6 +119,9 @@ class Route {
     const isSame = href === hrefTo(this.view)
     this.#next = isSame ? this.#next : { href, leftAt: this.#next?.leftAt ?? scrollY }
     this.#closeLayers()
+    // One opened from an address is not a layer.
+    this.noteId = null
+    this.openedHere = false
     this.scroll = 0
     if (isSame) scrollTo(0, 0)
     else this.view = view

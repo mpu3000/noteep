@@ -419,7 +419,10 @@
   <div class="editor" bind:this={element}></div>
 </div>
 
-<div class="labels"><Labels {labels} onremove={editable ? onremovelabel : undefined} /></div>
+<!-- Only a note in the trash cannot be edited and views of labels do not have it. -->
+<div class="labels">
+  <Labels {labels} links={editable} onremove={editable ? onremovelabel : undefined} />
+</div>
 
 {#if opened}
   <ImageViewer {...opened} removable={editable} onclose={closeImage} />

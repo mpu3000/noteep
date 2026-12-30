@@ -70,7 +70,10 @@
   }
   .removable span {
     border: 0;
-    padding-right: 2px;
+    padding: 2px 4px 2px 8px;
+  }
+  .removable a {
+    min-width: 0;
   }
   button {
     display: grid;
