@@ -31,14 +31,32 @@ To update:
 docker compose pull && docker compose up -d
 ```
 
-Your notes stay in the `data` folder next to `docker-compose.yml`. To stay on one version, change `latest`
-in that file to its number, for example `0.2.0`.
+Your notes stay in the `data` folder next to `docker-compose.yml`. To stay on one version, set
+`image: ghcr.io/mpu3000/noteep:0.2.0` with its number.
 
 To build the image yourself, clone the repository and use `docker compose up -d --build`.
 
 ## Settings
 
-Everything is optional. Set the variables in `docker-compose.yml`.
+Everything is optional. Put your own settings into a new file `docker-compose.override.yml` next to
+`docker-compose.yml`. Docker joins both by itself and an update never touches yours. For example, behind
+a proxy in a Docker network named `caddy`:
+
+```yaml
+services:
+  noteep:
+    environment:
+      - TRUST_PROXY=true
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true
+```
+
+Ports from both files would be added together, so to change them write `ports: !override` and the new list
+under it. `ports: !reset []` removes them.
 
 | Variable           | Default | Meaning                                                                     |
 | ------------------ | ------- | --------------------------------------------------------------------------- |
@@ -155,7 +173,7 @@ them.
 ### Backup
 
 Copy the whole `data` folder, it can be done while noteep is running. Nothing else is needed, only
-`docker-compose.yml` if you have changed it. The folder includes `secret.key`:
+`docker-compose.override.yml` if you have one. The folder includes `secret.key`:
 without it nobody with 2FA can sign in until their 2FA is turned off. Keep the copy **on another
 machine**: noteep protects your notes from its own mistakes, not from a broken disk.
 

@@ -168,7 +168,7 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 - Hotový image pro amd64 a arm64 je v GitHub Container Registry, takže k instalaci stačí `docker-compose.yml` a k aktualizaci `docker compose pull && docker compose up -d`. Sestavuje ho GitHub po každé změně větve `main`, ale jen když projdou všechny testy. Má značku `latest` a číslo verze z `package.json`.
 - Healthcheck endpoint `/healthz`.
 - Soubory appky se komprimují už při sestavení (Brotli a gzip), server je jen posílá. Komprimovaně chodí i seznam poznámek.
-- Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty.
+- Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty. Vlastní nastavení patří do `docker-compose.override.yml`, který git nesleduje, takže aktualizace ho nepřepíše.
 - Port 8091 je dostupný ze sítě, stejně jako u jiných self-hosted aplikací. README vysvětlí, kdy ho omezit na `127.0.0.1` (veřejný server za reverzní proxy).
 - `data/` je v `.gitignore` i `.dockerignore`, aby se poznámky nedostaly do repozitáře ani do image.
 - Pozor: service worker (a tedy offline) funguje jen na HTTPS nebo na `localhost`. Přes `http://192.168.x.x` offline nepoběží. README to musí zmínit.
