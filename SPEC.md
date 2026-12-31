@@ -148,25 +148,11 @@ Celá appka běží jako jeden kontejner na jednom portu (výchozí 8091). Fungu
 services:
   noteep:
     image: ghcr.io/mpu3000/noteep:latest
-    build: .                                     # jen pro `up --build` v klonu repozitáře
-    pull_policy: missing
     restart: unless-stopped
     ports:
       - "8091:8091"
     volumes:
       - ./data:/data
-    security_opt:
-      - no-new-privileges:true
-    read_only: true                              # zapisuje se jen do /data
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    cap_add:                                     # jen pro start pod rootem, appka sama žádná práva nemá
-      - CHOWN
-      - DAC_OVERRIDE
-      - SETGID
-      - SETUID
     # environment:                               # vše je volitelné
     #   - TRUST_PROXY=true                       # za Caddy
     #   - PUBLIC_URL=https://noteep.example.cz   # jen když proxy mění hlavičku Host
@@ -176,11 +162,12 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 ### Požadavky na nasazení
 
-- Multi-stage Dockerfile s cílovou velikostí image pod 200 MB, appka běží jako ne-root uživatel. Entrypoint se spustí jako root jen proto, aby opravil vlastníka složky `/data` (Docker ji vytváří pod rootem), a hned se práv vzdá.
+- Multi-stage Dockerfile s cílovou velikostí image pod 200 MB, appka běží jako ne-root uživatel. Entrypoint se spustí jako root jen proto, aby opravil vlastníka složky `/data` (Docker ji vytváří pod rootem), a hned se práv vzdá. V image nejsou žádné setuid programy, takže je appka nemůže získat zpátky.
+- `docker-compose.yml` zůstává co nejjednodušší, jako u jiných self-hosted aplikací. Co jde zabezpečit v image, to se po uživateli nechce.
 - Hotový image pro amd64 a arm64 je v GitHub Container Registry, takže k instalaci stačí `docker-compose.yml` a k aktualizaci `docker compose pull && docker compose up -d`. Sestavuje ho GitHub po každé změně větve `main`, ale jen když projdou všechny testy. Má značku `latest` a číslo verze z `package.json`.
 - Healthcheck endpoint `/healthz`.
 - Soubory appky se komprimují už při sestavení (Brotli a gzip), server je jen posílá. Komprimovaně chodí i seznam poznámek.
-- Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty. Vlastní nastavení patří do `docker-compose.override.yml`, který git nesleduje, takže aktualizace ho nepřepíše.
+- Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty.
 - Port 8091 je dostupný ze sítě, stejně jako u jiných self-hosted aplikací. README vysvětlí, kdy ho omezit na `127.0.0.1` (veřejný server za reverzní proxy).
 - `data/` je v `.gitignore` i `.dockerignore`, aby se poznámky nedostaly do repozitáře ani do image.
 - Pozor: service worker (a tedy offline) funguje jen na HTTPS nebo na `localhost`. Přes `http://192.168.x.x` offline nepoběží. README to musí zmínit.
