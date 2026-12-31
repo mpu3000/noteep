@@ -21,6 +21,8 @@ interface Change {
 const MAX_LINES = 5000
 /** 500 changed lines, more of them are compared less exactly. */
 const MAX_PAIRS = 250_000
+/** The same for long lines, by how many characters would be compared. */
+const MAX_COMPARED = 50_000_000
 
 const isListItem = (line: string) => /^\s*(?:[-*+]|\d+[.)])\s/.test(line)
 
@@ -52,19 +54,35 @@ const diff = (from: string[], to: string[]): Change[] => {
 
 const withoutMarker = (line: string) => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/, '')
 
+interface Line {
+  line: string
+  isEmpty: boolean
+  /** All items of a list start the same. */
+  text: string
+}
+const toLine = (line: string): Line => ({
+  line,
+  isEmpty: !line.trim(),
+  text: withoutMarker(line),
+})
+
 /** How likely one line is an edit of the other. Lines are equal, edited (below 1) or unrelated. */
-const similarity = (a: string, b: string): number => {
+const similarity = (a: Line, b: Line): number => {
   // More than two edited lines, so that a list never shifts by one.
-  if (a === b) return 2
+  if (a.line === b.line) return 2
   // An empty line only separates paragraphs.
-  if (!a.trim() || !b.trim()) return 0
-  // All items of a list start the same.
-  const [x, y] = [withoutMarker(a), withoutMarker(b)]
+  if (a.isEmpty || b.isEmpty) return 0
+  const [x, y] = [a.text, b.text]
   const shorter = Math.min(x.length, y.length)
   let start = 0
-  while (start < shorter && x[start] === y[start]) start++
+  while (start < shorter && x.charCodeAt(start) === y.charCodeAt(start)) start++
   let end = 0
-  while (end < shorter - start && x.at(-1 - end) === y.at(-1 - end)) end++
+  while (
+    end < shorter - start &&
+    x.charCodeAt(x.length - 1 - end) === y.charCodeAt(y.length - 1 - end)
+  ) {
+    end++
+  }
   // Even different lines are rather an edit than a deletion next to an addition.
   if (shorter === 0) return 0.01
   const common = start + end
@@ -73,7 +91,8 @@ const similarity = (a: string, b: string): number => {
 }
 
 /** Finds which new line comes from which old one, in the same order. -1 means a new line. */
-const pairLines = (before: string[], after: string[]): number[] => {
+const pairLines = (from: string[], to: string[]): number[] => {
+  const [before, after] = [from.map(toLine), to.map(toLine)]
   const [n, m] = [before.length, after.length]
   const best = Array.from({ length: n + 1 }, () => new Float64Array(m + 1))
   for (let i = n - 1; i >= 0; i--) {
@@ -98,17 +117,23 @@ const pairLines = (before: string[], after: string[]): number[] => {
   return pairs
 }
 
+const lengthOf = (lines: string[]) => lines.reduce((sum, line) => sum + line.length, 0)
+const isTooLong = (before: string[], after: string[]): boolean =>
+  before.length * after.length > MAX_PAIRS ||
+  Math.min(lengthOf(before) * after.length, lengthOf(after) * before.length) > MAX_COMPARED
+
 /** One change for each line. Neighbors changed on two devices, like items of a list, do not clash. */
 const changedLines = (base: string[], to: string[]): Change[] => {
   const part = changedPart(base, to)
   if (!part) return []
   // Pairing is more exact than a usual comparison, which is misled by empty lines.
-  const changes = part.count * part.lines.length > MAX_PAIRS ? diff(base, to) : [part]
+  const before = base.slice(part.at, part.at + part.count)
+  const changes = isTooLong(before, part.lines) ? diff(base, to) : [part]
   return changes.flatMap(({ at, count, lines }) => {
-    const pairs =
-      count * lines.length > MAX_PAIRS
-        ? lines.map((_, j) => (j < count ? j : -1))
-        : pairLines(base.slice(at, at + count), lines)
+    const before = base.slice(at, at + count)
+    const pairs = isTooLong(before, lines)
+      ? lines.map((_, j) => (j < count ? j : -1))
+      : pairLines(before, lines)
     const replaced = Array.from({ length: count }, (): string[] => [])
     const single: Change[] = []
     let next = 0
@@ -222,8 +247,10 @@ export const mergeTexts = (base: Text | null, ours: Text, theirs: Text): Merged 
 /** Everything from both versions, for a conflict the user does not want to decide. */
 export const joinTexts = (current: Text, other: Text): Text => {
   const titles = [current.title, other.title].filter(Boolean)
+  const [ours, theirs] = [toLines(current.body), toLines(other.body)]
+  const isLong = ours.length > MAX_LINES || theirs.length > MAX_LINES
   return {
     title: [...new Set(titles)].join(' / '),
-    body: union(toLines(current.body), toLines(other.body), true).join('\n'),
+    body: isLong ? `${current.body}\n\n${other.body}` : union(ours, theirs, true).join('\n'),
   }
 }

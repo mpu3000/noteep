@@ -2,7 +2,6 @@
   import type { AccountSummary, User } from '../../../shared/types.ts'
   import { api } from '../api.ts'
   import { checkFields } from '../check-fields.ts'
-  import { confirmation } from '../confirm.svelte.ts'
   import { t } from '../i18n.ts'
   import { session } from '../session.svelte.ts'
   import CopyButton from './CopyButton.svelte'
@@ -18,6 +17,16 @@
   let newName = $state('')
   /** Shown only once, the server keeps no readable copy. */
   let temporary = $state.raw<{ name: string; password: string } | null>(null)
+
+  interface Change {
+    title: string
+    text: string
+    danger?: boolean
+    run: (password: string) => Promise<void>
+  }
+  /** Waits for the password of the admin. */
+  let change = $state.raw<Change | null>(null)
+  let ownPassword = $state('')
 
   const attempt = async (action: () => Promise<void>) => {
     error = ''
@@ -47,30 +56,54 @@
     })
   }
 
-  const resetPassword = async ({ id, username: name }: User) => {
-    if (!(await confirmation.ask(t('resetPasswordConfirm', { name }), t('resetPassword')))) return
-    void attempt(async () => {
-      const { password } = await api.resetPassword(id)
-      temporary = { name, password }
-    })
+  const resetPassword = ({ id, username: name }: User) => {
+    change = {
+      title: t('resetPassword'),
+      text: t('resetPasswordConfirm', { name }),
+      run: async (password) => {
+        const result = await api.resetPassword(id, password)
+        temporary = { name, password: result.password }
+      },
+    }
   }
 
-  const turnOffTwoFactor = async ({ id, username: name }: User) => {
-    const question = t('turnOffTwoFactorConfirm', { name })
-    if (!(await confirmation.ask(question, t('turnOffTwoFactorOf')))) return
-    void attempt(async () => {
-      await api.turnOffTwoFactorOf(id)
-      session.notify(t('noticeUserTwoFactorOff', { name }))
-    })
+  const turnOffTwoFactor = ({ id, username: name }: User) => {
+    change = {
+      title: t('turnOffTwoFactorOf'),
+      text: t('turnOffTwoFactorConfirm', { name }),
+      run: async (password) => {
+        await api.turnOffTwoFactorOf(id, password)
+        session.notify(t('noticeUserTwoFactorOff', { name }))
+      },
+    }
   }
 
-  const remove = async ({ id, username: name }: User) => {
-    if (!(await confirmation.ask(t('deleteUserConfirm', { name }), t('deleteAccount'), true)))
-      return
-    void attempt(async () => {
-      await api.deleteUser(id)
-      session.notify(t('noticeUserDeleted', { name }))
-    })
+  const remove = ({ id, username: name }: User) => {
+    change = {
+      title: t('deleteAccount'),
+      text: t('deleteUserConfirm', { name }),
+      danger: true,
+      run: async (password) => {
+        await api.deleteUser(id, password)
+        session.notify(t('noticeUserDeleted', { name }))
+      },
+    }
+  }
+
+  const confirm = async () => {
+    try {
+      await change!.run(ownPassword)
+    } catch (reason) {
+      return session.explain(reason)
+    }
+    closeChange()
+    void attempt(async () => {})
+    return ''
+  }
+
+  const closeChange = () => {
+    change = null
+    ownPassword = ''
   }
 
   const close = () => {
@@ -124,6 +157,26 @@
   <button>{t('addUser')}</button>
 </form>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+{#if change}
+  <FormDialog
+    title={change.title}
+    submitLabel={change.title}
+    danger={change.danger}
+    onsubmit={confirm}
+    onclose={closeChange}
+  >
+    <p>{change.text}</p>
+    <Field
+      label={t('yourPassword')}
+      type="password"
+      name="current-password"
+      autocomplete="current-password"
+      required
+      bind:value={ownPassword}
+    />
+  </FormDialog>
+{/if}
 
 {#if temporary}
   <FormDialog

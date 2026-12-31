@@ -9,11 +9,15 @@ import { serializeNote, type StoredNote } from './notes/format.ts'
 import type { NoteService } from './notes/service.ts'
 
 const MAX_NAME_LENGTH = 60
+/** Where to look for the first line. The search takes too long in long texts without any words. */
+const MAX_SEARCHED = 10_000
+const MAX_SEARCHED_LINE = 1000
 
 /** The title, or the first line of the text, in a form every file system accepts. */
 export const fileNameOf = ({ title, body, broken }: StoredNote): string => {
-  const lines = broken ? [] : body.split('\n')
+  const lines = broken ? [] : body.slice(0, MAX_SEARCHED).split('\n')
   const firstLine = lines
+    .map((line) => line.slice(0, MAX_SEARCHED_LINE))
     .map((line) => line.replace(/!\[[^\]]*\]\([^)]*\)|^\s*(?:[-*+]|\d+[.)])\s+(?:\[.\]\s*)?/g, ''))
     .map((line) => line.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*\\]/g, ''))
     .find((line) => /[\p{L}\p{N}]/u.test(line))

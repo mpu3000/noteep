@@ -11,6 +11,18 @@ services:
       - ./data:/data
     security_opt:
       - no-new-privileges:true
+    # The app writes only to /data and runs without any rights. These are for its start as root, which
+    # hands /data over to it.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
     # Everything is optional, see the README.
     # environment:
     #   - TRUST_PROXY=true                       # behind a reverse proxy

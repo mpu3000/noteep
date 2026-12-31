@@ -231,6 +231,7 @@
   "you": "you",
   "userTemporary": "Has not changed the temporary password yet",
   "userTwoFactor": "Two-factor sign-in is on",
+  "yourPassword": "Your password",
   "resetPassword": "Reset password",
   "resetPasswordConfirm": "Give {name} a new temporary password? The current one stops working and all their devices are signed out.",
   "turnOffTwoFactorOf": "Turn off 2FA",

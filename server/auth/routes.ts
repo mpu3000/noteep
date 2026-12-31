@@ -13,6 +13,7 @@ import { isValidUsername, normalizeUsername, type Users } from './users.ts'
 
 const SESSION_COOKIE = 'noteep_session'
 const TRUST_COOKIE = 'noteep_trusted'
+const DEVICE_COOKIE = 'noteep_device'
 
 const CHANGE_PASSWORD_PATH = '/api/account/password'
 
@@ -25,11 +26,29 @@ const sendCookie = (c: Context, name: string, token: string, days: number, secur
     maxAge: days * 86_400,
   })
 
+/** Token of a device where this user has signed in before. It has its own limit of attempts. */
+export const knownDevice = (
+  c: Context,
+  sessions: Sessions,
+  userId: string | undefined,
+): string | undefined => {
+  const token = getCookie(c, DEVICE_COOKIE)
+  return token && userId && sessions.isKnownDevice(userId, token) ? token : undefined
+}
+
+const rememberDevice = (c: Context, sessions: Sessions, userId: string, secure: boolean) => {
+  const token = sessions.rememberDevice(userId, getCookie(c, DEVICE_COOKIE))
+  sendCookie(c, DEVICE_COOKIE, token, COOKIE_DAYS, secure)
+}
+
 const currentSession = (c: Context, sessions: Sessions) => {
   const token = getCookie(c, SESSION_COOKIE)
   const session = token ? sessions.find(token) : null
   if (!token || !session) return null
-  if (session.renewed) sendCookie(c, SESSION_COOKIE, token, COOKIE_DAYS, session.secure)
+  if (session.renewed) {
+    sendCookie(c, SESSION_COOKIE, token, COOKIE_DAYS, session.secure)
+    rememberDevice(c, sessions, session.user.id, session.secure)
+  }
   return { token, user: session.user }
 }
 
@@ -66,6 +85,7 @@ export const authRoutes = (deps: AuthDeps) => {
   const signIn = (c: Context, user: User) => {
     const secure = isHttps(c, config)
     sendCookie(c, SESSION_COOKIE, sessions.create(user.id, secure), COOKIE_DAYS, secure)
+    rememberDevice(c, sessions, user.id, secure)
     return c.json<SessionResponse>({ needsSetup: false, user, signedOut: false })
   }
 
@@ -103,7 +123,7 @@ export const authRoutes = (deps: AuthDeps) => {
     }
     const name = normalizeUsername(username).slice(0, 64)
     const ip = clientIp(c, config)
-    const takeBack = limiter.attempt(name, ip)
+    const takeBack = limiter.attempt(name, ip, knownDevice(c, sessions, users.find(name)?.user.id))
     if (!takeBack) {
       log.warn(`Sign-in blocked, too many attempts from ${ip}`)
       return fail(c, 429, 'too_many_attempts')

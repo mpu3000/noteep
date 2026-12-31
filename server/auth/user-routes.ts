@@ -1,29 +1,21 @@
 import { Hono } from 'hono'
 import type { User } from '../../shared/types.ts'
-import type { Config } from '../config.ts'
 import type { AppDb } from '../db/app-db.ts'
 import { moveUserToDeleted } from '../fs.ts'
 import { fail, readJson, type AppEnv } from '../http/context.ts'
 import { log } from '../log.ts'
 import type { NoteService } from '../notes/service.ts'
+import { passwordCheck } from './check-password.ts'
 import { hashPassword } from './passwords.ts'
 import { temporaryPassword } from './random-code.ts'
-import type { Sessions } from './sessions.ts'
+import type { AuthDeps } from './routes.ts'
 import { turnOffTwoFactor } from './two-factor.ts'
-import { isValidUsername, normalizeUsername, type Users } from './users.ts'
-
-export interface UserRoutesDeps {
-  config: Config
-  db: AppDb
-  users: Users
-  sessions: Sessions
-  notes: NoteService
-  onAccountsChanged: () => void
-}
+import { isValidUsername, normalizeUsername } from './users.ts'
 
 /** Accounts of other people, only for the admin. Mounted behind `requireUser`. */
-export const userRoutes = (deps: UserRoutesDeps) => {
+export const userRoutes = (deps: AuthDeps & { db: AppDb; notes: NoteService }) => {
   const { config, db, users, sessions, notes, onAccountsChanged } = deps
+  const checkPassword = passwordCheck(deps)
   const app = new Hono<AppEnv & { Variables: { target: User } }>()
 
   app.use(async (c, next) => (c.get('user').isAdmin ? next() : fail(c, 403, 'forbidden')))
@@ -49,6 +41,9 @@ export const userRoutes = (deps: UserRoutesDeps) => {
     // The own account is changed in `accountRoutes`, which ask for the current password. It also
     // means that there is always an admin left.
     if (target.id === c.get('user').id) return fail(c, 403, 'forbidden')
+    // Any of these changes gives access to notes of someone else, or takes it away from them.
+    const refused = await checkPassword(c, (await readJson(c))?.password)
+    if (refused) return refused
     c.set('target', target)
     return next()
   })

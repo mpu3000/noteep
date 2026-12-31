@@ -205,6 +205,36 @@ describe('own account', () => {
     expect((await login()).status).toBe(429)
   })
 
+  it('cannot be locked out by guesses made elsewhere', async () => {
+    app = await create({ TRUST_PROXY: 'true' })
+    const cookies = (response: Response) =>
+      response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]!)
+    const [session, device] = cookies(
+      await send('POST', '/api/auth/setup', { username: 'admin', password: PASSWORD }),
+    )
+    expect(device).toMatch(/^noteep_device=/)
+    const from = (ip: string, Cookie = '') => ({ 'X-Forwarded-For': ip, Cookie })
+    const other = cookies(await login({}, from('3.3.3.3')))[1]!
+    for (let i = 0; i < 100; i++) await login({ password: 'x' }, from(`10.0.${i}.1`))
+    expect((await login({}, from('1.1.1.1'))).status).toBe(429)
+    expect((await login({}, from('1.1.1.1', 'noteep_device=forged'))).status).toBe(429)
+    expect((await login({}, from('1.1.1.1', device))).status).toBe(200)
+    const off = { password: PASSWORD, currentPassword: PASSWORD, newPassword: NEW }
+    const Cookie = `${session}; ${device}`
+    expect((await send('POST', '/api/account/password', off, from('1.1.1.1', Cookie))).status).toBe(
+      204,
+    )
+    // This device stays known, the others do not.
+    const known = { password: NEW }
+    expect((await login(known, from('1.1.1.1', device))).status).toBe(200)
+    expect((await login(known, from('1.1.1.1', other))).status).toBe(429)
+    // The own limit of the device, the same for another account of the browser.
+    for (let i = 0; i < 5; i++) {
+      expect((await login({ password: 'x' }, from('1.1.1.1', device))).status).toBe(401)
+    }
+    expect((await login(known, from('1.1.1.1', device))).status).toBe(429)
+  }, 20_000)
+
   it('signs out other devices', async () => {
     const Cookie = await setup()
     const other = cookieOf(await login())
@@ -314,7 +344,8 @@ describe('own account', () => {
       expect((await login({ password: 'wrong password' }, device)).status).toBe(401)
       const forged = { Cookie: 'noteep_trusted=x' }
       expect((await login({}, forged)).status).toBe(401)
-      expect((await login({ code: backupCodes[1] })).headers.getSetCookie()).toHaveLength(1)
+      const cookies = (await login({ code: backupCodes[1] })).headers.getSetCookie()
+      expect(cookies.some((cookie) => cookie.includes('trusted'))).toBe(false)
       await send('POST', '/api/account/sign-out-others', undefined, { Cookie })
       expect(await errorOf(await login({}, device))).toEqual([401, 'code_required'])
     })
@@ -371,6 +402,8 @@ describe('own account', () => {
 })
 
 describe('accounts of others', () => {
+  /** The admin confirms every change. */
+  const OWN = { password: PASSWORD }
   const login = (username: string, password: string) =>
     send('POST', '/api/auth/login', { username, password })
   const createAccount = async (Cookie: string, username: string) => {
@@ -427,7 +460,7 @@ describe('accounts of others', () => {
   it('can get a new password and lose 2FA, which signs them out', async () => {
     const Cookie = await setup()
     const other = await addUser('other')
-    const reset = await send('POST', `/api/users/${idOf('other')}/password`, {}, { Cookie })
+    const reset = await send('POST', `/api/users/${idOf('other')}/password`, OWN, { Cookie })
     const { password } = await reset.json()
     expect((await send('GET', '/api/sync', undefined, { Cookie: other })).status).toBe(401)
     expect((await login('other', PASSWORD)).status).toBe(401)
@@ -439,8 +472,27 @@ describe('accounts of others', () => {
     const code = codeForStep(secretFromBase32(secret)!, stepAt(Date.now()))
     expect(twoFactor.turnOn(user.id, secret, code)).toHaveLength(10)
     expect((await login('other', password)).status).toBe(401)
-    await send('DELETE', `/api/users/${user.id}/two-factor`, undefined, { Cookie })
+    await send('DELETE', `/api/users/${user.id}/two-factor`, OWN, { Cookie })
     expect((await login('other', password)).status).toBe(200)
+  })
+
+  it('change only with the password of the admin', async () => {
+    const Cookie = await setup()
+    const other = await addUser('other')
+    const path = `/api/users/${idOf('other')}`
+    for (const body of [undefined, {}, { password: 'wrong password' }]) {
+      for (const [method, end] of [
+        ['POST', '/password'],
+        ['DELETE', '/two-factor'],
+        ['DELETE', ''],
+      ] as const) {
+        const response = await send(method, path + end, body, { Cookie })
+        // Guesses are limited like everywhere else.
+        expect([403, 429]).toContain(response.status)
+      }
+    }
+    expect((await send('GET', '/api/sync', undefined, { Cookie: other })).status).toBe(200)
+    expect((await send('DELETE', path, OWN, { Cookie })).status).toBe(429)
   })
 
   it('cannot be the own one', async () => {
@@ -461,7 +513,7 @@ describe('accounts of others', () => {
       send('PUT', `/api/notes/${newId()}`, content('late'), { Cookie: other }),
     )
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect((await send('DELETE', `/api/users/${id}`, undefined, { Cookie })).status).toBe(204)
+    expect((await send('DELETE', `/api/users/${id}`, OWN, { Cookie })).status).toBe(204)
     const statuses = (await Promise.all(late)).map((response) => response.status)
     logged.mockRestore()
     const files = await readdir(join(dir, 'deleted', id, 'notes'))
@@ -471,7 +523,7 @@ describe('accounts of others', () => {
     expect(existsSync(join(dir, 'users', id))).toBe(false)
     expect((await send('GET', '/api/sync', undefined, { Cookie: other })).status).toBe(401)
     expect((await login('other', PASSWORD)).status).toBe(401)
-    expect((await send('DELETE', `/api/users/${id}`, undefined, { Cookie })).status).toBe(404)
+    expect((await send('DELETE', `/api/users/${id}`, OWN, { Cookie })).status).toBe(404)
     // The same name gets a new, empty account.
     await createAccount(Cookie, 'other')
     expect(idOf('other')).not.toBe(id)
@@ -484,7 +536,7 @@ describe('accounts of others', () => {
     await send('PUT', path, content('one'), { Cookie: other })
     await writeFile(join(dir, 'deleted'), 'a file in the way')
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const response = await send('DELETE', `/api/users/${idOf('other')}`, undefined, { Cookie })
+    const response = await send('DELETE', `/api/users/${idOf('other')}`, OWN, { Cookie })
     logged.mockRestore()
     expect(response.status).toBe(500)
     const list = await send('GET', '/api/sync', undefined, { Cookie: other })
@@ -533,6 +585,21 @@ describe('files of the app', () => {
 })
 
 describe('protection', () => {
+  it('warns once about a proxy without TRUST_PROXY', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const ask = () =>
+      send('GET', '/api/auth/session', undefined, { 'X-Forwarded-For': '1.1.1.1' }, app)
+    await send('GET', '/api/auth/session')
+    expect(warned).not.toHaveBeenCalled()
+    await ask()
+    await ask()
+    app = await create({ TRUST_PROXY: 'true' })
+    await ask()
+    expect(warned).toHaveBeenCalledOnce()
+    expect(warned.mock.calls[0]![0]).toMatch(/TRUST_PROXY/)
+    warned.mockRestore()
+  })
+
   it('limits the size of every request and checks ids of notes', async () => {
     const Cookie = await setup()
     const huge = { baseHash: 'x'.repeat(20_000) }

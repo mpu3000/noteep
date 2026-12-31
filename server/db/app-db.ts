@@ -73,6 +73,13 @@ const MIGRATIONS = [
    ) STRICT, WITHOUT ROWID;`,
   `ALTER TABLE users ADD COLUMN swipe_deletes INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE users ADD COLUMN accent TEXT;`,
+  `CREATE TABLE known_devices (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     token_hash TEXT NOT NULL,
+     expires_at INTEGER NOT NULL,
+     PRIMARY KEY (user_id, token_hash)
+   ) STRICT, WITHOUT ROWID;
+   CREATE INDEX known_devices_token ON known_devices(token_hash);`,
 ]
 
 const dbPath = (dataDir: string) => join(dataDir, 'app.db')

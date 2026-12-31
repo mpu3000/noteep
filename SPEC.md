@@ -155,6 +155,18 @@ services:
       - "8091:8091"
     volumes:
       - ./data:/data
+    security_opt:
+      - no-new-privileges:true
+    read_only: true                              # zapisuje se jen do /data
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:                                     # jen pro start pod rootem, appka sama žádná práva nemá
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
     # environment:                               # vše je volitelné
     #   - TRUST_PROXY=true                       # za Caddy
     #   - PUBLIC_URL=https://noteep.example.cz   # jen když proxy mění hlavičku Host
@@ -297,7 +309,7 @@ Každý uživatel má vlastní účet a vidí jen svoje poznámky. 2FA přes TOT
 ### Účty
 
 - Při prvním spuštění appka nabídne vytvoření admin účtu. Další registrace jsou ve výchozím stavu vypnuté.
-- Admin v nastavení zakládá uživatele (jméno + dočasné heslo, které je nutné při prvním přihlášení změnit), resetuje hesla, vypíná 2FA a maže účty. Dočasné heslo vygeneruje server a ukáže ho jen jednou. Svůj vlastní účet admin takto měnit nemůže, na ten potřebuje současné heslo. Soubory smazaného uživatele se nemažou, ale přesunou do /data/deleted/\<user-id>/.
+- Admin v nastavení zakládá uživatele (jméno + dočasné heslo, které je nutné při prvním přihlášení změnit), resetuje hesla, vypíná 2FA a maže účty. Dočasné heslo vygeneruje server a ukáže ho jen jednou. Reset hesla, vypnutí 2FA i smazání účtu potvrzuje admin svým heslem. Svůj vlastní účet takto měnit nemůže. Soubory smazaného uživatele se nemažou, ale přesunou do /data/deleted/\<user-id>/.
 - Přihlašování uživatelským jménem a heslem. E-mail není potřeba.
 - Uživatel si může změnit heslo, zapnout nebo vypnout 2FA a odhlásit ostatní zařízení. Změna hesla i 2FA vyžaduje současné heslo, odhlásí ostatní zařízení a zruší důvěryhodná. Vypnutí 2FA chce navíc kód z aplikace nebo záložní kód.
 - Zapomenuté heslo admina řeší příkaz na serveru: `docker compose exec noteep reset-password <jméno>` vypíše nové heslo, vypne 2FA a odhlásí všechna zařízení.
@@ -315,7 +327,10 @@ Každý uživatel má vlastní účet a vidí jen svoje poznámky. 2FA přes TOT
 - Hesla hashovat argon2id, TOTP tajemství v databázi šifrovat klíčem vygenerovaným při prvním startu (uloženým v `/data`).
 - Session je httpOnly cookie se `SameSite=Lax`. Příznak `Secure` se nastaví automaticky, když požadavek přišel přes HTTPS (s `TRUST_PROXY` podle `X-Forwarded-Proto`). Díky tomu funguje i `http://localhost`.
 - Ochrana proti CSRF: kontrola hlavičky `Origin` u všech zapisujících požadavků.
-- Omezení pokusů o přihlášení: 5 neúspěšných za 15 minut na dvojici účet a IP, 20 za 15 minut na IP a 100 za hodinu na účet. Platí i pro 2FA a záložní kódy. TOTP kód jde použít jen jednou.
+- Omezení pokusů o přihlášení: 5 neúspěšných za 15 minut na dvojici účet a IP, 20 za 15 minut na IP a 100 za hodinu na účet. Platí i pro 2FA a záložní kódy. TOTP kód jde použít jen jednou. Síť IPv6 (/64) se počítá jako jedna adresa.
+- Zařízení, na kterém se uživatel už přihlásil, má vlastní limit 5 neúspěšných pokusů za 15 minut. Cizí pokusy ho proto nezablokují. Pozná se podle cookie, která sama k přihlášení nestačí a při změně hesla nebo odhlášení ostatních zařízení na nich přestane platit.
+- Když požadavky přicházejí přes proxy a `TRUST_PROXY` není nastavené, server na to jednou upozorní v logu.
+- Žádná poznámka nesmí server zablokovat. Hledání názvu souboru pro export i slučování verzí mají strop, za kterým se porovnává jen přibližně.
 - Přihlášení neprozradí, zda uživatelské jméno existuje.
 - Obrázky se servírují přes API s kontrolou vlastníka, ne jako statická složka.
 - Markdown se při vykreslení sanitizuje (žádné HTML ani `javascript:` odkazy).

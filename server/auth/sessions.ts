@@ -90,9 +90,10 @@ export class Sessions {
     this.#db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
   }
 
-  /** Signs the user out everywhere, except for `keepToken`. No device is trusted any more. */
-  deleteAll(userId: string, keepToken = ''): void {
+  /** Signs the user out everywhere, except for `keep`. No device is trusted any more. */
+  deleteAll(userId: string, keep: { session?: string; device?: string | undefined } = {}): void {
     const now = Date.now()
+    const keptSession = hashToken(keep.session ?? '')
     this.#db.transaction(() => {
       this.#db
         .prepare('DELETE FROM signed_out_sessions WHERE signed_out_at < ?')
@@ -102,11 +103,14 @@ export class Sessions {
           `INSERT OR IGNORE INTO signed_out_sessions
            SELECT token_hash, ? FROM sessions WHERE user_id = ? AND token_hash <> ?`,
         )
-        .run(now, userId, hashToken(keepToken))
+        .run(now, userId, keptSession)
       this.#db
         .prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?')
-        .run(userId, hashToken(keepToken))
+        .run(userId, keptSession)
       this.#db.prepare('DELETE FROM trusted_devices WHERE user_id = ?').run(userId)
+      this.#db
+        .prepare('DELETE FROM known_devices WHERE user_id = ? AND token_hash <> ?')
+        .run(userId, hashToken(keep.device ?? ''))
     })()
     this.#onSignedOut(userId)
   }
@@ -120,6 +124,33 @@ export class Sessions {
       this.#db
         .prepare('SELECT 1 FROM signed_out_sessions WHERE token_hash = ?')
         .get(hashToken(token)) !== undefined
+    )
+  }
+
+  /**
+   * Remembers that the user signed in on a device. It is never enough to sign in, but guesses made
+   * elsewhere cannot block it. Several users of one browser share the token.
+   */
+  rememberDevice(userId: string, token: string | undefined): string {
+    const now = Date.now()
+    this.#db.prepare('DELETE FROM known_devices WHERE expires_at < ?').run(now)
+    const isOurs =
+      token !== undefined &&
+      this.#db.prepare('SELECT 1 FROM known_devices WHERE token_hash = ?').get(hashToken(token))
+    const kept = isOurs ? token : randomBytes(32).toString('base64url')
+    this.#db
+      .prepare('INSERT OR REPLACE INTO known_devices VALUES (?, ?, ?)')
+      .run(userId, hashToken(kept), now + COOKIE_DAYS * DAY_MS)
+    return kept
+  }
+
+  isKnownDevice(userId: string, token: string): boolean {
+    return (
+      this.#db
+        .prepare(
+          'SELECT 1 FROM known_devices WHERE user_id = ? AND token_hash = ? AND expires_at > ?',
+        )
+        .get(userId, hashToken(token), Date.now()) !== undefined
     )
   }
 
