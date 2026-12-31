@@ -5,6 +5,10 @@ export interface AttachmentRef {
   file: string
 }
 
+/** Cards are narrow, so the width decides how sharp a thumbnail is. */
+export const THUMBNAIL_WIDTH = 400
+export const THUMBNAIL_MAX_HEIGHT = 1000
+
 const PATH = /^\.\.\/attachments\/([^/]+)\/([^/]+)$/
 const URL_PATH = /^\/api\/notes\/([^/]+)\/attachments\/(?:thumb_)?([^/]+)$/
 

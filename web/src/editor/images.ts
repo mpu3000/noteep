@@ -7,6 +7,9 @@ import {
   imageUrl,
   parseAttachmentPath,
   parseAttachmentUrl,
+  attachmentUrl,
+  THUMBNAIL_MAX_HEIGHT,
+  THUMBNAIL_WIDTH,
   type AttachmentRef,
 } from '../../../shared/attachments.ts'
 import { t } from '../i18n.ts'
@@ -20,6 +23,8 @@ export interface ImageOptions {
   onOpen: (image: OpenedImage) => void
   /** Files were pasted or dropped at a place in the text. */
   onFiles: (files: File[], pos: number) => void
+  /** Width and height of a thumbnail. */
+  sizeOf: (file: string) => readonly [number, number]
 }
 
 /** Paths of images added since the note was opened and the files that they were made from. */
@@ -45,6 +50,27 @@ const showImage = (src: string, alt: string) => {
   element.src = src
   element.alt = alt
   return element
+}
+
+/** Until the image loads, its thumbnail is in its place, so that the text under it does not move. */
+const reservePlace = (
+  element: HTMLImageElement,
+  ref: AttachmentRef,
+  sizeOf: ImageOptions['sizeOf'],
+) => {
+  const [width, height] = sizeOf(ref.file)
+  // Only a big image has a smaller thumbnail.
+  const isWhole = width < THUMBNAIL_WIDTH && height < THUMBNAIL_MAX_HEIGHT
+  element.classList.add('loading')
+  element.style.setProperty('--ratio', String(width / height))
+  if (isWhole) element.style.setProperty('--width', `${width}px`)
+  element.style.backgroundImage = `url("${attachmentUrl(ref, true)}")`
+  const finish = () => {
+    element.classList.remove('loading')
+    element.removeAttribute('style')
+  }
+  element.addEventListener('load', finish, { once: true })
+  element.addEventListener('error', finish, { once: true })
 }
 
 /** The file itself in the place of an image that is being uploaded, once it can be shown whole. */
@@ -191,7 +217,7 @@ export const StoredImage = Node.create<ImageOptions, { previews: Previews }>({
   atom: true,
   draggable: true,
 
-  addOptions: () => ({ onOpen: () => {}, onFiles: () => {} }),
+  addOptions: () => ({ onOpen: () => {}, onFiles: () => {}, sizeOf: () => [4, 3] }),
   addAttributes: () => ({ src: { default: '', parseHTML: readPath }, alt: { default: '' } }),
   parseHTML: () => [{ tag: 'img[src]', getAttrs: (element) => (readPath(element) ? null : false) }],
   renderHTML: ({ node }) => ['img', { src: imageUrl(node.attrs.src), alt: node.attrs.alt }],
@@ -203,10 +229,13 @@ export const StoredImage = Node.create<ImageOptions, { previews: Previews }>({
 
   addNodeView() {
     const { previews } = this.storage
+    const { sizeOf } = this.options
     return ({ node }) => {
+      const ref = parseAttachmentPath(node.attrs.src)
       const stored = imageUrl(node.attrs.src) ?? ''
       // What is on the screen already stays, the stored image would blink while it loads.
       const dom = showImage(previews.get(node.attrs.src) ?? stored, node.attrs.alt)
+      if (ref && !previews.has(node.attrs.src)) reservePlace(dom, ref, sizeOf)
       dom.onerror = () => {
         dom.onerror = null
         if (previews.has(node.attrs.src)) dom.src = stored

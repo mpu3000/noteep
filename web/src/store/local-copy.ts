@@ -45,14 +45,6 @@ const attempt = async <T>(otherwise: T, run: () => PromiseLike<T>): Promise<T> =
   }
 }
 
-/** Everything a device keeps about a user, except for unsaved changes in `DraftStorage`. */
-export const forgetLocalCopy = async (userId: string): Promise<void> => {
-  await Promise.allSettled([
-    attempt(undefined, () => Dexie.delete(dbName(userId))),
-    'caches' in globalThis ? caches.delete(cacheName(userId)) : null,
-  ])
-}
-
 /**
  * Notes as the server has confirmed them, in IndexedDB. The app starts from them without waiting for
  * the server. It is only a copy, so an error means a slower start, never lost data.
@@ -67,6 +59,8 @@ export class LocalCopy {
   readonly #uploads: Table<Upload, string>
   /** Thumbnails the server does not have. */
   readonly #missing = new Set<string>()
+  #leaving = new AbortController()
+  readonly #imageWork = new Set<Promise<unknown>>()
 
   constructor(userId: string) {
     this.#userId = userId
@@ -137,6 +131,37 @@ export class LocalCopy {
     this.#db.close()
   }
 
+  /** Removes everything a device keeps about a user, except for unsaved changes in `DraftStorage`. */
+  async forget(): Promise<void> {
+    await this.#stopImages()
+    await Promise.allSettled([
+      attempt(undefined, () => Dexie.delete(dbName(this.#userId))),
+      'caches' in globalThis ? caches.delete(cacheName(this.#userId)) : null,
+    ])
+  }
+
+  async #stopImages(): Promise<void> {
+    this.#leaving.abort()
+    await Promise.allSettled(this.#imageWork)
+  }
+
+  /**
+   * Everything that works with stored images. Before they are removed it is stopped, otherwise an image
+   * could be stored again right after that. An error only means a missing image.
+   */
+  async #withImages<T>(otherwise: T, run: (cache: Cache) => Promise<T>): Promise<T> {
+    if (!('caches' in globalThis) || this.#leaving.signal.aborted) return otherwise
+    const work = attempt(otherwise, async () => run(await caches.open(cacheName(this.#userId))))
+    this.#imageWork.add(work)
+    const result = await work
+    this.#imageWork.delete(work)
+    return result
+  }
+
+  #request(url: string): Request {
+    return new Request(new URL(url, location.href), { signal: this.#leaving.signal })
+  }
+
   /** Returns false when this browser cannot keep and show an image that the server does not have. */
   async addUpload(ref: AttachmentRef, image: File): Promise<boolean> {
     if (!hasImageCache()) return false
@@ -146,15 +171,18 @@ export class LocalCopy {
       // Whatever the browser cannot read, the server has to judge.
       ;(await createImageBitmap(copy)).close()
       await this.#uploads.put({ id: idOf(ref), ...ref, image: copy })
-      const cache = await caches.open(cacheName(this.#userId))
       const response = () => new Response(copy, { headers: { 'Content-Type': copy.type } })
-      await cache.put(attachmentUrl(ref), response())
-      await cache.put(attachmentUrl(ref, true), response())
-      return true
+      const isShown = await this.#withImages(false, async (cache) => {
+        await cache.put(attachmentUrl(ref), response())
+        await cache.put(attachmentUrl(ref, true), response())
+        return true
+      })
+      if (isShown) return true
     } catch {
-      await this.#deleteUpload(ref)
-      return false
+      // The same as when it cannot be shown.
     }
+    await this.#deleteUpload(ref)
+    return false
   }
 
   countUploads(): Promise<number> {
@@ -171,19 +199,20 @@ export class LocalCopy {
 
   /** Images waiting to be sent stay, together with the unsaved texts that show them. */
   async removeNotes(): Promise<void> {
+    await this.#stopImages()
+    // The same user can sign in again.
+    this.#leaving = new AbortController()
     await attempt(undefined, () =>
       this.#db.transaction('rw', this.#notes, this.#state, async () => {
         await this.#notes.clear()
         await this.#state.clear()
       }),
     )
-    await attempt(new Set<string>(), () => this.#removeImages([]))
+    await this.#withImages(undefined, async (cache) => void (await this.#removeImages(cache, [])))
   }
 
   /** Removes all images except for these and those waiting to be sent. Returns what is stored. */
-  async #removeImages(kept: AttachmentRef[]): Promise<Set<string>> {
-    if (!('caches' in globalThis)) return new Set()
-    const cache = await caches.open(cacheName(this.#userId))
+  async #removeImages(cache: Cache, kept: AttachmentRef[]): Promise<Set<string>> {
     const ids = await attempt([], () => this.#uploads.toCollection().primaryKeys())
     const waiting = ids.map((id) => {
       const [noteId, file] = id.split('/')
@@ -204,47 +233,41 @@ export class LocalCopy {
   /** The server has its own, smaller version of the image now. */
   async finishUpload(ref: AttachmentRef): Promise<void> {
     await this.#deleteUpload(ref)
-    try {
-      const cache = await caches.open(cacheName(this.#userId))
+    // When it fails, the next sync downloads the thumbnail again.
+    await this.#withImages(undefined, async (cache) => {
       for (const url of [attachmentUrl(ref), attachmentUrl(ref, true)]) {
         await cache.delete(url)
-        await cache.add(url)
+        await cache.add(this.#request(url))
       }
-    } catch {
-      // The next sync downloads the thumbnail again.
-    }
+    })
   }
 
   /** Downloads thumbnails for use without a connection and removes images that no note has. */
   async keepThumbnails(refs: AttachmentRef[]): Promise<void> {
     if (!hasImageCache()) return
-    try {
-      const cache = await caches.open(cacheName(this.#userId))
-      const stored = await this.#removeImages(refs)
+    // Without a connection or space it ends. The next sync continues.
+    await this.#withImages(undefined, async (cache) => {
+      const stored = await this.#removeImages(cache, refs)
       for (const ref of refs) {
         const url = attachmentUrl(ref, true)
         if (stored.has(url) || this.#missing.has(url)) continue
-        const response = await fetch(url)
+        const response = await fetch(this.#request(url))
         if (response.ok) await cache.put(url, response)
         else if (response.status === 404) this.#missing.add(url)
         else return
       }
-    } catch {
-      // Without a connection or space. The next sync continues.
-    }
+    })
   }
 
   /** Keeps full images of a note that was opened. */
   async keepImages(refs: AttachmentRef[]): Promise<void> {
     if (!hasImageCache()) return
-    try {
-      const cache = await caches.open(cacheName(this.#userId))
+    // When it fails, it will be tried again when the note is opened again.
+    await this.#withImages(undefined, async (cache) => {
       for (const ref of refs) {
         const url = attachmentUrl(ref)
-        if (!(await cache.match(url))) await cache.add(url)
+        if (!(await cache.match(url))) await cache.add(this.#request(url))
       }
-    } catch {
-      // It will be tried again when the note is opened again.
-    }
+    })
   }
 }

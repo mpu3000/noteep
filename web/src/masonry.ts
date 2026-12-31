@@ -28,9 +28,10 @@ export const masonry =
 
     const measure = () => {
       const width = container.clientWidth
-      const gap = width < 420 && twoOnPhone ? PHONE_GAP : GAP
+      const phone = width < 420
+      const gap = phone ? PHONE_GAP : GAP
       const columns = Math.max(
-        width < 420 && !twoOnPhone ? 1 : 2,
+        phone && !twoOnPhone ? 1 : 2,
         Math.floor((width + gap) / (MIN_COLUMN + gap)),
       )
       return { gap, columns, columnWidth: (width - gap * (columns - 1)) / columns }

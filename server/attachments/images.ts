@@ -1,9 +1,7 @@
 import sharp from 'sharp'
+import { THUMBNAIL_MAX_HEIGHT, THUMBNAIL_WIDTH } from '../../shared/attachments.ts'
 
 const MAX_SIDE = 2560
-/** Cards are narrow, so the width decides how sharp a thumbnail is. */
-const THUMBNAIL_WIDTH = 400
-const THUMBNAIL_MAX_HEIGHT = 1000
 /** A small file can unpack to gigabytes. Photos from 108 Mpx phones still fit. */
 const MAX_PIXELS = 120_000_000
 

@@ -156,6 +156,22 @@ dialog.window {
   [data-keyboard] dialog.window {
     box-shadow: 0 var(--visible-height) var(--surface);
   }
+  /*
+   * Around its address above a keyboard, Safari shows the page itself, where neither the window nor its
+   * backdrop reaches. So the page looks like a part of the window, until a finger pulls it down.
+   */
+  html[data-keyboard]:has(dialog.window:modal:not([data-pulled])) {
+    &,
+    body {
+      background: var(--window, var(--page));
+    }
+    #app {
+      visibility: hidden;
+    }
+    dialog {
+      visibility: visible;
+    }
+  }
 }
 
 /* The notes around it step back. A phone shows the window alone and the blur would slow it down. */
@@ -373,6 +389,13 @@ input[type='checkbox']:indeterminate::after {
   margin: 8px 0;
   border-radius: var(--radius);
   cursor: zoom-in;
+}
+
+/* The same size as it will have. */
+.note-text img.loading {
+  width: min(100%, var(--width, 100%), 480px * var(--ratio));
+  aspect-ratio: var(--ratio);
+  background-size: 100% 100%;
 }
 
 .note-text img.ProseMirror-selectednode {

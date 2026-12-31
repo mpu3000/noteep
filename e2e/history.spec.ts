@@ -4,8 +4,10 @@ import { attachmentPath, attachmentUrl, newAttachmentFile } from '../shared/atta
 import { newId } from '../shared/ids.ts'
 import { editor, expect, saved, setup, test, type App } from './app.ts'
 
-const history = (page: Page) => page.getByRole('dialog', { name: 'Older versions' })
-const openHistory = (page: Page) => page.getByTitle('Older versions').click()
+const history = (page: Page) => page.getByRole('dialog', { name: 'History' })
+const openHistory = (page: Page) => page.getByTitle('History').click()
+const showOldest = (page: Page) =>
+  history(page).getByRole('listitem').getByRole('button').last().click()
 
 /** Saves texts of one note one after another, without the delays of typing. */
 const write = async (page: Page, app: App, id: string, bodies: string[]) => {
@@ -36,7 +38,14 @@ test('an older version can be shown and restored with its image', async ({ page,
 
   await openHistory(page)
   const dialog = history(page)
-  await expect(dialog.getByRole('listitem').getByRole('button')).toHaveCount(1)
+  // The note as it is now is the first one.
+  const versions = dialog.getByRole('listitem').getByRole('button')
+  await expect(versions).toHaveCount(2)
+  await expect(versions.first()).toContainText('Current')
+  await expect(versions.last()).not.toContainText('Current')
+  await expect(dialog.getByText('map')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Restore this version' })).toBeDisabled()
+  await versions.last().click()
   await expect(dialog.getByText('food')).toBeVisible()
   const loaded = (img: HTMLImageElement) => img.naturalWidth
   await expect.poll(() => dialog.locator('img').evaluate(loaded)).toBe(60)
@@ -54,18 +63,18 @@ test('an older version can be shown and restored with its image', async ({ page,
   await expect.poll(() => app.onlyBody()).toBe('- [ ] tent\n- [ ] map\n')
   await expect(editor(page)).toContainText('map')
   await openHistory(page)
-  await dialog.getByRole('listitem').getByRole('button').last().click()
+  await versions.last().click()
   await dialog.getByRole('button', { name: 'Restore this version' }).click()
   await expect(dialog).toHaveCount(0)
 
   // The replaced text is now the newest version.
   await openHistory(page)
-  await expect(dialog.getByRole('listitem').getByRole('button')).toHaveCount(4)
-  await expect(dialog.getByRole('listitem').first()).toHaveText(/^Today [\d:]+ [AP]M$/)
+  await expect(versions).toHaveCount(5)
+  await expect(versions.nth(1)).toHaveText(/^Today [\d:]+ [AP]M\s*$/)
+  await versions.nth(1).click()
   await expect(dialog.getByText('map')).toBeVisible()
   // The one that was restored stands out.
-  const versions = dialog.getByRole('listitem').getByRole('button')
-  await expect(versions.nth(0)).not.toHaveCSS('font-weight', '700')
+  await expect(versions.nth(1)).not.toHaveCSS('font-weight', '700')
   await expect(versions.last()).toHaveCSS('font-weight', '700')
   await versions.last().click()
   await expect(dialog.getByRole('button', { name: 'Restore this version' })).toBeDisabled()
@@ -81,6 +90,7 @@ test('closing versions keeps the note open and unsaved text is saved first', asy
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' and more')
   await openHistory(page)
+  await showOldest(page)
   await expect(history(page).getByText('one', { exact: true })).toBeVisible()
   await saved(page)
   expect(await app.onlyBody()).toBe('two and more\n')
@@ -89,6 +99,7 @@ test('closing versions keeps the note open and unsaved text is saved first', asy
   await expect(editor(page)).toHaveText('two and more')
 
   await openHistory(page)
+  await showOldest(page)
   await expect(history(page).getByText('one', { exact: true })).toBeVisible()
   await app.stop()
   await history(page).getByRole('button', { name: 'Restore this version' }).click()

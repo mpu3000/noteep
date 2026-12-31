@@ -6,6 +6,7 @@ import {
   attachmentUrl,
   findAttachments,
   newAttachmentFile,
+  THUMBNAIL_WIDTH,
   type AttachmentRef,
 } from '../../../shared/attachments.ts'
 import {
@@ -32,7 +33,7 @@ import {
   type Text,
 } from './draft-storage.ts'
 import { limit } from '../../../shared/limit.ts'
-import { forgetLocalCopy, LocalCopy } from './local-copy.ts'
+import { LocalCopy } from './local-copy.ts'
 
 const SAVE_DELAY_MS = 500
 /** Other devices see a text while it is being written, not only after a pause. */
@@ -523,9 +524,9 @@ export class NotesStore {
     return (this.#syncing ??= this.#sync().finally(() => (this.#syncing = null)))
   }
 
-  /** The usual shape until the real one is known. */
+  /** Of its thumbnail. The usual shape until the real one is known. */
   imageSize(file: string): readonly [number, number] {
-    return this.#imageSizes.get(file) ?? [4, 3]
+    return this.#imageSizes.get(file) ?? [THUMBNAIL_WIDTH, THUMBNAIL_WIDTH * 0.75]
   }
 
   /** Next time the card has its height before the image loads. */
@@ -570,7 +571,7 @@ export class NotesStore {
     this.#drafts.clear()
     this.#storage.clear()
     this.#local.close()
-    await forgetLocalCopy(this.user.id)
+    await this.#local.forget()
   }
 
   /** Starts from the copy in the browser, so that nothing waits for the server. */

@@ -37,13 +37,15 @@
 <style>
   .choices {
     display: grid;
-    gap: 8px;
+    gap: 16px;
+    min-width: 240px;
     margin-bottom: 4px;
-    padding: 4px 4px 8px;
+    /* The same edge as the icon below. */
+    padding: 8px 8px 14px;
     border-bottom: 1px solid var(--border);
   }
   p {
-    margin-bottom: 2px;
+    margin-bottom: 8px;
     color: var(--text-muted);
     font-size: 13px;
   }

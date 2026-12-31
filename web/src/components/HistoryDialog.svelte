@@ -12,11 +12,20 @@
   let { notes, note, onclose }: { notes: NotesStore; note: Note; onclose: () => void } = $props()
 
   let versions = $state.raw<Version[] | null>(null)
+  /** Empty for the note as it is now. */
   let selected = $state('')
   let busy = $state(false)
   let error = $state('')
 
-  const shown = $derived(versions?.find(({ id }) => id === selected))
+  const now = $derived<Version>({
+    id: '',
+    title: note.title,
+    body: note.body,
+    updated: note.updated,
+    broken: false,
+  })
+  const list = $derived(versions?.length ? [now, ...versions] : [])
+  const shown = $derived(list.find(({ id }) => id === selected))
   const isCurrent = ({ title, body, broken }: Version) =>
     !broken &&
     normalizeTitle(title) === normalizeTitle(note.title) &&
@@ -52,7 +61,6 @@
       // What is being written now replaces a version only after it is saved.
       await notes.save(note.id)
       versions = await api.versions(note.id)
-      selected = versions[0]?.id ?? ''
     } catch (reason) {
       error = errorText(reason)
     }
@@ -60,14 +68,14 @@
 </script>
 
 <Window title={t('history')} width="880px" {onclose}>
-  {#if versions?.length}
+  {#if list.length > 0}
     <div class="columns">
       <ul class="versions">
-        {#each versions as version (version.id)}
+        {#each list as version (version.id)}
           <li>
             <button
               class={{ current: isCurrent(version) }}
-              title={isCurrent(version) ? t('historySame') : undefined}
+              title={version.id && isCurrent(version) ? t('historySame') : undefined}
               aria-current={version.id === selected}
               onclick={() => {
                 selected = version.id
@@ -75,6 +83,7 @@
               }}
             >
               {formatDayTime(version.updated)}
+              {#if !version.id}<span>{t('historyCurrent')}</span>{/if}
             </button>
           </li>
         {/each}
@@ -112,7 +121,7 @@
   .columns {
     display: grid;
     flex: 1;
-    grid-template-columns: 240px 1fr;
+    grid-template-columns: 264px 1fr;
     min-height: 0;
   }
   .versions {
@@ -123,6 +132,9 @@
     overflow-y: auto;
   }
   .versions button {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
     width: 100%;
     padding: 8px 12px;
     text-align: left;
@@ -131,7 +143,10 @@
     background: var(--current);
     color: var(--on-current);
   }
-  /* The one the note was restored from. */
+  .versions span {
+    font-weight: 400;
+  }
+  /* The note as it is now and the version it was restored from. */
   .versions .current {
     font-weight: 700;
   }

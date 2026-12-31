@@ -21,9 +21,11 @@ class Keyboard {
         page.style.setProperty('--visible-top', `${top}px`)
         page.style.setProperty('--visible-height', `${height}px`)
         page.style.setProperty('--covered', `${Math.max(0, page.clientHeight - top - height)}px`)
+        const window = [...document.querySelectorAll('dialog.window:modal')].at(-1)
+        if (window) page.style.setProperty('--window', getComputedStyle(window).backgroundColor)
       } else {
         for (const name of ['top', 'height']) page.style.removeProperty(`--visible-${name}`)
-        page.style.removeProperty('--covered')
+        for (const name of ['--covered', '--window']) page.style.removeProperty(name)
       }
       page.toggleAttribute('data-keyboard', isOpen)
       this.area = isOpen ? { top, height } : null

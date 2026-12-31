@@ -2,8 +2,8 @@ import { findAttachments } from '../../shared/attachments.ts'
 import type { Note } from '../../shared/types.ts'
 import type { Block, Doc, InlineNode, ListItem, Paragraph } from './editor/markdown.ts'
 
-/** Lines of text on a card. The rest is in the open note. */
-const MAX_LINES = 10
+/** Lines of text on a card. The rest is in the open note. A phone has less space. */
+export const maxLines = (phone: boolean) => (phone ? 8 : 10)
 /** Hiding just a line or two would only make people open the note. */
 const TOLERANCE = 2
 
@@ -17,6 +17,30 @@ const linesOf = ({ content = [] }: Paragraph, perLine: number): number => {
     else lengths[lengths.length - 1]! += lengthOf(node)
   }
   return lengths.reduce((sum, length) => sum + Math.max(1, Math.ceil(length / perLine)), 0)
+}
+
+/** The dots are right behind the last word, never on their own line. */
+const addDots = (paragraph: Paragraph): Paragraph => {
+  const content = [...(paragraph.content ?? [])]
+  while (content.length > 0) {
+    const last = content.pop()!
+    const text = last.text?.replace(/[\s.,:;…]+$/, '')
+    if (!text) continue
+    content.push({ ...last, text })
+    break
+  }
+  return { ...paragraph, content: [...content, { type: 'text', text: '…' }] }
+}
+
+/** A checklist says how many items are missing instead. */
+const endWithDots = (blocks: Block[]): Block[] => {
+  const last = blocks.at(-1)
+  if (last?.type === 'paragraph') return [...blocks.slice(0, -1), addDots(last)]
+  if (last?.type !== 'bulletList' && last?.type !== 'orderedList') return blocks
+  const item = last.content.at(-1)
+  if (!item) return blocks
+  const content = [...last.content.slice(0, -1), { ...item, content: endWithDots(item.content) }]
+  return [...blocks.slice(0, -1), { ...last, content }]
 }
 
 /** The start of a paragraph, ending between words. */
@@ -34,11 +58,11 @@ const cutParagraph = (paragraph: Paragraph, lines: number, perLine: number): Par
       left -= lengthOf(node)
     } else {
       const start = node.text!.slice(0, left)
-      content.push({ ...node, text: start.replace(/\s+\S*$/, '').replace(/[\s.,:;]+$/, '') })
+      content.push({ ...node, text: start.replace(/\s+\S*$/, '') })
       break
     }
   }
-  return { ...paragraph, content: [...content, { type: 'text', text: '…' }] }
+  return addDots({ ...paragraph, content })
 }
 
 const countLines = (blocks: Block[], perLine: number): number =>
@@ -56,20 +80,21 @@ export const shorten = (
   doc: Doc,
   perLine: number,
   isPart: boolean,
+  lines: number,
 ): { doc: Doc; isCut: boolean } => {
-  if (!isPart && countLines(doc.content, perLine) <= MAX_LINES + TOLERANCE) {
+  if (!isPart && countLines(doc.content, perLine) <= lines + TOLERANCE) {
     return { doc, isCut: false }
   }
-  let left = MAX_LINES
+  let left = lines
   const cut = (blocks: Block[]): Block[] => {
     const result: Block[] = []
     for (const block of blocks) {
       if (left <= 0) break
       if (block.type === 'image') result.push(block)
       else if (block.type === 'paragraph') {
-        const lines = linesOf(block, perLine)
-        result.push(lines <= left ? block : cutParagraph(block, left, perLine))
-        left -= lines
+        const length = linesOf(block, perLine)
+        result.push(length <= left ? block : cutParagraph(block, left, perLine))
+        left -= length
       } else {
         const items: ListItem[] = []
         for (const item of block.content) {
@@ -81,7 +106,7 @@ export const shorten = (
     }
     return result
   }
-  return { doc: { ...doc, content: cut(doc.content) }, isCut: true }
+  return { doc: { ...doc, content: endWithDots(cut(doc.content)) }, isCut: true }
 }
 
 /** More than a card can ever show. Going through whole long notes would be slow. */
@@ -96,13 +121,17 @@ export const textOf = (body: string) =>
 interface Card {
   width: number
   narrow: boolean
+  lines: number
   /** The highest image. */
   maxImage: number
   sizeOf: (file: string) => readonly [number, number]
 }
 
 /** About how high a card would be, without drawing it. In pixels, but only for comparing cards. */
-export const estimateHeight = (note: Note, { width, narrow, maxImage, sizeOf }: Card): number => {
+export const estimateHeight = (
+  note: Note,
+  { width, narrow, lines: most, maxImage, sizeOf }: Card,
+): number => {
   const images = findAttachments(note.body)
   let height = 2
   if (images.length === 1) {
@@ -118,7 +147,7 @@ export const estimateHeight = (note: Note, { width, narrow, maxImage, sizeOf }: 
     parts++
   }
   if (text) {
-    let left = MAX_LINES
+    let left = most
     for (const line of text.split('\n')) {
       if (left <= 0) {
         height += 25

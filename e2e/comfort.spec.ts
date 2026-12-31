@@ -770,6 +770,19 @@ test.describe('with a finger', () => {
         [height, top] as const,
       )
     const visible = whole.height - 300
+    // Safari shows a part of the page between the window and the keyboard, so no notes can be there.
+    const behind = () =>
+      page.evaluate(() => {
+        const color = (element: Element) => getComputedStyle(element).backgroundColor
+        const window = color(document.querySelector('dialog')!)
+        return {
+          isHidden: [...document.querySelectorAll('main, button')]
+            .filter((element) => !element.closest('dialog'))
+            .every((element) => getComputedStyle(element).visibility === 'hidden'),
+          sameColor: [document.documentElement, document.body].every((e) => color(e) === window),
+        }
+      })
+    expect(await behind()).toEqual({ isHidden: false, sameColor: false })
     for (const top of [0, 120]) {
       await keyboard(visible, top)
       await expect
@@ -790,6 +803,8 @@ test.describe('with a finger', () => {
         .toBe(true)
     }
 
+    expect(await behind()).toEqual({ isHidden: true, sameColor: true })
+
     // A field for a new label opens the keyboard too, the menu then fits above it.
     await editor(page).blur()
     await dialog(page).getByRole('button', { name: 'Labels' }).tap()
@@ -805,6 +820,7 @@ test.describe('with a finger', () => {
 
     await keyboard(whole.height, 0)
     await expect.poll(() => dialog(page).boundingBox()).toEqual(whole)
+    expect(await behind()).toEqual({ isHidden: false, sameColor: false })
   })
 
   test('an app on the home screen of an iPhone has no pages to slide between', async ({
@@ -913,4 +929,115 @@ test.describe('with a finger', () => {
     await expect(viewer).toHaveCount(0)
     await expect(dialog(page)).toBeVisible()
   })
+})
+
+test('notes get lost in the bar only when they go under it', async ({ page, app }) => {
+  await setup(page, app)
+  await page.setViewportSize({ width: 390, height: 300 })
+  for (const name of ['one', 'two', 'three', 'four']) await write(page, name)
+  const fade = () =>
+    page.evaluate(() =>
+      Number(getComputedStyle(document.querySelector('header')!, '::after').opacity),
+    )
+  const scroll = (y: number) => page.evaluate((y) => scrollTo(0, y), y)
+  await scroll(0)
+  await expect.poll(fade).toBe(0)
+  await scroll(20)
+  await expect.poll(fade).toBe(0.5)
+  await scroll(60)
+  await expect.poll(fade).toBe(1)
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect.poll(fade).toBe(0)
+})
+
+test('a long title is shown whole and stays one line', async ({ page, app }) => {
+  await setup(page, app)
+  await page.setViewportSize({ width: 390, height: 700 })
+  await write(page, 'text')
+  await card(page, 'text').getByRole('button', { name: /^Open/ }).click()
+  const title = dialog(page).getByRole('textbox', { name: 'Title' })
+  const height = async () => (await title.boundingBox())!.height
+  await title.fill('Short')
+  const line = await height()
+  // From one line the arrow goes to the text at once.
+  await title.press('Home')
+  await title.press('ArrowDown')
+  await expect(editor(page)).toBeFocused()
+
+  const long = 'A title that does not fit in one line of a phone '.repeat(3).trim()
+  await title.fill(long)
+  await expect.poll(height).toBeGreaterThanOrEqual(3 * line)
+  expect(await title.evaluate((field) => field.scrollHeight - field.clientHeight)).toBe(0)
+  // Between its lines the arrow moves the cursor.
+  await title.press('Control+Home')
+  await title.press('ArrowDown')
+  await expect(title).toBeFocused()
+  await title.press('Control+End')
+  await title.evaluate((field: HTMLTextAreaElement) => {
+    field.setRangeText('\nend', field.value.length, field.value.length, 'end')
+    field.dispatchEvent(new InputEvent('input', { bubbles: true }))
+  })
+  await expect(title).toHaveValue(`${long} end`)
+  await title.press('Enter')
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(card(page, 'text').getByRole('heading')).toHaveText(`${long} end`)
+})
+
+test('an image has its place in the open note before it loads', async ({ page, app }) => {
+  await setup(page, app)
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.getByRole('button', { name: 'Take a note…' }).click()
+  for (const [width, height] of [
+    [900, 1200],
+    [120, 60],
+  ] as const) {
+    const buffer = await sharp({ create: { width, height, channels: 3, background: 'teal' } })
+      .png()
+      .toBuffer()
+    await dialog(page)
+      .getByLabel('Add image')
+      .setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer })
+  }
+  await expect(editor(page).locator('img:not(.upload)')).toHaveCount(2)
+  await page.keyboard.type('under')
+  await saved(page)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('article img')).toHaveCount(2)
+
+  // Another visit, where the full images take long.
+  let send = () => {}
+  const wait = new Promise<void>((resolve) => (send = resolve))
+  await page.route(/attachments\/(?!thumb_)/, async (route) => {
+    await wait
+    await route.continue()
+  })
+  await page.reload()
+  await expect(page.locator('article img')).toHaveCount(2)
+  await card(page, 'under').getByRole('button', { name: /^Open/ }).click()
+  const places = () =>
+    editor(page)
+      .locator('img, p')
+      .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top))
+  await expect(editor(page).locator('img.loading')).toHaveCount(2)
+  const before = await places()
+  send()
+  await expect(editor(page).locator('img.loading')).toHaveCount(0)
+  // A thumbnail has whole pixels, so its shape is a bit different.
+  const after = await places()
+  after.forEach((top, index) => expect(Math.abs(top - before[index]!)).toBeLessThan(1))
+})
+
+test('cards on a phone are close together and dots follow the text', async ({ page, app }) => {
+  await setup(page, app)
+  await page.setViewportSize({ width: 390, height: 800 })
+  await write(page, Array.from({ length: 20 }, (_, index) => `line ${index + 1}`).join('\n'))
+  await expect(cards(page).getByText('line 8…', { exact: true })).toBeVisible()
+  await expect(cards(page).locator('p').filter({ hasText: /^…$/ })).toHaveCount(0)
+  await write(page, 'short')
+  const [first, second] = [
+    (await cards(page).nth(0).boundingBox())!,
+    (await cards(page).nth(1).boundingBox())!,
+  ]
+  expect(second.y - first.y - first.height).toBe(8)
 })

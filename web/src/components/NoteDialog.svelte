@@ -27,6 +27,8 @@
     checklist: boolean
     onclose: () => void
   }
+  /** Pixels, a title of two lines is higher. */
+  const ONE_LINE = 60
   let { notes, id, initialMeta, checklist, onclose }: Props = $props()
 
   const note = $derived(notes.get(id))
@@ -35,6 +37,8 @@
   let body = untrack(() => note?.body ?? '')
   let dialog: HTMLDialogElement
   let editor = $state<Editor>()
+  let titleHeight = $state(0)
+  const longTitle = $derived(titleHeight > ONE_LINE)
   let historyOpen = $state(false)
   let conflictOpen = $state(false)
 
@@ -58,6 +62,26 @@
     void note?.body
     notes.keepImages(id)
   })
+
+  /** A title is one line, however many of them it takes on the screen. */
+  const changeTitle = (event: Event & { currentTarget: HTMLTextAreaElement }) => {
+    const field = event.currentTarget
+    if (field.value.includes('\n')) {
+      const { selectionStart, selectionEnd } = field
+      field.value = title = field.value.replaceAll('\n', ' ')
+      field.setSelectionRange(selectionStart, selectionEnd)
+    }
+    change()
+  }
+
+  /** Enter and the arrow down from the end go to the text. */
+  const leaveTitle = (event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) => {
+    const { selectionStart, value } = event.currentTarget
+    const isDown = event.key === 'ArrowDown' && (!longTitle || selectionStart === value.length)
+    if (event.isComposing || !(event.key === 'Enter' || isDown)) return
+    event.preventDefault()
+    editor?.focusStart()
+  }
 
   const editable = $derived(!note?.broken && !note?.trashedAt)
   const change = () => notes.edit(id, { title, body }, initialMeta)
@@ -103,20 +127,18 @@
 {/snippet}
 
 {#snippet heading()}
-  <input
-    class="title"
-    placeholder={t('titlePlaceholder')}
-    aria-label={t('titlePlaceholder')}
-    maxlength={MAX_TITLE_LENGTH}
-    readonly={!editable}
-    bind:value={title}
-    oninput={change}
-    onkeydown={(event) => {
-      if (event.isComposing || !['Enter', 'ArrowDown'].includes(event.key)) return
-      event.preventDefault()
-      editor?.focusStart()
-    }}
-  />
+  <div class={['heading', { long: longTitle }]} data-text={title} bind:clientHeight={titleHeight}>
+    <textarea
+      class="title"
+      rows="1"
+      placeholder={t('titlePlaceholder')}
+      aria-label={t('titlePlaceholder')}
+      maxlength={MAX_TITLE_LENGTH}
+      readonly={!editable}
+      bind:value={title}
+      oninput={changeTitle}
+      onkeydown={leaveTitle}></textarea>
+  </div>
 {/snippet}
 
 <dialog
@@ -166,6 +188,7 @@
         onremovelabel={note ? removeLabel : undefined}
         onupload={addImage}
         oncopy={addImage}
+        sizeOf={(file) => notes.imageSize(file)}
         onlate={(noteId, images) => notes.appendImages(noteId, images)}
         onchange={(value) => {
           body = value
@@ -272,11 +295,10 @@
   .conflict button {
     border-color: var(--border-strong);
   }
-  .title {
+  .heading {
+    display: grid;
     flex: none;
     padding: 12px 20px 4px;
-    border: 0;
-    outline: 0;
     /* The text scrolls under it. */
     position: sticky;
     top: 0;
@@ -284,6 +306,38 @@
     background: var(--surface);
     font-size: 20px;
     font-weight: 700;
+  }
+  /* The same text under the field makes it as high as needed. */
+  .heading::after {
+    visibility: hidden;
+    content: attr(data-text) ' ';
+  }
+  .heading::after,
+  .title {
+    grid-area: 1 / 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .title {
+    padding: 0;
+    border: 0;
+    outline: 0;
+    overflow: hidden;
+    background: none;
+    color: inherit;
+    font: inherit;
+    resize: none;
+  }
+  /* Safari on a phone can have its own space of 3px in the field, so its lines are shorter. */
+  @supports (-webkit-touch-callout: none) {
+    .heading::after {
+      padding: 0 3px;
+    }
+  }
+  /* It would cover too much of the text. */
+  .long {
+    position: static;
   }
   .title::placeholder {
     color: var(--placeholder);
@@ -313,7 +367,7 @@
       min-height: 44px;
     }
     /* A small screen is needed for the text. */
-    .title {
+    .heading {
       position: static;
       padding: 18px 20px 0;
       font-size: 19px;

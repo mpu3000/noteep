@@ -4,7 +4,7 @@
   import { t } from '../i18n.ts'
   import { parseMarkdown } from '../editor/markdown.ts'
   import { taskItems } from '../editor/tasks.ts'
-  import { MAX_LENGTH, perLine, plainText, shorten, textOf } from '../preview.ts'
+  import { MAX_LENGTH, maxLines, perLine, plainText, shorten, textOf } from '../preview.ts'
   import { previewStart, splitByMatches } from '../search.ts'
   import type { NotesStore } from '../store/notes.svelte.ts'
   import Highlight from './Highlight.svelte'
@@ -28,6 +28,7 @@
     movable?: boolean
     /** Two in a row on a phone. */
     narrow?: boolean
+    phone?: boolean
   }
   let {
     notes,
@@ -39,6 +40,7 @@
     selecting = false,
     movable = false,
     narrow = false,
+    phone = false,
   }: Props = $props()
 
   const TASK = /^\s*[-*+] \[[ xX]\] /gm
@@ -53,7 +55,7 @@
     const isPart = from + part.length < text.length
     // Between words, so that a link is not split into halves.
     if (isPart) part = part.replace(/\s\S*$/, '')
-    return shorten(parseMarkdown(part), perLine(narrow), isPart)
+    return shorten(parseMarkdown(part), perLine(narrow), isPart, maxLines(phone))
   }
   const top = $derived(cut(0))
   /** A long note is shown from the place where something was found. */

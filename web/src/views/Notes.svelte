@@ -18,7 +18,7 @@
   import ViewTitle from '../components/ViewTitle.svelte'
   import { t, type TextKey } from '../i18n.ts'
   import { masonry } from '../masonry.ts'
-  import { estimateHeight } from '../preview.ts'
+  import { estimateHeight, maxLines } from '../preview.ts'
   import { reorder } from '../reorder.ts'
   import { hrefTo, route, type View } from '../route.svelte.ts'
   import { search, searchWords } from '../search.ts'
@@ -43,6 +43,8 @@
   let width = $state(0)
   /** The field for a new note is out of sight. */
   const scrolled = $derived(scrollY > 80)
+  /** From 0 to 1, how much the notes going under the bar get lost in it. */
+  const lift = $derived(menuOpen ? 0 : Math.min(1, Math.max(0, scrollY / 40)))
   let query = $state('')
   const words = $derived(searchWords(query))
   const isSearching = $derived(query.trim() !== '')
@@ -126,6 +128,7 @@
       const size = {
         width: card.offsetWidth,
         narrow: phone.current && twoOnPhone,
+        lines: maxLines(phone.current),
         maxImage: innerWidth < 600 ? innerHeight * 0.6 : 900,
         sizeOf: (file: string) => notes.imageSize(file),
       }
@@ -372,7 +375,7 @@
 
 <svelte:window bind:scrollY {onkeydown} ondragover={ignoreFiles} ondrop={ignoreFiles} />
 
-<header>
+<header style:--lift={lift}>
   <button
     class="icon hamburger"
     aria-label={t('menu')}
@@ -490,6 +493,7 @@
             {#each section.notes as note (note.id)}
               <NoteCard
                 narrow={phone.current && twoOnPhone}
+                phone={phone.current}
                 {notes}
                 {note}
                 {words}
@@ -523,14 +527,7 @@
 </main>
 
 {#if canCreate && !menuOpen && !selecting}
-  <button
-    class={['primary add', { scrolled }]}
-    aria-label={t('takeNote')}
-    title={t('takeNote')}
-    onclick={() => create()}
-  >
-    <Icon name="add" />
-  </button>
+  <!-- Before the bigger one, so that its shadow does not fall on that. -->
   <button
     class={['add checklist', { scrolled }]}
     aria-label={t('newChecklist')}
@@ -538,6 +535,14 @@
     onclick={() => create(true)}
   >
     <Icon name="taskList" />
+  </button>
+  <button
+    class={['primary add', { scrolled }]}
+    aria-label={t('takeNote')}
+    title={t('takeNote')}
+    onclick={() => create()}
+  >
+    <Icon name="add" />
   </button>
 {/if}
 
@@ -565,6 +570,19 @@
     padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) 0
       calc(16px + env(safe-area-inset-left));
     background: var(--background);
+  }
+  /*
+   * Notes get lost in the color of the bar just before they go under it. No shadow, the bar and the menu
+   * are one frame and only the notes move in it.
+   */
+  header::after {
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 14px;
+    background: linear-gradient(var(--background), transparent);
+    opacity: var(--lift);
+    pointer-events: none;
+    content: '';
   }
   .selection {
     position: absolute;
@@ -648,6 +666,9 @@
   @media (min-width: 900px) {
     header {
       padding-right: env(safe-area-inset-right);
+    }
+    header::after {
+      left: calc(248px + env(safe-area-inset-left));
     }
     .status {
       margin-left: 248px;
@@ -769,6 +790,7 @@
     width: 56px;
     height: 56px;
     padding: 0;
+    box-shadow: var(--floating-shadow);
   }
   .primary.add:hover {
     background: var(--accent);

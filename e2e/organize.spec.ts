@@ -382,6 +382,47 @@ test('a label can be taken off in an open note', async ({ page, app }) => {
   await expect(dialog).toHaveCount(0)
 })
 
+test('a label in an open note leads to its notes', async ({ page, app }) => {
+  await setup(page, app)
+  await write(page, 'other')
+  await write(page, 'milk')
+  await act(page, 'milk', 'Labels')
+  await page.getByRole('textbox', { name: 'New label' }).fill('Home')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  const dialog = page.getByRole('dialog')
+  const label = dialog.getByRole('link', { name: 'Home' })
+  const isFiltered = async () => {
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+    await expect(page.getByRole('article')).toHaveCount(1)
+    await expect(page).toHaveURL(/#\/label\/Home$/)
+  }
+
+  // What was just written is saved.
+  await card(page, 'milk').click({ position: { x: 20, y: 10 } })
+  await page.locator('.ProseMirror').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' and bread')
+  await label.click()
+  await isFiltered()
+  await expect.poll(() => file(app, 'milk')).toContain('milk and bread')
+  await page.goBack()
+  await expect(page.getByRole('article')).toHaveCount(2)
+  await expect(dialog).toHaveCount(0)
+
+  // Also from its own view and from a note opened by its address.
+  await page.goForward()
+  await card(page, 'milk').click({ position: { x: 20, y: 10 } })
+  await label.click()
+  await isFiltered()
+  await card(page, 'milk').click({ position: { x: 20, y: 10 } })
+  await expect(dialog).toBeVisible()
+  await page.reload()
+  await label.click()
+  await isFiltered()
+})
+
 test('only one card at a time shows its actions', async ({ page, app }) => {
   await setup(page, app)
   await page.setViewportSize({ width: 600, height: 700 })

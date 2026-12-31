@@ -249,10 +249,13 @@
     min-width: 0;
     max-width: 480px;
   }
-  /* As wide as the button for choosing an icon, so nothing moves when editing starts. */
   .mark {
     flex: none;
-    margin: 9px;
+    margin-right: 1px;
+  }
+  /* The field has its own edge. */
+  form > .mark {
+    margin-right: 6px;
   }
   .editable > .mark {
     cursor: pointer;
@@ -266,21 +269,11 @@
     border: 1px solid var(--border-strong);
     border-radius: 4px;
   }
-  .title > .mark,
-  form > .mark,
-  .picker {
-    margin-left: -1px;
-  }
   .picker :global(> div > button.icon) {
     border-color: var(--border-strong);
   }
   form > button {
     flex: none;
-  }
-  @media (pointer: coarse) {
-    .mark {
-      margin: 12px;
-    }
   }
   h1,
   input {
@@ -291,8 +284,11 @@
     overflow-wrap: anywhere;
   }
   h1 {
-    /* The same place as the text in the field. */
-    padding: 0 4px 0 7px;
+    padding: 0 3px;
+  }
+  /* The place to hit is big, but the pencil stands right by the name. */
+  .edit {
+    margin-left: -6px;
   }
   input {
     flex: 1;

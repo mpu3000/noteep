@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown, serializeMarkdown } from './editor/markdown.ts'
 import type { Note } from '../../shared/types.ts'
-import { estimateHeight, plainText, shorten } from './preview.ts'
+import { estimateHeight, maxLines, plainText, shorten } from './preview.ts'
 
-const short = (body: string, isPart = false) => {
-  const { doc, isCut } = shorten(parseMarkdown(body), 20, isPart)
+const short = (body: string, isPart = false, phone = false) => {
+  const { doc, isCut } = shorten(parseMarkdown(body), 20, isPart, maxLines(phone))
   return { text: serializeMarkdown(doc), isCut }
 }
 const items = (count: number) =>
@@ -26,6 +26,11 @@ describe('the start of a note on a card', () => {
     })
   })
 
+  it('is shorter on a phone', () => {
+    expect(short(items(10), false, true)).toEqual({ text: items(10), isCut: false })
+    expect(short(items(11), false, true)).toEqual({ text: items(8), isCut: true })
+  })
+
   it('ends a long text between words', () => {
     const { text, isCut } = short('**letters** '.repeat(40))
     expect(isCut).toBe(true)
@@ -33,8 +38,23 @@ describe('the start of a note on a card', () => {
     expect(plainText(parseMarkdown(text).content)).toMatch(/^(letters ?)+…$/)
   })
 
+  it('puts dots behind the last word, never on a new line', () => {
+    const end = (body: string) =>
+      plainText(parseMarkdown(short(body).text).content)
+        .split('\n')
+        .at(-1)
+    const lines = (separator: string) =>
+      Array.from({ length: 20 }, (_, index) => `line ${index + 1}.`).join(separator)
+    expect(end(lines('\n\n'))).toBe('line 10…')
+    expect(end(lines('\n'))).toBe('line 10…')
+    expect(end(`- ${lines('\n- ')}`)).toBe('line 10…')
+    expect(end(`1. ${lines('\n1. ')}`)).toBe('line 10…')
+    // Dots at an item would say that the item is cut.
+    expect(end(`${items(10)}\n\n${lines('\n\n')}`)).toBe('item 9')
+  })
+
   it('counts lines inside a paragraph', () => {
-    const { doc } = shorten(parseMarkdown('a\\\n'.repeat(30) + 'b'), 20, false)
+    const { doc } = shorten(parseMarkdown('a\\\n'.repeat(30) + 'b'), 20, false, 10)
     expect(plainText(doc.content).split('\n').length).toBeLessThanOrEqual(12)
   })
 
@@ -44,7 +64,13 @@ describe('the start of a note on a card', () => {
 })
 
 describe('the estimated height of a card', () => {
-  const card = { width: 300, narrow: false, maxImage: 500, sizeOf: () => [100, 400] as const }
+  const card = {
+    width: 300,
+    narrow: false,
+    lines: 10,
+    maxImage: 500,
+    sizeOf: () => [100, 400] as const,
+  }
   const height = (body: string, more: Partial<Note> = {}) =>
     estimateHeight({ title: '', labels: [], body, ...more } as Note, card)
 

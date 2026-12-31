@@ -41,6 +41,10 @@
   --focus: var(--accent);
   --card-border: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 8%));
   --card-shadow: 0 1px 2px rgb(0 0 0 / 7%), 0 2px 6px rgb(0 0 0 / 4%);
+  /* Buttons above the notes. On dark notes only a strong one is seen. */
+  --floating-shadow:
+    0 2px 6px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 60%)),
+    0 6px 24px light-dark(rgb(0 0 0 / 26%), rgb(0 0 0 / 85%));
 }
 
 :root[data-theme='light'] {
