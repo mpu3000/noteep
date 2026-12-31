@@ -1,6 +1,9 @@
 services:
   noteep:
+    image: ghcr.io/mpu3000/noteep:latest
+    # Only for `docker compose up -d --build` in a clone of the repository.
     build: .
+    pull_policy: missing
     restart: unless-stopped
     ports:
       - '8091:8091'
