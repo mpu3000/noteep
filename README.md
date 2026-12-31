@@ -9,11 +9,18 @@ app on a phone or a computer. The full specification is in [SPEC.md](SPEC.md) (i
 
 ## Install
 
-You need Docker with Compose.
+You need Docker with Compose. Only one file has to be downloaded:
 
 ```bash
-git clone https://github.com/mpu3000/noteep.git && cd noteep && docker compose up -d
+mkdir noteep && cd noteep && curl -O https://raw.githubusercontent.com/mpu3000/noteep/main/docker-compose.yml
 ```
+
+```bash
+docker compose up -d
+```
+
+The image is made for common processors (amd64) and for ARM (arm64), such as a Raspberry Pi with a 64-bit
+system.
 
 Open <http://localhost:8091> and create the administrator account. Do this right after the first
 start: until the account exists, anyone who can open the page can create it.
@@ -21,12 +28,35 @@ start: until the account exists, anyone who can open the page can create it.
 To update:
 
 ```bash
-git pull && docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
+
+Your notes stay in the `data` folder next to `docker-compose.yml`. To stay on one version, set
+`image: ghcr.io/mpu3000/noteep:0.2.0` with its number.
+
+To build the image yourself, clone the repository and use `docker compose up -d --build`.
 
 ## Settings
 
-Everything is optional. Set the variables in `docker-compose.yml`.
+Everything is optional. Put your own settings into a new file `docker-compose.override.yml` next to
+`docker-compose.yml`. Docker joins both by itself and an update never touches yours. For example, behind
+a proxy in a Docker network named `caddy`:
+
+```yaml
+services:
+  noteep:
+    environment:
+      - TRUST_PROXY=true
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true
+```
+
+Ports from both files would be added together, so to change them write `ports: !override` and the new list
+under it. `ports: !reset []` removes them.
 
 | Variable           | Default | Meaning                                                                     |
 | ------------------ | ------- | --------------------------------------------------------------------------- |
@@ -142,7 +172,8 @@ them.
 
 ### Backup
 
-Copy the whole `data` folder, it can be done while noteep is running. It includes `secret.key`:
+Copy the whole `data` folder, it can be done while noteep is running. Nothing else is needed, only
+`docker-compose.override.yml` if you have one. The folder includes `secret.key`:
 without it nobody with 2FA can sign in until their 2FA is turned off. Keep the copy **on another
 machine**: noteep protects your notes from its own mistakes, not from a broken disk.
 
@@ -162,7 +193,7 @@ Devices that have newer versions of notes than the backup send them back by them
 connect.
 
 If noteep refuses to start because `app.db` is missing, or the restored `app.db` is damaged, use the
-safe copy:
+safe copy, which is at most a day older than the backup:
 
 ```bash
 sudo cp data/app.backup.db data/app.db

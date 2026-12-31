@@ -12,6 +12,9 @@ built, not even as a stub.
 - `npm run test:e2e`: builds the app and runs Playwright against a real server
 - `npm run format`: Prettier
 - `docker compose up -d --build`
+- `.github/workflows/image.yml` runs all tests after a change of `main` and publishes the image for
+  `docker compose pull`. The `Dockerfile` builds for both processors without emulation, so nothing of the
+  target may run in it
 
 Node 26 runs the TypeScript in `server/` directly, there is no build step. Use only erasable syntax
 and imports with the `.ts` extension.
