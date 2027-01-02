@@ -22,3 +22,10 @@ it('never gives a name that a file system would refuse', () => {
   expect(nameOf('CON')).toBe('CON_')
   expect(Array.from(nameOf('👩'.repeat(200)))).toHaveLength(60)
 })
+
+it('is quick even for a text made to be slow', () => {
+  const start = performance.now()
+  for (const part of ['[', '![', '[](', '![](', '[]([', '[\n']) nameOf('', part.repeat(300_000))
+  expect(performance.now() - start).toBeLessThan(1000)
+  expect(nameOf('', `${'![](../attachments/a/b.webp)\n'.repeat(50)}milk`)).toBe('milk')
+})

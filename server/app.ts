@@ -67,6 +67,17 @@ export const createApp = ({
     await next()
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store')
   })
+  let hasWarned = config.trustProxy
+  app.use('/api/*', async (c, next) => {
+    if (!hasWarned && c.req.header('X-Forwarded-For')) {
+      hasWarned = true
+      log.warn(
+        'Requests seem to come through a proxy, but TRUST_PROXY is not set. Everyone shares one ' +
+          'limit of sign-in attempts then. See "HTTPS and your own domain" in the README.',
+      )
+    }
+    return next()
+  })
   app.use('/api/*', originCheck(config))
   for (const path of ['auth', 'account', 'users']) app.use(`/api/${path}/*`, smallBody)
   app.route('/api/auth', authRoutes(accounts))

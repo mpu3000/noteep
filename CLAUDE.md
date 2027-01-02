@@ -11,7 +11,7 @@ built, not even as a stub.
 - `npm test`: unit and API tests (Vitest)
 - `npm run test:e2e`: builds the app and runs Playwright against a real server
 - `npm run format`: Prettier
-- `docker compose up -d --build`
+- `docker build -t ghcr.io/mpu3000/noteep:latest . && docker compose up -d`
 - `.github/workflows/image.yml` runs all tests after a change of `main` and publishes the image for
   `docker compose pull`. The `Dockerfile` builds for both processors without emulation, so nothing of the
   target may run in it
@@ -28,7 +28,8 @@ and imports with the `.ts` extension.
   without a note, icons of labels, preferences of a user), `routes.ts`
 - `server/attachments/`: images, their files and conversion. `server/cleanup.ts`: daily cleanup
 - `server/auth/`: `routes.ts` (sign-in), `account-routes.ts` (own account), `user-routes.ts` (admin),
-  `two-factor.ts`, `totp.ts`, `secret-key.ts` (`/data/secret.key`)
+  `check-password.ts` (asks a signed-in user again), `two-factor.ts`, `totp.ts`, `secret-key.ts`
+  (`/data/secret.key`)
 - `server/http/`, `server/db/`, `server/cli/`
 - `vite.config.ts` also makes compressed copies of the files, the server only sends them
 - `web/icon.svg` is the source of the PNG icons in `web/public/` and is not sent to browsers. The icon for
@@ -87,7 +88,14 @@ and imports with the `.ts` extension.
 - Signing out removes everything from the browser. Remote sign-out removes the copy of notes, but keeps
   what was not sent yet.
 - File paths are built only from ids checked by `isId`.
-- Every check of a password or a 2FA code goes through the one shared `LoginLimiter`.
+- Every check of a password or a 2FA code goes through the one shared `LoginLimiter`. A device where the
+  user has signed in before (`known_devices`) counts only its own failures, so that others cannot lock
+  the user out. It never replaces a password or a code.
+- Resetting a password, turning 2FA off and deleting an account of someone else ask for the password of
+  the admin.
+- No text of a note may block the server. Regular expressions and comparisons of lines need a limit.
+- `docker-compose.yml` stays as plain as in other self-hosted apps. Protection of the container belongs to
+  the image: the app runs as `node`, cannot change its own files and there are no setuid programs.
 - A change of the password or 2FA asks for the current password, signs out other devices and cancels
   trusted ones. Turning 2FA off needs a code as well. An account with a temporary password can only change it.
 - Files of a deleted user move to `/data/deleted/`, they are never removed.

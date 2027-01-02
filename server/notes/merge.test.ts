@@ -123,3 +123,23 @@ describe('joinTexts', () => {
     expect(joinTexts(text('', 'A'), text('', 'B')).title).toBe('A / B')
   })
 })
+
+describe('texts that would take too long', () => {
+  const lines = (count: number, line: (i: number) => string) =>
+    Array.from({ length: count }, (_, i) => line(i)).join('\n')
+
+  it('are merged less exactly, but quickly', () => {
+    const start = performance.now()
+    const long = (end: string) => lines(500, (i) => 'a'.repeat(1900) + end + i)
+    const { body, other } = merge(long('a'), long('b'), long('c'))
+    expect([body, other?.body]).toEqual([long('b'), long('c')])
+    const mixed = (step: number) => lines(5000, (i) => `a${(i * step) % 7}`)
+    merge(mixed(1), mixed(3), mixed(5))
+    expect(performance.now() - start).toBeLessThan(3000)
+  })
+
+  it('are joined one after another', () => {
+    const [ours, theirs] = [lines(200_000, (i) => `a${i}`), lines(200_000, (i) => `b${i}`)]
+    expect(joinTexts(text(ours), text(theirs)).body).toBe(`${ours}\n\n${theirs}`)
+  })
+})

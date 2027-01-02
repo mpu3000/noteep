@@ -13,6 +13,8 @@
     onclose: () => void
     /** Shows something that cannot be opened again, so only the button closes it. */
     important?: boolean
+    /** Something will be lost. */
+    danger?: boolean | undefined
     children: Snippet
     /** Next to the buttons. */
     extra?: Snippet
@@ -23,6 +25,7 @@
     onsubmit,
     onclose,
     important = false,
+    danger = false,
     children,
     extra,
   }: Props = $props()
@@ -73,7 +76,7 @@
       {#if !important}
         <button type="button" onclick={() => dialog.close()}>{t('cancel')}</button>
       {/if}
-      <button class="primary" disabled={busy}>{submitLabel}</button>
+      <button class={danger ? 'danger' : 'primary'} disabled={busy}>{submitLabel}</button>
     </div>
   </form>
 </dialog>
@@ -105,5 +108,13 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
+  }
+  .danger {
+    background: var(--danger);
+    color: var(--page);
+    font-weight: 600;
+  }
+  .danger:hover {
+    background: color-mix(in srgb, var(--danger) 85%, var(--text));
   }
 </style>

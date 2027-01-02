@@ -92,10 +92,13 @@ const apiOf = (owner: Owner) => ({
   users: () => request<AccountSummary[]>(owner, 'GET', '/users'),
   createUser: (username: string) =>
     request<{ password: string }>(owner, 'POST', '/users', { username }),
-  resetPassword: (id: string) =>
-    request<{ password: string }>(owner, 'POST', `/users/${id}/password`),
-  turnOffTwoFactorOf: (id: string) => request<void>(owner, 'DELETE', `/users/${id}/two-factor`),
-  deleteUser: (id: string) => request<void>(owner, 'DELETE', `/users/${id}`),
+  /** Changes of other accounts need the password of the admin. */
+  resetPassword: (id: string, password: string) =>
+    request<{ password: string }>(owner, 'POST', `/users/${id}/password`, { password }),
+  turnOffTwoFactorOf: (id: string, password: string) =>
+    request<void>(owner, 'DELETE', `/users/${id}/two-factor`, { password }),
+  deleteUser: (id: string, password: string) =>
+    request<void>(owner, 'DELETE', `/users/${id}`, { password }),
   sync: (cursor: string) =>
     request<SyncResponse>(owner, 'GET', `/sync?since=${encodeURIComponent(cursor)}`),
   renameColor: (color: Color, name: string) =>

@@ -15,11 +15,13 @@ RUN npm run build \
 
 FROM node:26-alpine AS node
 
-# The running app needs only Node itself. Dropping npm saves space and leaves less to attack.
+# The running app needs only Node itself. Dropping npm saves space and leaves less to attack. Without
+# setuid programs the user the app runs as can never get back the rights of root.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS base
 COPY --from=node / /image
 RUN cd /image && rm -rf usr/local/lib/node_modules usr/local/include usr/local/share opt/* \
-      usr/local/bin/npm usr/local/bin/npx usr/local/bin/corepack
+      usr/local/bin/npm usr/local/bin/npx usr/local/bin/corepack \
+ && find . -xdev -type f -perm /6000 -exec chmod a-s {} +
 
 FROM scratch
 COPY --from=base /image /

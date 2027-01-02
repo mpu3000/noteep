@@ -1,7 +1,5 @@
 # User data. Never commit it, the repository is meant to be public.
 /data/
-# Settings of one server, see the README.
-/docker-compose.override.yml
 
 node_modules/
 /dist/

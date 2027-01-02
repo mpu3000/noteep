@@ -1,45 +1,25 @@
 import { Hono, type Context } from 'hono'
 import type { AccountResponse, NewTwoFactorResponse } from '../../shared/types.ts'
-import { clientIp, fail, readJson, type AppEnv } from '../http/context.ts'
-import { log } from '../log.ts'
+import { fail, readJson, type AppEnv } from '../http/context.ts'
+import { passwordCheck } from './check-password.ts'
 import { hashPassword, isValidPassword, verifyPassword } from './passwords.ts'
-import type { AuthDeps } from './routes.ts'
+import { knownDevice, type AuthDeps } from './routes.ts'
 import { newTotpSecret, turnOffTwoFactor } from './two-factor.ts'
 import type { AppDb } from '../db/app-db.ts'
 
 /** The user's own account. Mounted behind `requireUser`. */
 export const accountRoutes = (deps: AuthDeps & { db: AppDb }) => {
-  const { config, db, users, sessions, twoFactor, limiter, onAccountsChanged } = deps
+  const { db, users, sessions, twoFactor, onAccountsChanged } = deps
+  const checkPassword = passwordCheck(deps)
   const app = new Hono<AppEnv>()
 
-  /**
-   * Returns an answer to send when the password is wrong. A stolen session must not be enough.
-   * With `second` a 2FA code is needed too, under the same limit of attempts.
-   */
-  const checkPassword = async (
-    c: Context<AppEnv>,
-    password: unknown,
-    second?: { code: unknown },
-  ) => {
-    const { id, username } = c.get('user')
-    const ip = clientIp(c, config)
-    const takeBack = limiter.attempt(username, ip)
-    if (!takeBack) return fail(c, 429, 'too_many_attempts')
-    const hash = users.find(username)?.passwordHash
-    if (typeof password !== 'string' || !(await verifyPassword(hash, password))) {
-      log.warn(`Wrong current password from ${ip}`)
-      return fail(c, 403, 'wrong_password')
-    }
-    if (second && !(typeof second.code === 'string' && twoFactor.use(id, second.code))) {
-      log.warn(`Wrong 2FA code from ${ip}`)
-      return fail(c, 403, 'bad_code')
-    }
-    takeBack()
-    return null
+  const signOutOthers = (c: Context<AppEnv>) => {
+    const { id } = c.get('user')
+    sessions.deleteAll(id, {
+      session: c.get('sessionToken'),
+      device: knownDevice(c, sessions, id),
+    })
   }
-
-  const signOutOthers = (c: Context<AppEnv>) =>
-    sessions.deleteAll(c.get('user').id, c.get('sessionToken'))
 
   app.get('/', (c) => {
     const { id } = c.get('user')

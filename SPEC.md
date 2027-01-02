@@ -148,8 +148,6 @@ Celá appka běží jako jeden kontejner na jednom portu (výchozí 8091). Fungu
 services:
   noteep:
     image: ghcr.io/mpu3000/noteep:latest
-    build: .                                     # jen pro `up --build` v klonu repozitáře
-    pull_policy: missing
     restart: unless-stopped
     ports:
       - "8091:8091"
@@ -164,11 +162,12 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 ### Požadavky na nasazení
 
-- Multi-stage Dockerfile s cílovou velikostí image pod 200 MB, appka běží jako ne-root uživatel. Entrypoint se spustí jako root jen proto, aby opravil vlastníka složky `/data` (Docker ji vytváří pod rootem), a hned se práv vzdá.
+- Multi-stage Dockerfile s cílovou velikostí image pod 200 MB, appka běží jako ne-root uživatel. Entrypoint se spustí jako root jen proto, aby opravil vlastníka složky `/data` (Docker ji vytváří pod rootem), a hned se práv vzdá. V image nejsou žádné setuid programy, takže je appka nemůže získat zpátky.
+- `docker-compose.yml` zůstává co nejjednodušší, jako u jiných self-hosted aplikací. Co jde zabezpečit v image, to se po uživateli nechce.
 - Hotový image pro amd64 a arm64 je v GitHub Container Registry, takže k instalaci stačí `docker-compose.yml` a k aktualizaci `docker compose pull && docker compose up -d`. Sestavuje ho GitHub po každé změně větve `main`, ale jen když projdou všechny testy. Má značku `latest` a číslo verze z `package.json`.
 - Healthcheck endpoint `/healthz`.
 - Soubory appky se komprimují už při sestavení (Brotli a gzip), server je jen posílá. Komprimovaně chodí i seznam poznámek.
-- Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty. Vlastní nastavení patří do `docker-compose.override.yml`, který git nesleduje, takže aktualizace ho nepřepíše.
+- Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty.
 - Port 8091 je dostupný ze sítě, stejně jako u jiných self-hosted aplikací. README vysvětlí, kdy ho omezit na `127.0.0.1` (veřejný server za reverzní proxy).
 - `data/` je v `.gitignore` i `.dockerignore`, aby se poznámky nedostaly do repozitáře ani do image.
 - Pozor: service worker (a tedy offline) funguje jen na HTTPS nebo na `localhost`. Přes `http://192.168.x.x` offline nepoběží. README to musí zmínit.
@@ -297,7 +296,7 @@ Každý uživatel má vlastní účet a vidí jen svoje poznámky. 2FA přes TOT
 ### Účty
 
 - Při prvním spuštění appka nabídne vytvoření admin účtu. Další registrace jsou ve výchozím stavu vypnuté.
-- Admin v nastavení zakládá uživatele (jméno + dočasné heslo, které je nutné při prvním přihlášení změnit), resetuje hesla, vypíná 2FA a maže účty. Dočasné heslo vygeneruje server a ukáže ho jen jednou. Svůj vlastní účet admin takto měnit nemůže, na ten potřebuje současné heslo. Soubory smazaného uživatele se nemažou, ale přesunou do /data/deleted/\<user-id>/.
+- Admin v nastavení zakládá uživatele (jméno + dočasné heslo, které je nutné při prvním přihlášení změnit), resetuje hesla, vypíná 2FA a maže účty. Dočasné heslo vygeneruje server a ukáže ho jen jednou. Reset hesla, vypnutí 2FA i smazání účtu potvrzuje admin svým heslem. Svůj vlastní účet takto měnit nemůže. Soubory smazaného uživatele se nemažou, ale přesunou do /data/deleted/\<user-id>/.
 - Přihlašování uživatelským jménem a heslem. E-mail není potřeba.
 - Uživatel si může změnit heslo, zapnout nebo vypnout 2FA a odhlásit ostatní zařízení. Změna hesla i 2FA vyžaduje současné heslo, odhlásí ostatní zařízení a zruší důvěryhodná. Vypnutí 2FA chce navíc kód z aplikace nebo záložní kód.
 - Zapomenuté heslo admina řeší příkaz na serveru: `docker compose exec noteep reset-password <jméno>` vypíše nové heslo, vypne 2FA a odhlásí všechna zařízení.
@@ -315,7 +314,10 @@ Každý uživatel má vlastní účet a vidí jen svoje poznámky. 2FA přes TOT
 - Hesla hashovat argon2id, TOTP tajemství v databázi šifrovat klíčem vygenerovaným při prvním startu (uloženým v `/data`).
 - Session je httpOnly cookie se `SameSite=Lax`. Příznak `Secure` se nastaví automaticky, když požadavek přišel přes HTTPS (s `TRUST_PROXY` podle `X-Forwarded-Proto`). Díky tomu funguje i `http://localhost`.
 - Ochrana proti CSRF: kontrola hlavičky `Origin` u všech zapisujících požadavků.
-- Omezení pokusů o přihlášení: 5 neúspěšných za 15 minut na dvojici účet a IP, 20 za 15 minut na IP a 100 za hodinu na účet. Platí i pro 2FA a záložní kódy. TOTP kód jde použít jen jednou.
+- Omezení pokusů o přihlášení: 5 neúspěšných za 15 minut na dvojici účet a IP, 20 za 15 minut na IP a 100 za hodinu na účet. Platí i pro 2FA a záložní kódy. TOTP kód jde použít jen jednou. Síť IPv6 (/64) se počítá jako jedna adresa.
+- Zařízení, na kterém se uživatel už přihlásil, má vlastní limit 5 neúspěšných pokusů za 15 minut. Cizí pokusy ho proto nezablokují. Pozná se podle cookie, která sama k přihlášení nestačí a při změně hesla nebo odhlášení ostatních zařízení na nich přestane platit.
+- Když požadavky přicházejí přes proxy a `TRUST_PROXY` není nastavené, server na to jednou upozorní v logu.
+- Žádná poznámka nesmí server zablokovat. Hledání názvu souboru pro export i slučování verzí mají strop, za kterým se porovnává jen přibližně.
 - Přihlášení neprozradí, zda uživatelské jméno existuje.
 - Obrázky se servírují přes API s kontrolou vlastníka, ne jako statická složka.
 - Markdown se při vykreslení sanitizuje (žádné HTML ani `javascript:` odkazy).

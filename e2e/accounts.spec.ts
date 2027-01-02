@@ -51,6 +51,17 @@ const temporaryPassword = async (page: Page) => {
   return password
 }
 
+/** Every change of someone else's account asks for the password of the admin. */
+const confirmWithPassword = async (page: Page, action: string) => {
+  const dialog = page.getByRole('dialog', { name: action })
+  await dialog.getByLabel('Your password').fill('a wrong password')
+  await dialog.getByRole('button', { name: action }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('The current password is not right.')
+  await dialog.getByLabel('Your password').fill(PASSWORD)
+  await dialog.getByRole('button', { name: action }).click()
+  await expect(dialog).toBeHidden()
+}
+
 test('the admin adds, resets and deletes a user, whose notes stay private', async ({
   page,
   app,
@@ -99,7 +110,7 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   await expect(eva.getByLabel('New user')).toBeHidden()
 
   await act(page, 'eva', 'Reset password')
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Reset password' }).click()
+  await confirmWithPassword(page, 'Reset password')
   const second = await temporaryPassword(page)
   // Signed out at once, without touching anything.
   await expect(eva.getByText('You were signed out.')).toBeVisible()
@@ -107,7 +118,7 @@ test('the admin adds, resets and deletes a user, whose notes stay private', asyn
   await expect(eva.getByRole('heading', { name: 'Choose your password' })).toBeVisible()
 
   await act(page, 'eva', 'Delete account')
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete account' }).click()
+  await confirmWithPassword(page, 'Delete account')
   await expect(row(page, 'eva')).toBeHidden()
   await expect(row(page, 'admin (you)').getByRole('button')).toHaveCount(0)
   await eva.reload()
