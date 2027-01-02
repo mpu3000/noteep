@@ -5,8 +5,8 @@ is a readable Markdown file on your disk.
 
 It has checklists, images, labels, colors, pinning, archive, trash, search, older versions, dark
 mode, optional 2FA, import from Google Keep and export. It works offline and can be installed as an
-app on a phone or a computer. It speaks English, Czech, French, German, Italian, Polish, Slovak and
-Spanish. The full specification is in [SPEC.md](SPEC.md) (in Czech).
+app on a phone or a computer. It speaks 20 languages, see `locales/`. The full specification is in
+[SPEC.md](SPEC.md) (in Czech).
 
 ## Install
 
@@ -219,6 +219,12 @@ npm run check && npm test && npm run test:e2e
 Each language is one file in `locales/`, named by its code. To add one, translate the values of
 `en.json`, nothing else has to be changed. Where a number needs more plurals, write them as in
 `cs.json`. Corrections are welcome.
+
+### Release
+
+Change `version` in `package.json` on the `main` branch, for example from `0.3.0` to `0.4.0`. GitHub then
+runs the tests and publishes the image with that number and as `latest`. Without a new number nothing
+is published.
 
 ## License
 

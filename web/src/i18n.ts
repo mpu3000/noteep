@@ -20,9 +20,11 @@ const nameOf = (code: string): string => {
   return name.charAt(0).toLocaleUpperCase(code) + name.slice(1)
 }
 
-export const languages = ['en', ...Object.keys(files)]
-  .map((code) => ({ code, name: nameOf(code) }))
-  .sort((a, b) => a.name.localeCompare(b.name))
+/** Only the settings need the names, and finding them is not free. */
+export const allLanguages = () =>
+  ['en', ...Object.keys(files)]
+    .map((code) => ({ code, name: nameOf(code) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 
 export const language =
   [settings.language ?? '', ...navigator.languages]

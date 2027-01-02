@@ -112,7 +112,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Responzivní rozvržení: mobil, tablet, desktop.
 - Klávesové zkratky: `c` nová poznámka (mimo textová pole), `Ctrl/Cmd+K` hledání, `Esc` zavřít, `Ctrl/Cmd+Enter` zavřít poznámku při psaní, `Ctrl/Cmd+Z` vrátit archivaci nebo smazání, `?` přehled zkratek. `Ctrl+N` použít nejde, prohlížeč ho má vyhrazený pro nové okno.
 
-* Rozhraní je v angličtině, češtině, slovenštině, němčině, polštině, francouzštině, španělštině a italštině. Všechny texty UI jsou v souborech překladů (např. `locales/en.json`), takže další jazyk jde přidat jen novým souborem, bez zásahu do kódu. Jazyk se volí v nastavení, výchozí podle prohlížeče. Text s počtem může mít víc tvarů množného čísla. Prohlížeč načítá jen zvolený jazyk, a co v něm chybí, ukáže anglicky.
+* Rozhraní je ve 20 jazycích: angličtina, čeština, slovenština, němčina, polština, francouzština, španělština, italština, portugalština (brazilská), nizozemština, švédština, ukrajinština, ruština, turečtina, indonéština, vietnamština, hindština, čínština (zjednodušená), japonština a korejština. Jazyky psané zprava doleva (arabština, hebrejština, perština) zatím ne, potřebují zrcadlově otočené rozhraní. Všechny texty UI jsou v souborech překladů (např. `locales/en.json`), takže další jazyk jde přidat jen novým souborem, bez zásahu do kódu. Jazyk se volí v nastavení, výchozí podle prohlížeče. Text s počtem může mít víc tvarů množného čísla. Prohlížeč načítá jen zvolený jazyk, a co v něm chybí, ukáže anglicky.
 
 - Kvůli AGPL-3.0 je v nastavení a v patičce přihlašovací stránky odkaz „Source code“ na veřejný repozitář. Repozitář obsahuje soubor `LICENSE` s plným textem AGPL-3.0.
 
@@ -365,7 +365,7 @@ Všechny otázky ze zadání jsou rozhodnuté a zapracované v textu.
 | --- | --- |
 | Název | noteep |
 | Licence | AGPL-3.0, veřejný repozitář na GitHubu |
-| Jazyk UI | angličtina, čeština a šest dalších, ostatní přes soubory překladů |
+| Jazyk UI | angličtina, čeština a 18 dalších, ostatní přes soubory překladů |
 | Koš | 30 dní |
 | Historie | posledních 20 verzí (nejvýš 1 za minutu) + 1 verze z každého z 5 předchozích dnů |
 | Smazání uživatele | data se přesunou do /data/deleted/\<user-id>/ |

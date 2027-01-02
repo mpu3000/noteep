@@ -78,7 +78,7 @@
   "emptyTrash": "Der Papierkorb ist leer",
   "emptyLabel": "Hier erscheinen Notizen mit diesem Label",
   "emptyColor": "Hier erscheinen Notizen in dieser Farbe",
-  "emptyTheTrash": "Papierkorb leeren",
+  "emptyTheTrash": "Leeren",
   "emptyTheTrashConfirm": "Alle Notizen im Papierkorb ({count}) samt Bildern und Verlauf endgültig löschen? Das lässt sich nicht rückgängig machen.",
   "emptyTheTrashFailed": "Einige Notizen wurden nicht gelöscht.",
   "noticeTrashEmptied": "Der Papierkorb ist leer",
