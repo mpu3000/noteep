@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import sharp from 'sharp'
+import { newId } from '../shared/ids.ts'
 import { COLORS } from '../shared/types.ts'
 import { close, editor, expect, saved, setup, signIn, test } from './app.ts'
 
@@ -1040,4 +1041,49 @@ test('cards on a phone are close together and dots follow the text', async ({ pa
     (await cards(page).nth(1).boundingBox())!,
   ]
   expect(second.y - first.y - first.height).toBe(8)
+})
+
+test('the app speaks the language of the browser or the chosen one', async ({ browser, app }) => {
+  const context = await browser.newContext({ locale: 'cs-CZ' })
+  const page = await context.newPage()
+  await page.goto(app.url)
+  await expect(page.getByRole('heading', { name: 'Vytvořte si účet' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'cs')
+  await page.getByLabel('Uživatelské jméno').fill('admin')
+  await page.getByLabel('Heslo', { exact: true }).fill('correct horse battery')
+  await page.getByLabel('Heslo znovu').fill('correct horse battery')
+  await page.getByRole('button', { name: 'Vytvořit účet' }).click()
+  await expect(page.getByRole('button', { name: 'Napsat poznámku…' })).toBeVisible()
+
+  // Czech has different words for two notes and for five.
+  const ids = Array.from({ length: 5 }, () => newId())
+  for (const [index, id] of ids.entries()) {
+    await page.request.put(`${app.url}/api/notes/${id}`, {
+      data: { content: { title: `Note ${index}`, body: '', baseHash: null }, meta: {} },
+      headers: { Origin: app.url },
+    })
+  }
+  await page.reload()
+  await expect(page.getByRole('article')).toHaveCount(5)
+  const archive = async (count: number) => {
+    const cards = page.getByRole('article')
+    for (let index = 0; index < count; index++) {
+      await cards.nth(index).click({ modifiers: ['Control'] })
+    }
+    await page.getByRole('toolbar').getByRole('button', { name: 'Archivovat' }).click()
+  }
+  await archive(2)
+  await expect(page.getByText('2 poznámky archivovány')).toBeVisible()
+  await page.getByRole('button', { name: 'Zpět' }).click()
+  await expect(page.getByRole('article')).toHaveCount(5)
+  await archive(5)
+  await expect(page.getByText('5 poznámek archivováno')).toBeVisible()
+
+  await page.goto(`${app.url}/#/settings`)
+  await page.getByLabel('Jazyk').selectOption('Deutsch')
+  await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  await page.getByLabel('Sprache').selectOption('English')
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await context.close()
 })

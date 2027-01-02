@@ -196,7 +196,7 @@
         }}
       />
     {/if}
-    <div class={['bottom', { empty: !note }]}>
+    <div class={['bottom', { empty: !note, trashed: note?.trashedAt }]}>
       <div class="status">
         {#if note && !note.broken && !note.trashedAt}
           <button class="history" title={t('history')} onclick={() => (historyOpen = true)}>
@@ -267,6 +267,14 @@
   .status {
     flex: 1;
     line-height: 1.2;
+  }
+  /* The actions are in words there. Where they do not fit, they get a line of their own. */
+  .trashed {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .trashed .status {
+    flex-basis: 90px;
   }
   .history {
     position: relative;

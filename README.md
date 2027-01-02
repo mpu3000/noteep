@@ -5,7 +5,8 @@ is a readable Markdown file on your disk.
 
 It has checklists, images, labels, colors, pinning, archive, trash, search, older versions, dark
 mode, optional 2FA, import from Google Keep and export. It works offline and can be installed as an
-app on a phone or a computer. The full specification is in [SPEC.md](SPEC.md) (in Czech).
+app on a phone or a computer. It speaks English, Czech, French, German, Italian, Polish, Slovak and
+Spanish. The full specification is in [SPEC.md](SPEC.md) (in Czech).
 
 ## Install
 
@@ -31,8 +32,12 @@ To update:
 docker compose pull && docker compose up -d
 ```
 
-Your notes stay in the `data` folder next to `docker-compose.yml`. To stay on one version, set
-`image: ghcr.io/mpu3000/noteep:0.2.0` with its number.
+Your notes stay in the `data` folder next to `docker-compose.yml`.
+
+Every version also keeps its own number, so you can stay on one or go back to it: set for example
+`image: ghcr.io/mpu3000/noteep:0.3.0`. An older version does not start with a database that a
+newer one has changed. So make a [backup](#backup) before an update and put it back together with the
+older version.
 
 To build the image yourself, use this in a clone of the repository:
 
@@ -208,6 +213,12 @@ npm install && npm run dev
 ```bash
 npm run check && npm test && npm run test:e2e
 ```
+
+### Translations
+
+Each language is one file in `locales/`, named by its code. To add one, translate the values of
+`en.json`, nothing else has to be changed. Where a number needs more plurals, write them as in
+`cs.json`. Corrections are welcome.
 
 ## License
 

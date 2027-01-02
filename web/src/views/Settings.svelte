@@ -49,18 +49,16 @@
     {:else}
       <SettingsRow title={t('theme')} wide><Preference name="theme" {notes} /></SettingsRow>
       <SettingsRow title={t('accent')} wide><AccentPicker {notes} /></SettingsRow>
-      {#if languages.length > 1}
-        <SettingsRow title={t('languageLabel')}>
-          <select
-            aria-label={t('languageLabel')}
-            value={settings.language ?? ''}
-            onchange={(event) => settings.setLanguage(event.currentTarget.value || null)}
-          >
-            <option value="">{t('languageBrowser')}</option>
-            {#each languages as { code, name } (code)}<option value={code}>{name}</option>{/each}
-          </select>
-        </SettingsRow>
-      {/if}
+      <SettingsRow title={t('languageLabel')}>
+        <select
+          aria-label={t('languageLabel')}
+          value={settings.language ?? ''}
+          onchange={(event) => settings.setLanguage(event.currentTarget.value || null)}
+        >
+          <option value="">{t('languageBrowser')}</option>
+          {#each languages as { code, name } (code)}<option value={code}>{name}</option>{/each}
+        </select>
+      </SettingsRow>
       {#if isTouch}
         <SettingsRow title={t('swipe')} text={t('swipeText')} wide>
           <Preference name="swipe" {notes} />

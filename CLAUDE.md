@@ -12,8 +12,9 @@ built, not even as a stub.
 - `npm run test:e2e`: builds the app and runs Playwright against a real server
 - `npm run format`: Prettier
 - `docker build -t ghcr.io/mpu3000/noteep:latest . && docker compose up -d`
-- `.github/workflows/image.yml` runs all tests after a change of `main` and publishes the image for
-  `docker compose pull`. The `Dockerfile` builds for both processors without emulation, so nothing of the
+- `.github/workflows/image.yml` runs all tests after a change of `main` and, when `package.json` has a new
+  version, publishes the image for `docker compose pull`. A published number is never overwritten, so a
+  change that should reach users raises it (`npm version <number> --no-git-tag-version`). The `Dockerfile` builds for both processors without emulation, so nothing of the
   target may run in it
 
 Node 26 runs the TypeScript in `server/` directly, there is no build step. Use only erasable syntax
@@ -56,7 +57,7 @@ and imports with the `.ts` extension.
 - `web/src/route.svelte.ts`: current view, open note and layers in the address and history
 - `web/public/theme.js`: theme and the color of the app before the first paint, `settings.svelte.ts`
   calls it too. `accent.ts`: readable shades from the color chosen by the user
-- `locales/`: all UI texts
+- `locales/`: all UI texts, one file for a language. `web/src/i18n.ts` loads only the language in use
 - `e2e/app.ts`: starts and stops a real server for each test
 
 ## Rules that protect data
@@ -114,5 +115,7 @@ and imports with the `.ts` extension.
 - Animations take at most 200 ms, nothing waits for them and they are off with reduced motion, which the
   end-to-end tests use.
 - Questions go through `confirmation.ask()`, never through `confirm()` or `alert()` of the browser.
-- Texts go through `t()` and `locales/en.json`.
+- Texts go through `t()` and `locales/en.json`. A new or changed text is translated in all files there, which
+  `locales.test.ts` checks. Translations are longer than English, so look at a narrow phone in German too.
+  A count is always called `{count}`, languages with more plurals have `few` and `other`.
 - The code, comments and UI are in English.
