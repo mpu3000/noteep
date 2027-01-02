@@ -27,7 +27,7 @@
     if (trashedAt) {
       const end = new Date(trashedAt).getTime() + TRASH_DAYS * DAY_MS
       const days = Math.ceil((end - Date.now()) / DAY_MS)
-      return days > 1 ? t('trashDays', { days }) : t('trashSoon')
+      return days > 1 ? t('trashDays', { count: days }) : t('trashSoon')
     }
     if (!savedAt) return ''
     return status === 'saving' ? t('statusSaving') : t('statusSaved', { time: formatTime(savedAt) })

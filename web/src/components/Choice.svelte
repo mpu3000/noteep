@@ -45,10 +45,16 @@
     display: block;
     padding: 7px 14px;
     text-align: center;
+    white-space: nowrap;
   }
   /* As wide as the place it is in, with options of the same width. */
   .fill label {
     flex-basis: 0;
+  }
+  @media (max-width: 599px) {
+    span {
+      padding-inline: 4px;
+    }
   }
   .fill span {
     padding-inline: 0;

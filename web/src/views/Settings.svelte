@@ -7,7 +7,7 @@
   import SettingsRow from '../components/SettingsRow.svelte'
   import ShortcutsDialog from '../components/ShortcutsDialog.svelte'
   import UserSettings from '../components/UserSettings.svelte'
-  import { formatDayTime, languages, t } from '../i18n.ts'
+  import { allLanguages, formatDayTime, t } from '../i18n.ts'
   import { hrefTo, SETTINGS_PARTS, type SettingsPart } from '../route.svelte.ts'
   import { settings } from '../settings.svelte.ts'
   import { BUILD_TIME, SOURCE_URL, VERSION } from '../source.ts'
@@ -49,18 +49,16 @@
     {:else}
       <SettingsRow title={t('theme')} wide><Preference name="theme" {notes} /></SettingsRow>
       <SettingsRow title={t('accent')} wide><AccentPicker {notes} /></SettingsRow>
-      {#if languages.length > 1}
-        <SettingsRow title={t('languageLabel')}>
-          <select
-            aria-label={t('languageLabel')}
-            value={settings.language ?? ''}
-            onchange={(event) => settings.setLanguage(event.currentTarget.value || null)}
-          >
-            <option value="">{t('languageBrowser')}</option>
-            {#each languages as { code, name } (code)}<option value={code}>{name}</option>{/each}
-          </select>
-        </SettingsRow>
-      {/if}
+      <SettingsRow title={t('languageLabel')}>
+        <select
+          aria-label={t('languageLabel')}
+          value={settings.language ?? ''}
+          onchange={(event) => settings.setLanguage(event.currentTarget.value || null)}
+        >
+          <option value="">{t('languageBrowser')}</option>
+          {#each allLanguages() as { code, name } (code)}<option value={code}>{name}</option>{/each}
+        </select>
+      </SettingsRow>
       {#if isTouch}
         <SettingsRow title={t('swipe')} text={t('swipeText')} wide>
           <Preference name="swipe" {notes} />
@@ -154,8 +152,13 @@
   }
   @media (max-width: 599px) {
     nav a {
-      flex: 1;
+      flex: auto;
       padding-inline: 0;
+      white-space: nowrap;
+    }
+    /* Leaves room for its title. */
+    select {
+      max-width: 50vw;
     }
   }
   @media (pointer: coarse) {

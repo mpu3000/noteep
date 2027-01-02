@@ -112,7 +112,7 @@ MVP tvoří poznámky v mřížce kartiček, editor s formátováním a obrázky
 - Responzivní rozvržení: mobil, tablet, desktop.
 - Klávesové zkratky: `c` nová poznámka (mimo textová pole), `Ctrl/Cmd+K` hledání, `Esc` zavřít, `Ctrl/Cmd+Enter` zavřít poznámku při psaní, `Ctrl/Cmd+Z` vrátit archivaci nebo smazání, `?` přehled zkratek. `Ctrl+N` použít nejde, prohlížeč ho má vyhrazený pro nové okno.
 
-* Rozhraní je v angličtině. Všechny texty UI jsou v souborech překladů (např. `locales/en.json`), takže další jazyk jde přidat jen novým souborem, bez zásahu do kódu. Jazyk se volí v nastavení, výchozí podle prohlížeče.
+* Rozhraní je ve 20 jazycích: angličtina, čeština, slovenština, němčina, polština, francouzština, španělština, italština, portugalština (brazilská), nizozemština, švédština, ukrajinština, ruština, turečtina, indonéština, vietnamština, hindština, čínština (zjednodušená), japonština a korejština. Jazyky psané zprava doleva (arabština, hebrejština, perština) zatím ne, potřebují zrcadlově otočené rozhraní. Všechny texty UI jsou v souborech překladů (např. `locales/en.json`), takže další jazyk jde přidat jen novým souborem, bez zásahu do kódu. Jazyk se volí v nastavení, výchozí podle prohlížeče. Text s počtem může mít víc tvarů množného čísla. Prohlížeč načítá jen zvolený jazyk, a co v něm chybí, ukáže anglicky.
 
 - Kvůli AGPL-3.0 je v nastavení a v patičce přihlašovací stránky odkaz „Source code“ na veřejný repozitář. Repozitář obsahuje soubor `LICENSE` s plným textem AGPL-3.0.
 
@@ -164,7 +164,7 @@ Caddy stačí nastavit takto: `noteep.example.cz { reverse_proxy noteep:8091 }`.
 
 - Multi-stage Dockerfile s cílovou velikostí image pod 200 MB, appka běží jako ne-root uživatel. Entrypoint se spustí jako root jen proto, aby opravil vlastníka složky `/data` (Docker ji vytváří pod rootem), a hned se práv vzdá. V image nejsou žádné setuid programy, takže je appka nemůže získat zpátky.
 - `docker-compose.yml` zůstává co nejjednodušší, jako u jiných self-hosted aplikací. Co jde zabezpečit v image, to se po uživateli nechce.
-- Hotový image pro amd64 a arm64 je v GitHub Container Registry, takže k instalaci stačí `docker-compose.yml` a k aktualizaci `docker compose pull && docker compose up -d`. Sestavuje ho GitHub po každé změně větve `main`, ale jen když projdou všechny testy. Má značku `latest` a číslo verze z `package.json`.
+- Hotový image pro amd64 a arm64 je v GitHub Container Registry, takže k instalaci stačí `docker-compose.yml` a k aktualizaci `docker compose pull && docker compose up -d`. Sestavuje ho GitHub po změně větve `main`, když projdou všechny testy a v `package.json` je nové číslo verze. Má značku `latest` a to číslo. Vydané číslo se už nikdy nepřepíše, takže se jde vrátit ke starší verzi.
 - Healthcheck endpoint `/healthz`.
 - Soubory appky se komprimují už při sestavení (Brotli a gzip), server je jen posílá. Komprimovaně chodí i seznam poznámek.
 - Konfigurace jen přes proměnné prostředí, všechny mají rozumné výchozí hodnoty.
@@ -332,7 +332,7 @@ Appka vzniká v šesti fázích. Po každé musí jít spustit přes `docker com
 
 1. **Kostra:** Dockerfile, compose, první admin, přihlášení, vytvoření, úprava a smazání poznámky, zápis do `.md` souborů, mřížka kartiček, editor s formátováním a checklisty. Kvůli bezpečí dat a účtů už i ukládání verzí do historie (bez zobrazení), omezení pokusů o přihlášení, příkaz `reset-password` a denní kopie `app.db`.
 2. **Organizace a obrázky:** obrázky v textu, štítky, barvy, připnutí, archiv, koš, levé menu, tmavý režim, mobilní rozvržení, nastavení s volbou vzhledu a jazyka.
-3. **Hledání a historie:** hledání v prohlížeči bez diakritiky s polem v hlavičce, historie verzí s obnovou. K tomu drobnosti v UI: plná ikona připnuté poznámky a výběr jazyka schovaný, dokud je jen jeden.
+3. **Hledání a historie:** hledání v prohlížeči bez diakritiky s polem v hlavičce, historie verzí s obnovou. K tomu drobnosti v UI: plná ikona připnuté poznámky a výběr jazyka.
 4. **Účty:** správa uživatelů adminem, změna hesla, TOTP 2FA se záložními kódy.
 5. **Import a export:** Google Takeout ZIP, export do ZIPu.
 6. **PWA a offline:** manifest, service worker, IndexedDB, outbox, synchronizace, slučování a označování konfliktů.
@@ -365,7 +365,7 @@ Všechny otázky ze zadání jsou rozhodnuté a zapracované v textu.
 | --- | --- |
 | Název | noteep |
 | Licence | AGPL-3.0, veřejný repozitář na GitHubu |
-| Jazyk UI | angličtina, další jazyky přes soubory překladů |
+| Jazyk UI | angličtina, čeština a 18 dalších, ostatní přes soubory překladů |
 | Koš | 30 dní |
 | Historie | posledních 20 verzí (nejvýš 1 za minutu) + 1 verze z každého z 5 předchozích dnů |
 | Smazání uživatele | data se přesunou do /data/deleted/\<user-id>/ |

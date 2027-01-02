@@ -1,5 +1,4 @@
 {
-  "language": "English",
   "loading": "Loading…",
   "loadFailed": "Cannot reach the server.",
   "tryAgain": "Try again",
@@ -83,7 +82,7 @@
   "emptyTheTrashConfirm": "Delete all notes in the trash forever ({count}), with their images and history? This cannot be undone.",
   "emptyTheTrashFailed": "Some notes were not deleted.",
   "noticeTrashEmptied": "The trash is empty",
-  "trashDays": "Will be deleted in {days} days",
+  "trashDays": "Will be deleted in {count} days",
   "trashSoon": "Will be deleted soon",
   "pin": "Pin",
   "unpin": "Unpin",
